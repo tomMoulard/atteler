@@ -58,7 +58,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 		return m.updateChat(msg)
 
-	case llmResponseMsg, llmEventLineMsg, llmStreamStartMsg, llmStreamDeltaMsg, llmToolOutputMsg:
+	case llmRequestReadyMsg, llmResponseMsg, llmEventLineMsg, llmStreamStartMsg, llmStreamDeltaMsg, llmToolOutputMsg:
 		return m.updateLLMMessage(msg)
 
 	case shellResultMsg, shellOutputMsg, interactiveShellReadyMsg:
@@ -90,6 +90,8 @@ func normalizeTerminalControlKeyMsg(msg tea.Msg) tea.Msg {
 
 func (m model) updateLLMMessage(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case llmRequestReadyMsg:
+		return m.updateLLMRequestReady(msg)
 	case llmResponseMsg:
 		return m.updateLLMResponse(msg)
 	case llmEventLineMsg, llmStreamStartMsg, llmStreamDeltaMsg, llmToolOutputMsg:
@@ -833,7 +835,11 @@ func routeDecisionErrorCommand(
 	return tea.Batch(cmds...)
 }
 
-// submitPrompt sends a prompt that is already detached from the textarea.
+// submitPrompt sends a prompt that is already detached from the textarea. It
+// only does cheap, local work before handing off to prepareLLMRequestCommand:
+// request assembly (reference expansion, model routing with its provider
+// catalog refresh, budget validation) can take seconds and must not block the
+// Update loop, or the input freezes until the request is on the wire.
 func (m model) submitPrompt(input string) (tea.Model, tea.Cmd) {
 	if strings.HasPrefix(input, "!") {
 		return m.runShellCommand(strings.TrimSpace(input[1:]))
@@ -851,6 +857,61 @@ func (m model) submitPrompt(input string) (tea.Model, tea.Cmd) {
 		Content: input,
 	})
 
+	// Print the user message above the input area.
+	line := userLabel.Render("You") + " " + input
+	if activeAgent.name != "" {
+		line = userLabel.Render("You") + dimStyle.Render(" (@"+activeAgent.name+") ") + input
+	}
+
+	// cancel is stored in m.cancel and invoked from handleCtrlC and
+	// updateLLMResponse once the request finishes; gosec can't see that.
+	ctx, cancel := context.WithCancel(m.ctx) //nolint:gosec // see comment above
+	m.cancel = cancel
+	tickCmd := m.startRunningTask("LLM")
+
+	m.history = nextHistory
+	m.sessionState.Messages = append([]llm.Message(nil), m.history...)
+	m.sessionState.AgentLoopBudget = m.agentLoopBudget
+	m.sessionState.Autonomy = m.autonomy.String()
+	m.sessionState.DefaultAgent = activeAgent.name
+	m.sessionState.DefaultReasoningLevel = strings.TrimSpace(m.generationOverrides.ReasoningLevel)
+	m.sessionState.DefaultModelMode = strings.TrimSpace(m.generationOverrides.ModelMode)
+
+	cmds := []tea.Cmd{tea.Println(line)}
+	if activeAgent.notice != "" {
+		cmds = append(cmds, tea.Println(warnStyle.Render("warning: "+activeAgent.notice)))
+	}
+
+	return m, tea.Batch(
+		tea.Sequence(cmds...),
+		tickCmd,
+		m.prepareLLMRequestCommand(ctx, m.runningTaskID, input, activeAgent, nextHistory),
+	)
+}
+
+// prepareLLMRequestCommand assembles the LLM request in a command so the
+// Update loop stays responsive. The method receiver is a snapshot of the
+// model at submit time; state the Update loop must keep travels back inside
+// the llmRequestReadyMsg and is applied by updateLLMRequestReady.
+func (m model) prepareLLMRequestCommand(
+	ctx context.Context,
+	taskID int,
+	input string,
+	activeAgent agentSelection,
+	nextHistory []llm.Message,
+) tea.Cmd {
+	return func() tea.Msg {
+		return m.prepareLLMRequest(ctx, taskID, input, activeAgent, nextHistory)
+	}
+}
+
+func (m model) prepareLLMRequest(
+	ctx context.Context,
+	taskID int,
+	input string,
+	activeAgent agentSelection,
+	nextHistory []llm.Message,
+) llmRequestReadyMsg {
 	requestModel := m.selectedModel
 	fallbackModels := append([]string(nil), m.fallbackModels...)
 
@@ -862,30 +923,28 @@ func (m model) submitPrompt(input string) (tea.Model, tea.Cmd) {
 
 	requestMessages, _, inlineEvents, err := expandReferences(nextHistory, contextOptions)
 	if err != nil {
-		return m, m.inlineReferenceErrorCommand(requestModel, fallbackModels, nextHistory, activeAgent.name, inlineEvents, err)
-	}
-
-	// Print the user message above the input area.
-	line := userLabel.Render("You") + " " + input
-	if activeAgent.name != "" {
-		line = userLabel.Render("You") + dimStyle.Render(" (@"+activeAgent.name+") ") + input
+		return llmRequestReadyMsg{
+			id:     taskID,
+			input:  input,
+			errCmd: m.inlineReferenceErrorCommand(requestModel, fallbackModels, nextHistory, activeAgent.name, inlineEvents, err),
+		}
 	}
 
 	msgs := make([]llm.Message, len(requestMessages))
 	copy(msgs, requestMessages)
 
 	generation := generationForRequest(m.generationDefaults, m.generationOverrides, activeAgent)
-	routeGlobalReferenceContext := configuredReferenceContextForRequest(m.ctx, m.configuredReferences, configuredReferenceContext{
+	routeGlobalReferenceContext := configuredReferenceContextForRequest(ctx, m.configuredReferences, configuredReferenceContext{
 		Content:   m.referenceContext,
 		Manifest:  m.referenceManifest,
 		Estimator: m.referenceContextEstimator,
 	}, contextOptions)
-	routeReferenceContext := buildReferenceContextWithManifest(m.ctx, routeGlobalReferenceContext, activeAgent, contextOptions)
+	routeReferenceContext := buildReferenceContextWithManifest(ctx, routeGlobalReferenceContext, activeAgent, contextOptions)
 	useTools := m.requestUsesTools()
 	budgetMessages := requestMessagesForBudget(requestModel, msgs, activeAgent, generation, routeReferenceContext.Content, useTools)
 
 	requestModel, fallbackModels, routeDecision, err := requestModelRoutingAndFallbacks(
-		m.ctx,
+		ctx,
 		m.registry,
 		m.selectedModel,
 		m.modelLocked,
@@ -902,23 +961,31 @@ func (m model) submitPrompt(input string) (tea.Model, tea.Cmd) {
 		),
 		routeProfileForMessages(budgetMessages, generation),
 		routeTelemetryFromRegistry(m.registry),
-		routeAvailabilityFromRegistryWithRefresh(m.ctx, m.registry, effectiveRouteCandidateChain(m.selectedModel, m.fallbackModels, activeAgent, m.modelLocked)),
+		routeAvailabilityFromRegistryWithRefresh(ctx, m.registry, effectiveRouteCandidateChain(m.selectedModel, m.fallbackModels, activeAgent, m.modelLocked)),
 	)
 	if err != nil {
-		return m, routeDecisionErrorCommand(m.ctx, m.hookRunner, m.sessionState.ID, m.sessionPath, activeAgent.name, routeDecision, err)
+		return llmRequestReadyMsg{
+			id:     taskID,
+			input:  input,
+			errCmd: routeDecisionErrorCommand(ctx, m.hookRunner, m.sessionState.ID, m.sessionPath, activeAgent.name, routeDecision, err),
+		}
 	}
 
 	contextOptions = contextOptionsForRequestModels(m.contextOptions, m.registry, requestModel, fallbackModels)
 
 	requestMessages, refs, inlineEvents, err := expandReferences(nextHistory, contextOptions)
 	if err != nil {
-		return m, m.inlineReferenceErrorCommand(requestModel, fallbackModels, nextHistory, activeAgent.name, inlineEvents, err)
+		return llmRequestReadyMsg{
+			id:     taskID,
+			input:  input,
+			errCmd: m.inlineReferenceErrorCommand(requestModel, fallbackModels, nextHistory, activeAgent.name, inlineEvents, err),
+		}
 	}
 
 	msgs = make([]llm.Message, len(requestMessages))
 	copy(msgs, requestMessages)
 
-	globalReferenceContext := configuredReferenceContextForRequest(m.ctx, m.configuredReferences, configuredReferenceContext{
+	globalReferenceContext := configuredReferenceContextForRequest(ctx, m.configuredReferences, configuredReferenceContext{
 		Content:   m.referenceContext,
 		Manifest:  m.referenceManifest,
 		Estimator: m.referenceContextEstimator,
@@ -927,7 +994,7 @@ func (m model) submitPrompt(input string) (tea.Model, tea.Cmd) {
 	m.referenceManifest = globalReferenceContext.Manifest
 	m.referenceContextEstimator = globalReferenceContext.Estimator
 
-	referenceContext := buildReferenceContextWithManifest(m.ctx, globalReferenceContext, activeAgent, contextOptions)
+	referenceContext := buildReferenceContextWithManifest(ctx, globalReferenceContext, activeAgent, contextOptions)
 	generatedSkillRefCtx := generatedSkillReferenceContextWithManifest(
 		input,
 		m.skillLearningStoreDir,
@@ -946,7 +1013,7 @@ func (m model) submitPrompt(input string) (tea.Model, tea.Cmd) {
 	}
 
 	referenceContext = appendWorkspaceVectorReferenceContextForAutonomy(
-		m.ctx,
+		ctx,
 		referenceContext,
 		m.autonomy,
 		firstNonEmpty(m.contextOptions.Root, m.cwd),
@@ -972,33 +1039,23 @@ func (m model) submitPrompt(input string) (tea.Model, tea.Cmd) {
 		manifestEvent.Agent = activeAgent.name
 		setExplicitContextManifestEventModel(&manifestEvent, requestModel)
 
-		return m, tea.Sequence(
-			emitHook(m.ctx, m.hookRunner, manifestEvent),
-			tea.Println(errStyle.Render("Error: "+err.Error())),
-		)
+		return llmRequestReadyMsg{
+			id:    taskID,
+			input: input,
+			errCmd: tea.Sequence(
+				emitHook(ctx, m.hookRunner, manifestEvent),
+				tea.Println(errStyle.Render("Error: "+err.Error())),
+			),
+		}
 	}
 
-	// Launch the LLM call.
-	// cancel is stored in m.cancel and invoked from handleCtrlC and
-	// updateLLMResponse once the request finishes; gosec can't see that.
-	ctx, cancel := context.WithCancel(m.ctx) //nolint:gosec // see comment above
-	m.cancel = cancel
-	tickCmd := m.startRunningTask("LLM")
-
-	m.history = nextHistory
-	m.sessionState.Messages = append([]llm.Message(nil), m.history...)
-	m.sessionState.AgentLoopBudget = m.agentLoopBudget
-	m.sessionState.Autonomy = m.autonomy.String()
-
-	m.sessionState.DefaultAgent = activeAgent.name
+	// The receiver is a snapshot, so this only feeds the session save and hook
+	// events built below; updateLLMRequestReady repeats it on the live model.
 	if requestModel != "" {
 		m.sessionState.DefaultModel = requestModel
 	} else if m.selectedModel != "" {
 		m.sessionState.DefaultModel = m.selectedModel
 	}
-
-	m.sessionState.DefaultReasoningLevel = strings.TrimSpace(m.generationOverrides.ReasoningLevel)
-	m.sessionState.DefaultModelMode = strings.TrimSpace(m.generationOverrides.ModelMode)
 
 	confirmCh := make(chan agentLoopConfirmRequest, 1)
 	responseCh := make(chan bool, 1)
@@ -1036,40 +1093,89 @@ func (m model) submitPrompt(input string) (tea.Model, tea.Cmd) {
 		liveCh:                      liveCh,
 	}
 
-	return m, m.submitPromptRequestCommand(
-		line,
-		input,
-		requestModel,
-		activeAgent,
-		refs,
-		routeDecision,
-		callLLM(ctx, m.registry, request),
-		tickCmd,
-		confirmCh,
-		responseCh,
-		liveCh,
-	)
+	return llmRequestReadyMsg{
+		id:                     taskID,
+		requestModel:           requestModel,
+		globalReferenceContext: globalReferenceContext,
+		cmd: m.submitPromptRequestCommand(
+			input,
+			requestModel,
+			activeAgent,
+			refs,
+			routeDecision,
+			callLLM(ctx, m.registry, request),
+			confirmCh,
+			responseCh,
+			liveCh,
+		),
+	}
+}
+
+// updateLLMRequestReady applies the outcome of the asynchronous request
+// assembly started by submitPrompt.
+func (m model) updateLLMRequestReady(msg llmRequestReadyMsg) (tea.Model, tea.Cmd) {
+	if !m.waiting || msg.id != m.runningTaskID {
+		// The submission was canceled or superseded while the request was
+		// being assembled; drop the stale result.
+		return m, nil
+	}
+
+	if msg.errCmd != nil {
+		// Only detach the cancel func (like updateLLMResponse does): the error
+		// command's hook events still run on the request context.
+		m.cancel = nil
+		m.waiting = false
+		m.finishRunningTask(time.Now())
+		m.rollBackFailedSubmission(msg.input)
+
+		return m.continueWithQueuedPrompt(tea.Sequence(msg.errCmd, tea.SetWindowTitle(m.terminalIdleTitle())))
+	}
+
+	m.referenceContext = msg.globalReferenceContext.Content
+	m.referenceManifest = msg.globalReferenceContext.Manifest
+	m.referenceContextEstimator = msg.globalReferenceContext.Estimator
+
+	if msg.requestModel != "" {
+		m.sessionState.DefaultModel = msg.requestModel
+	} else if m.selectedModel != "" {
+		m.sessionState.DefaultModel = m.selectedModel
+	}
+
+	return m, msg.cmd
+}
+
+// rollBackFailedSubmission removes the user message committed by submitPrompt
+// when request assembly fails, so a broken inline reference cannot poison
+// every later request through the shared history. The trailing message is
+// only dropped when it still matches the failed input, in case something else
+// (e.g. a slash command) rewrote the history while the request was assembling.
+func (m *model) rollBackFailedSubmission(input string) {
+	n := len(m.history)
+	if n == 0 || input == "" {
+		return
+	}
+
+	last := m.history[n-1]
+	if last.Role != llm.RoleUser || last.Content != input {
+		return
+	}
+
+	m.history = m.history[:n-1]
+	m.sessionState.Messages = append([]llm.Message(nil), m.history...)
 }
 
 func (m model) submitPromptRequestCommand(
-	line string,
 	input string,
 	requestModel string,
 	activeAgent agentSelection,
 	refs []contextref.Reference,
 	routeDecision *modelroute.Decision,
 	llmCmd tea.Cmd,
-	tickCmd tea.Cmd,
 	confirmCh chan agentLoopConfirmRequest,
 	responseCh chan bool,
 	liveCh <-chan tea.Msg,
 ) tea.Cmd {
-	cmds := []tea.Cmd{
-		tea.Println(line),
-	}
-	if activeAgent.notice != "" {
-		cmds = append(cmds, tea.Println(warnStyle.Render("warning: "+activeAgent.notice)))
-	}
+	var cmds []tea.Cmd
 
 	if len(refs) > 0 {
 		cmds = append(cmds, tea.Println(dimStyle.Render("Context: "+referenceSummary(refs))))
@@ -1115,7 +1221,7 @@ func (m model) submitPromptRequestCommand(
 		llmCmd,
 	)
 
-	return tea.Batch(tea.Sequence(cmds...), tickCmd, listenForCheckpoint(confirmCh, responseCh), listenForLLMLiveMessage(liveCh))
+	return tea.Batch(tea.Sequence(cmds...), listenForCheckpoint(confirmCh, responseCh), listenForLLMLiveMessage(liveCh))
 }
 
 func (m model) requestUsesTools() bool {

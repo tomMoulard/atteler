@@ -148,6 +148,21 @@ type llmResponseMsg struct {
 	streamedContent         bool
 }
 
+// llmRequestReadyMsg reports the result of assembling an LLM request off the
+// Update loop (reference expansion, model routing with its provider catalog
+// refresh, and budget validation can take seconds and must not freeze input
+// handling). Exactly one of cmd and errCmd is set: cmd carries the follow-up
+// commands (hook events, session save, the LLM call and its listeners), while
+// errCmd renders the assembly failure.
+type llmRequestReadyMsg struct {
+	cmd                    tea.Cmd
+	errCmd                 tea.Cmd
+	globalReferenceContext configuredReferenceContext
+	requestModel           string
+	input                  string
+	id                     int
+}
+
 type llmEventLineMsg struct {
 	liveCh <-chan tea.Msg
 	line   string

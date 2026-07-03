@@ -3318,6 +3318,163 @@ func TestSubmitPrompt_StartsLLMTaskTimer(t *testing.T) {
 	assert.Equal(t, 1, next.runningTaskID)
 }
 
+type slowFetchModelsProvider struct {
+	modelPickerProvider
+
+	delay time.Duration
+}
+
+func (p slowFetchModelsProvider) FetchModels(ctx context.Context) ([]string, error) {
+	select {
+	case <-time.After(p.delay):
+	case <-ctx.Done():
+		return nil, fmt.Errorf("slow fetch: %w", ctx.Err())
+	}
+
+	return p.models, nil
+}
+
+func TestSubmitPrompt_ReturnsImmediatelyDespiteSlowModelRefresh(t *testing.T) {
+	t.Parallel()
+
+	registry := llm.NewRegistry()
+	registry.Register(slowFetchModelsProvider{
+		modelPickerProvider: modelPickerProvider{name: "anthropic", models: []string{"claude-test"}},
+		delay:               2 * time.Second,
+	})
+
+	m := model{
+		ctx:      context.Background(),
+		textarea: textarea.New(),
+		registry: registry,
+		agentRegistry: agent.NewRegistry(map[string]config.AgentConfig{
+			"helper": {Description: "helps"},
+		}),
+		selectedAgent:  "helper",
+		sessionState:   session.New("claude-test", nil),
+		selectedModel:  "claude-test",
+		contextOptions: contextref.Options{Root: t.TempDir()},
+	}
+
+	start := time.Now()
+	nextModel, cmd := m.submitPrompt("hello")
+	elapsed := time.Since(start)
+
+	next, ok := nextModel.(model)
+	require.True(t, ok)
+	require.NotNil(t, cmd)
+	assert.True(t, next.waiting)
+	assert.Less(t, elapsed, 500*time.Millisecond,
+		"submitPrompt must not block the Update loop on provider model refresh")
+}
+
+func TestPrepareLLMRequest_ReadyMessageStartsRequest(t *testing.T) {
+	t.Parallel()
+
+	registry := llm.NewRegistry()
+	registry.Register(modelPickerProvider{name: "anthropic", models: []string{"claude-test"}})
+
+	m := model{
+		ctx:            context.Background(),
+		textarea:       textarea.New(),
+		registry:       registry,
+		agentRegistry:  agent.NewRegistry(nil),
+		sessionStore:   session.NewStore(t.TempDir()),
+		sessionState:   session.New("", nil),
+		selectedModel:  "claude-test",
+		contextOptions: contextref.Options{Root: t.TempDir()},
+	}
+
+	activeAgent, prompt, err := m.resolveAgent("hello")
+	require.NoError(t, err)
+
+	nextHistory := []llm.Message{{Role: llm.RoleUser, Content: prompt}}
+
+	m.waiting = true
+	m.runningTaskID = 3
+
+	msg := m.prepareLLMRequest(context.Background(), 3, prompt, activeAgent, nextHistory)
+	require.Nil(t, msg.errCmd)
+	require.NotNil(t, msg.cmd)
+	assert.Equal(t, 3, msg.id)
+	assert.Equal(t, "claude-test", msg.requestModel)
+
+	nextModel, cmd := m.updateLLMRequestReady(msg)
+	next, ok := nextModel.(model)
+	require.True(t, ok)
+	require.NotNil(t, cmd)
+	assert.True(t, next.waiting)
+	assert.Equal(t, "claude-test", next.sessionState.DefaultModel)
+}
+
+func TestUpdateLLMRequestReady_DropsStaleResult(t *testing.T) {
+	t.Parallel()
+
+	ran := false
+	msg := llmRequestReadyMsg{id: 1, cmd: func() tea.Msg { ran = true; return nil }}
+
+	m := model{waiting: false, runningTaskID: 1}
+	_, cmd := m.updateLLMRequestReady(msg)
+	assert.Nil(t, cmd)
+
+	m = model{waiting: true, runningTaskID: 2}
+	_, cmd = m.updateLLMRequestReady(msg)
+	assert.Nil(t, cmd)
+	assert.False(t, ran)
+}
+
+func TestUpdateLLMRequestReady_ErrorStopsTaskAndDrainsQueue(t *testing.T) {
+	t.Parallel()
+
+	failedInput := "hello @missing-file"
+	m := model{
+		ctx:                context.Background(),
+		textarea:           textarea.New(),
+		registry:           llm.NewRegistry(),
+		agentRegistry:      agent.NewRegistry(nil),
+		sessionState:       session.New("gpt-test", []llm.Message{{Role: llm.RoleUser, Content: failedInput}}),
+		contextOptions:     contextref.Options{Root: t.TempDir()},
+		history:            []llm.Message{{Role: llm.RoleUser, Content: failedInput}},
+		waiting:            true,
+		runningTaskID:      4,
+		runningTaskLabel:   "LLM",
+		runningTaskStarted: time.Now(),
+		queuedPrompts:      []string{"next prompt"},
+	}
+
+	nextModel, cmd := m.updateLLMRequestReady(llmRequestReadyMsg{
+		id:     4,
+		input:  failedInput,
+		errCmd: tea.Println("Error: boom"),
+	})
+	next, ok := nextModel.(model)
+	require.True(t, ok)
+	require.NotNil(t, cmd)
+	// The queued prompt is resubmitted, so a fresh task takes over. The failed
+	// message is rolled back so it cannot poison later requests.
+	assert.True(t, next.waiting)
+	assert.Equal(t, 5, next.runningTaskID)
+	assert.Empty(t, next.queuedPrompts)
+	assert.Equal(t, []llm.Message{{Role: llm.RoleUser, Content: "next prompt"}}, next.history)
+	assert.Equal(t, next.history, next.sessionState.Messages)
+}
+
+func TestRollBackFailedSubmission_KeepsRewrittenHistory(t *testing.T) {
+	t.Parallel()
+
+	history := []llm.Message{
+		{Role: llm.RoleUser, Content: "kept"},
+		{Role: llm.RoleAssistant, Content: "answer"},
+	}
+	m := model{history: append([]llm.Message(nil), history...)}
+
+	m.rollBackFailedSubmission("failed input")
+	assert.Equal(t, history, m.history)
+
+	m.rollBackFailedSubmission("")
+	assert.Equal(t, history, m.history)
+}
+
 func TestRunShellCommand_StartsTaskTimer(t *testing.T) {
 	t.Parallel()
 
