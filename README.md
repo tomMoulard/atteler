@@ -134,7 +134,7 @@ from the same descriptors that route the commands.
 <!-- atteler:cli-domains:start -->
 | Domain | Examples |
 |--------|----------|
-| `chat` / `session` | `atteler chat once "Explain this repository in one paragraph"`, `atteler session list`, `atteler session search "auth retry"` |
+| `chat` / `session` | `atteler chat once "Explain this repository in one paragraph"`, `atteler session list`, `atteler session search "auth retry"`, `atteler --session-id 6e3deea1-6c98-4fac-97f5-e822fb5055c7 --session-type claude-code` |
 | `config` | `atteler config paths`, `atteler config validate`, `atteler config migrate`, `atteler config report` |
 | `providers` | `atteler providers list`, `atteler providers known-models`, `atteler providers models`, `atteler providers resolve gpt-5.5`, `atteler providers ollama-status`, `atteler providers ollama-stop` |
 | `agents` | `atteler agents list`, `atteler agents plan "review auth changes"`, `atteler agents task-list` |

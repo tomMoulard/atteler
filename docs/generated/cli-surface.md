@@ -41,6 +41,7 @@ Examples:
 - `atteler chat once "Explain this repository in one paragraph"`
 - `atteler session list`
 - `atteler session search "auth retry"`
+- `atteler --session-id 6e3deea1-6c98-4fac-97f5-e822fb5055c7 --session-type claude-code`
 
 ## Configuration & diagnostics
 

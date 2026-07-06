@@ -225,6 +225,7 @@ type cliOptions struct {
 	agentName                          string
 	sessionDir                         string
 	sessionRef                         string
+	sessionType                        string
 	showSessionRef                     string
 	summarySessionRef                  string
 	replayRef                          string

@@ -54,6 +54,31 @@ Recorded responses under `.atteler/fixtures/*.json` are raw provider outputs and
 are ignored/private by default. Commit only reviewed, redacted fixtures renamed
 to `.atteler/fixtures/**/*.fixture.{json,yaml,yml}`.
 
+## Resume a session from another tool
+
+Continue a conversation that was started in Claude Code or Codex. Pass the
+session ID the other tool printed together with `--session-type`, and atteler
+imports the transcript from that tool's local store before resuming:
+
+```sh
+# Claude Code printed: claude --resume 6e3deea1-6c98-4fac-97f5-e822fb5055c7
+atteler --session-id 6e3deea1-6c98-4fac-97f5-e822fb5055c7 --session-type claude-code
+atteler --session-id 019cd7cf-6c7b-79f1-b1fa-8e7a4acc7767 --session-type codex
+```
+
+Supported types are `claude-code` (alias `claude`), which reads
+`~/.claude/projects/*/<session-id>.jsonl` (override with `CLAUDE_CONFIG_DIR`),
+and `codex`, which reads `~/.codex/sessions/**/rollout-*-<session-id>.jsonl`
+(override with `CODEX_HOME`). Unsupported types and unknown session IDs fail
+with an error that names the supported types or the searched store.
+
+The import is a one-time copy: the transcript is converted into a normal
+atteler session that keeps the external session ID and an
+`imported:<session-type>` tag, and nothing is written back to the other tool.
+Once imported, resume with plain `--session-id <id>`; repeating
+`--session-type` is harmless because an already-imported session is left
+untouched, preserving messages added in atteler since the import.
+
 ## Run eval checks
 
 Assert against a recorded fixture or a structured eval suite. Reports are JSON

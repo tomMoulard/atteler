@@ -17,6 +17,7 @@ func registerCLIFlagsWithFlagSet(fs *flag.FlagSet, opts *cliOptions) {
 	fs.StringVar(&opts.sessionDir, "session-dir", "", "directory for session JSON files")
 	fs.StringVar(&opts.sessionRef, "session", "", "session ID or path to continue")
 	fs.StringVar(&opts.sessionRef, "session-id", "", "alias for --session")
+	fs.StringVar(&opts.sessionType, "session-type", "", "import the --session-id session from another tool's local store before resuming: claude-code (alias: claude) or codex")
 	fs.StringVar(&opts.showSessionRef, "show-session", "", "print saved session details as YAML and exit")
 	fs.StringVar(&opts.summarySessionRef, "session-summary", "", "print compact saved session metadata and counts and exit")
 	fs.StringVar(&opts.sessionTitle, "session-title", "", "set or update the saved session title")

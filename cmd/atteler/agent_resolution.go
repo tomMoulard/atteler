@@ -1122,6 +1122,12 @@ func resolveSelection(
 }
 
 func loadRequestedSession(ctx context.Context, opts cliOptions, store *session.Store, state *selectionState) error {
+	if opts.sessionType != "" {
+		if err := importExternalSession(ctx, opts, store); err != nil {
+			return err
+		}
+	}
+
 	if opts.sessionRef == "" && opts.replayRef == "" && opts.exportRef == "" && opts.showSessionRef == "" && opts.summarySessionRef == "" {
 		return nil
 	}
