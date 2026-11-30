@@ -995,7 +995,7 @@ review/watch scans, agent planning, and worktree isolation.</p>
 <h2 id="run-from-a-clone">Run from a clone<a class="headerlink" href="#run-from-a-clone" title="Permanent link">&para;</a></h2>
 <p>The quickest way to try atteler is to run it straight from a checkout:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>go<span class="w"> </span>run<span class="w"> </span>./cmd/atteler<span class="w"> </span><span class="nb">help</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>go<span class="w"> </span>run<span class="w"> </span>./cmd/atteler<span class="w"> </span>chat<span class="w"> </span>once<span class="w"> </span><span class="s2">&quot;Explain this repository&quot;</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>go<span class="w"> </span>run<span class="w"> </span>./cmd/atteler<span class="w"> </span>chat<span class="w"> </span>once<span class="w"> </span><span class="s2">"Explain this repository"</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>go<span class="w"> </span>run<span class="w"> </span>./cmd/atteler<span class="w"> </span>review<span class="w"> </span>scan
 </span></code></pre></div>
 <h2 id="install-or-build-a-binary">Install or build a binary<a class="headerlink" href="#install-or-build-a-binary" title="Permanent link">&para;</a></h2>
@@ -1009,8 +1009,8 @@ command (or <code>make run</code>) launches the interactive TUI and requires a r
 terminal.</p>
 <h2 id="one-shot-prompts-no-tui">One-shot prompts (no TUI)<a class="headerlink" href="#one-shot-prompts-no-tui" title="Permanent link">&para;</a></h2>
 <p>Use <code>chat once</code> for a single, non-interactive completion:</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>atteler<span class="w"> </span>chat<span class="w"> </span>once<span class="w"> </span><span class="s2">&quot;Explain this repository in one paragraph&quot;</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>atteler<span class="w"> </span>chat<span class="w"> </span>once<span class="w"> </span><span class="s2">&quot;Summarize&quot;</span><span class="w"> </span>--model<span class="w"> </span>openai/gpt-5.4
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>atteler<span class="w"> </span>chat<span class="w"> </span>once<span class="w"> </span><span class="s2">"Explain this repository in one paragraph"</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>atteler<span class="w"> </span>chat<span class="w"> </span>once<span class="w"> </span><span class="s2">"Summarize"</span><span class="w"> </span>--model<span class="w"> </span>openai/gpt-5.4
 </span></code></pre></div>
 <h2 id="the-command-surface">The command surface<a class="headerlink" href="#the-command-surface" title="Permanent link">&para;</a></h2>
 <p>Atteler keeps top-level help short and routes discoverability through focused
@@ -1020,9 +1020,9 @@ an old flag name, <code>atteler help --code-summary</code> jumps to the domain t
 <p>A few representative domains:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>atteler<span class="w"> </span>session<span class="w"> </span>list
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>atteler<span class="w"> </span>providers<span class="w"> </span>list
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>atteler<span class="w"> </span>agents<span class="w"> </span>plan<span class="w"> </span><span class="s2">&quot;review auth changes&quot;</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>atteler<span class="w"> </span>agents<span class="w"> </span>plan<span class="w"> </span><span class="s2">"review auth changes"</span>
 </span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>atteler<span class="w"> </span>review<span class="w"> </span>scan
-</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>atteler<span class="w"> </span>worktrees<span class="w"> </span>run<span class="w"> </span><span class="s2">&quot;Add unit tests for auth&quot;</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>atteler<span class="w"> </span>worktrees<span class="w"> </span>run<span class="w"> </span><span class="s2">"Add unit tests for auth"</span>
 </span></code></pre></div>
 <p>Common options for model, agent, output, and provider routing can be combined
 with domain commands before or after the subcommand, for example
