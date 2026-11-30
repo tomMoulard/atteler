@@ -93,7 +93,7 @@ func runInteractive(ctx context.Context, state appState) error {
 		),
 	})
 
-	finalModel, err := runInteractiveProgram(initialModel(
+	interactiveModel := initialModel(
 		ctx,
 		state.registry,
 		state.agentRegistry,
@@ -128,7 +128,10 @@ func runInteractive(ctx context.Context, state appState) error {
 		state.worktreeInfo,
 		state.promptContextCache,
 		state.permissionPolicy,
-	))
+	)
+	interactiveModel.mcpTools = state.mcpTools
+
+	finalModel, err := runInteractiveProgram(interactiveModel)
 
 	restoreTerminalKeyboard()
 

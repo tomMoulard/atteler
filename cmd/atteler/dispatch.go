@@ -1144,6 +1144,7 @@ func runWithState(ctx context.Context, opts cliOptions, state appState) error {
 
 	ctx = contextWithPermissionAuditMetadata(ctx, state.sessionStore, state.sessionState, state.selectedAgent, state.selectedModel)
 	defer flushEventObservers(ctx, state.eventObservers)
+	defer closeMCPToolBridge(ctx, state.mcpTools)
 
 	if handled, err := dispatchStateful(ctx, opts, state); handled {
 		return err
@@ -1157,6 +1158,7 @@ func runWithState(ctx context.Context, opts cliOptions, state appState) error {
 	executionOptions.SkillLearningEnabled = state.skillLearningEnabled
 	executionOptions.VectorConfig = state.vectorConfig
 	executionOptions.PermissionPolicy = state.permissionPolicy
+	executionOptions.MCPTools = state.mcpTools
 
 	if opts.headless && opts.oncePrompt == "" && !opts.readStdin {
 		err := errors.New("headless mode requires --once, positional prompt text, or --stdin")
@@ -1622,6 +1624,7 @@ func loadAppState(ctx context.Context, opts cliOptions) (appState, error) {
 		pluginPaths:                  append([]string(nil), cfg.Plugins.Paths...),
 		pluginPolicy:                 clonePluginPolicy(cfg.Plugins.Policy),
 		permissionPolicy:             permissionPolicy,
+		mcpTools:                     newMCPToolBridge(cfg, autonomyLevel),
 		promptContextCache:           newPromptContextCache(promptContextCachePath(store)),
 		generationDefaults:           generationDefaults,
 		generationOverrides:          generationOverrides,

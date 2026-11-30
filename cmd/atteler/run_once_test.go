@@ -150,6 +150,7 @@ func TestRunOnceCompleteWithAutonomyTranscriptReturnsToolMessages(t *testing.T) 
 		"",
 		nil,
 		attshell.AuditContext{Caller: "test"},
+		nil,
 	)
 	require.NoError(t, err)
 	require.NotNil(t, resp)

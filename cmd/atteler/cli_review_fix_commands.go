@@ -282,6 +282,7 @@ func runReviewFixAgent(ctx context.Context, state appState, root string, plan re
 				SkillLearningEnabled:        state.skillLearningEnabled,
 				VectorConfig:                state.vectorConfig,
 				PermissionPolicy:            state.permissionPolicy,
+				MCPTools:                    state.mcpTools,
 				Autonomy:                    localAutonomy,
 			},
 			state.modelLocked,

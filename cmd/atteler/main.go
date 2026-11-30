@@ -15,6 +15,7 @@ import (
 	"github.com/tommoulard/atteler/pkg/contextref"
 	"github.com/tommoulard/atteler/pkg/events"
 	"github.com/tommoulard/atteler/pkg/llm"
+	"github.com/tommoulard/atteler/pkg/mcpbridge"
 	"github.com/tommoulard/atteler/pkg/modelroute"
 	"github.com/tommoulard/atteler/pkg/permission"
 	"github.com/tommoulard/atteler/pkg/session"
@@ -307,6 +308,7 @@ type llmRequest struct {
 	agentLoopBudget             llm.AgentLoopBudget
 	autonomy                    autonomy.Level
 	permissionPolicy            *permission.Policy
+	mcpTools                    *mcpbridge.Bridge
 	agentLoopCheckpointInterval int
 	maxInputTokens              int
 	routeDecision               *modelroute.Decision
@@ -345,6 +347,7 @@ type completionCandidate struct {
 //nolint:govet,recvcheck // Field order groups related TUI state; task helpers mutate the local Bubble Tea model copy before returning it.
 type model struct {
 	ctx                  context.Context
+	mcpTools             *mcpbridge.Bridge
 	textarea             textarea.Model
 	registry             *llm.Registry
 	agentRegistry        *agent.Registry

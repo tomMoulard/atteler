@@ -22,6 +22,7 @@ import (
 	"github.com/tommoulard/atteler/pkg/contextref"
 	"github.com/tommoulard/atteler/pkg/events"
 	"github.com/tommoulard/atteler/pkg/llm"
+	"github.com/tommoulard/atteler/pkg/mcpbridge"
 	"github.com/tommoulard/atteler/pkg/modelroute"
 	"github.com/tommoulard/atteler/pkg/permission"
 	"github.com/tommoulard/atteler/pkg/session"
@@ -52,6 +53,7 @@ type runOnceExecutionOptions struct {
 	SkillLearningSkillDir       string
 	VectorConfig                appconfig.VectorConfig
 	PermissionPolicy            *permission.Policy
+	MCPTools                    *mcpbridge.Bridge
 	Response                    responseRecordOptions
 	AgentLoopBudget             llm.AgentLoopBudget
 	Autonomy                    autonomy.Level
@@ -487,6 +489,13 @@ func runOnceWithOptions(
 	var tools []llm.ToolDefinition
 	if executionOptions.Autonomy.AllowsAgentTools() {
 		tools = defaultToolsForAgent(prepared.activeAgent)
+		tools = append(tools, mcpToolsForAgent(
+			runOncePermissionContext(ctx, executionOptions.PermissionPolicy, !executionOptions.Headless),
+			executionOptions.MCPTools,
+			executionOptions.Autonomy,
+			prepared.activeAgent,
+			os.Stderr,
+		)...)
 		params.Tools = tools
 	} else {
 		params.Tools = nil
@@ -587,6 +596,7 @@ func runOnceWithOptions(
 			SessionPath: store.Path(sessionState.ID),
 			Autonomy:    executionOptions.Autonomy.String(),
 		},
+		executionOptions.MCPTools,
 	)
 	if err != nil {
 		providerFailureMetadata := llm.ProviderFailureMetadata(err)
@@ -1953,6 +1963,7 @@ func runOnceCompleteWithAutonomy(
 		checkpointPath,
 		beforeModelCall,
 		audit,
+		nil,
 	)
 
 	return resp, err
@@ -1974,13 +1985,11 @@ func runOnceCompleteWithAutonomyTranscript(
 	checkpointPath string,
 	beforeModelCall func(iteration int, params llm.CompleteParams) error,
 	audit attshell.AuditContext,
+	mcpTools *mcpbridge.Bridge,
 ) (*llm.Response, []llm.Message, []session.FileReference, error) {
 	autonomyLevel = autonomy.Normalize(autonomyLevel)
 
-	ctx = permission.ContextWithPolicy(ctx, permissionPolicy)
-	if permissionPolicy != nil && allowPermissionPrompt {
-		ctx = permission.ContextWithConfirmer(ctx, confirmPermissionStdin)
-	}
+	ctx = runOncePermissionContext(ctx, permissionPolicy, allowPermissionPrompt)
 
 	if responseOptions.ReplayPath != "" {
 		resp, replayReference, err := loadRecordedResponseWithProvenance(ctx, responseOptions.ReplayPath)
@@ -2004,7 +2013,7 @@ func runOnceCompleteWithAutonomyTranscript(
 		return nil, nil, nil, fmt.Errorf("get working directory: %w", err)
 	}
 
-	executor := newBashExecutor(cwd, os.Stderr, audit, permissionPolicy)
+	executor := mcpTools.WrapExecutor(newBashExecutor(cwd, os.Stderr, audit, permissionPolicy))
 
 	costEstimator, err := agentLoopCostEstimatorForBudget(reg, params.Model, fallbackModels, agentLoopBudget)
 	if err != nil {
@@ -2019,7 +2028,7 @@ func runOnceCompleteWithAutonomyTranscript(
 		Autonomy:           autonomyLevel,
 		EstimateCostMicros: costEstimator,
 		CheckpointInterval: agentLoopCheckpointInterval,
-		Policy:             toolPolicyForAgent(llm.DefaultToolPolicyForAutonomy(autonomyLevel), activeAgent, hasAgent),
+		Policy:             agentToolPolicy(autonomyLevel, mcpTools, activeAgent, hasAgent),
 		CheckpointSink:     agentLoopCheckpointSink(checkpointPath),
 	})
 	if err != nil {
@@ -2289,6 +2298,17 @@ func confirmPermissionStdin(_ context.Context, request permission.Request, decis
 	answer = strings.TrimSpace(strings.ToLower(answer))
 
 	return answer == "y" || answer == affirmativeYes
+}
+
+// runOncePermissionContext attaches the run's permission policy and, when the
+// run may prompt, the stdin confirmer.
+func runOncePermissionContext(ctx context.Context, permissionPolicy *permission.Policy, allowPermissionPrompt bool) context.Context {
+	ctx = permission.ContextWithPolicy(ctx, permissionPolicy)
+	if permissionPolicy != nil && allowPermissionPrompt {
+		ctx = permission.ContextWithConfirmer(ctx, confirmPermissionStdin)
+	}
+
+	return ctx
 }
 
 // newBashExecutor creates a ToolExecutor for built-in file and bash tools in

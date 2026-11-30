@@ -702,6 +702,56 @@ the feedback system rather than by hand.
 
 - **Default:** `[]` (none)
 
+## MCP servers
+
+Configure a stdio MCP (Model Context Protocol) server under `mcp.servers`, and
+the model can call its tools during chat and `--once` runs. Subagents run
+through `--once`, so they get the same tools.
+
+```yaml
+mcp:
+  servers:
+    github:
+      command: github-mcp-server
+      args: ["stdio"]
+      env:
+        GITHUB_PERSONAL_ACCESS_TOKEN: ghp_example
+      cwd: /path/to/repo      # optional
+    linear:
+      disabled: true          # turn off a server that another layer defines
+```
+
+Each server entry is replaced as a whole by a higher-precedence layer. Atteler
+also imports stdio servers from `mcpServers` in `~/.claude.json` (user scope
+and the project entry nearest to the working directory), from
+`[mcp_servers.<name>]` in `~/.codex/config.toml`, and from `mcp.<name>` with
+`type: local` in OpenCode config. Remote HTTP and SSE servers are reported as
+ignored by `atteler config explain`.
+
+Atteler starts the servers on the first request that uses tools, and stops
+them when the session ends. If a server fails to start, Atteler shows a
+warning and continues with the other servers.
+
+The model sees each tool as `mcp__<server>__<tool>`. The tool keeps the input
+schema of its server, and its description names the server. These rules apply
+to each call:
+
+| Autonomy | MCP tool call |
+| --- | --- |
+| `low` | Not advertised, and no server starts. |
+| `medium` | Allowed when the server marks the tool `readOnlyHint`. Other tools ask for confirmation. |
+| `high`, `full` | Allowed. |
+
+The permission policy also applies to each call as the action
+`mcp tool <server>/<tool>`, and to each server start as `mcp server <server>`.
+An agent with a restricted tool policy gets an MCP tool only through a grant
+in its `tools:` map. A grant can be an exact name or a glob, for example
+`mcp__github__*: true` or `mcp__github__delete_*: false`.
+
+Each call emits a `tool_execute` event. The event metadata holds `mcp_server`,
+`mcp_tool`, `status`, `duration_ms`, and `argument_keys`, but never the
+argument values.
+
 ## Generation knobs
 
 Generation settings layer: global `generation:` → per-agent → CLI overrides
@@ -762,6 +812,8 @@ context:
 When present, Atteler imports defaults from `~/.codex/config.toml`,
 `~/.claude/settings.json` / `~/.claude.json`, OpenCode config + agent markdown,
 and Forge `.forge.toml`. OpenCode agents merge into the normal agent registry.
+Stdio MCP servers from Claude Code, Codex, and OpenCode merge into
+`mcp.servers` (see [MCP servers](#mcp-servers)).
 These are lowest precedence; `atteler config explain` shows each imported value's
 source path and `harness-import` precedence, and surfaces importer warnings.
 

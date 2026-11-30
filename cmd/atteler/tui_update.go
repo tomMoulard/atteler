@@ -1082,6 +1082,7 @@ func (m model) prepareLLMRequest(
 		agentLoopBudget:             m.agentLoopBudget,
 		autonomy:                    m.autonomy,
 		permissionPolicy:            m.permissionPolicy,
+		mcpTools:                    m.mcpTools,
 		agentLoopCheckpointInterval: m.agentLoopCheckpointInterval,
 		maxInputTokens:              m.maxInputTokens,
 		routeDecision:               routeDecision,

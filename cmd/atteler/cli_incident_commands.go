@@ -1345,6 +1345,7 @@ func runIncidentFixLoop(ctx context.Context, state appState, analysis incident.A
 			SkillLearningSkillDir:       state.skillLearningSkillDir,
 			SkillLearningEnabled:        state.skillLearningEnabled,
 			VectorConfig:                state.vectorConfig,
+			MCPTools:                    state.mcpTools,
 		},
 		state.modelLocked,
 		incident.BuildFixPrompt(analysis),

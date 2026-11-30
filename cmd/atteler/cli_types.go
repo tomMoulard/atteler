@@ -11,6 +11,7 @@ import (
 	"github.com/tommoulard/atteler/pkg/contextref"
 	"github.com/tommoulard/atteler/pkg/events"
 	"github.com/tommoulard/atteler/pkg/llm"
+	"github.com/tommoulard/atteler/pkg/mcpbridge"
 	"github.com/tommoulard/atteler/pkg/permission"
 	attelerplugin "github.com/tommoulard/atteler/pkg/plugin"
 	"github.com/tommoulard/atteler/pkg/session"
@@ -716,6 +717,7 @@ type appState struct {
 	worktreeInfo                 *worktree.Info
 	pluginPolicy                 *attelerplugin.Policy
 	permissionPolicy             *permission.Policy
+	mcpTools                     *mcpbridge.Bridge
 	promptContextCache           *promptContextCache
 	fallbackModels               []string
 	pluginPaths                  []string

@@ -264,7 +264,9 @@ func callLLMWithTools(
 ) llmResponseMsg {
 	// request.confirmRequestCh is closed by callLLM's deferred close; closing
 	// it here too would double-close and panic.
-	tools := defaultToolsForAgent(agentSelection{agent: request.agent, ok: request.hasAgent})
+	activeAgent := agentSelection{agent: request.agent, ok: request.hasAgent}
+	tools := defaultToolsForAgent(activeAgent)
+	tools = append(tools, mcpToolsForAgent(ctx, request.mcpTools, request.autonomy, activeAgent, eventLines)...)
 
 	params.Tools = tools
 
@@ -301,7 +303,7 @@ func callLLMWithTools(
 		streamState = liveLLMStreamState{currentModel: params.Model}
 	)
 
-	executor := func(ctx context.Context, call llm.ToolCall) llm.ToolResult {
+	builtinExecutor := func(ctx context.Context, call llm.ToolCall) llm.ToolResult {
 		if llm.IsFileToolName(call.Name) {
 			result := executeFileTool(ctx, call, fileToolExecutorOptions{
 				WorkingDir: request.workingDir,
@@ -418,6 +420,8 @@ func callLLMWithTools(
 		}
 	}
 
+	executor := request.mcpTools.WrapExecutor(builtinExecutor)
+
 	confirmContinueFn, confirmToolFn := agentLoopConfirmCallbacks(ctx, request)
 
 	costEstimator, err := agentLoopCostEstimatorForBudget(reg, params.Model, request.fallbackModels, request.agentLoopBudget)
@@ -440,7 +444,7 @@ func callLLMWithTools(
 		Autonomy:           request.autonomy,
 		EstimateCostMicros: costEstimator,
 		CheckpointInterval: request.agentLoopCheckpointInterval,
-		Policy:             toolPolicyForAgent(llm.DefaultToolPolicyForAutonomy(request.autonomy), request.agent, request.hasAgent),
+		Policy:             agentToolPolicy(request.autonomy, request.mcpTools, request.agent, request.hasAgent),
 		CheckpointSink:     agentLoopCheckpointSink(request.agentLoopCheckpointPath),
 	})
 	if err != nil {

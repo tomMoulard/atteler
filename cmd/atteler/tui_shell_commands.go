@@ -15,6 +15,7 @@ import (
 	"github.com/tommoulard/atteler/pkg/autonomy"
 	"github.com/tommoulard/atteler/pkg/events"
 	"github.com/tommoulard/atteler/pkg/llm"
+	"github.com/tommoulard/atteler/pkg/mcpbridge"
 	"github.com/tommoulard/atteler/pkg/permission"
 	attshell "github.com/tommoulard/atteler/pkg/shell"
 )
@@ -216,18 +217,29 @@ var interactiveCommands = map[string]struct{}{
 // that are not actually wired up -- the model might otherwise conclude its
 // tool environment is broken and fall back to plain text.
 func prependToolReminder(params *llm.CompleteParams, tools []llm.ToolDefinition) {
-	var names []string
+	var (
+		names  []string
+		hasMCP bool
+	)
+
 	for _, t := range tools {
 		names = append(names, t.Name)
+		hasMCP = hasMCP || mcpbridge.IsToolName(t.Name)
+	}
+
+	content := "You have the following tools available and MUST use them " +
+		"when the task requires running commands, inspecting files, or editing files: " +
+		strings.Join(names, ", ") + ". " +
+		"Do NOT say you are unable to run commands. " +
+		"Use read/glob/grep for file inspection, write/edit for file changes, and bash for shell commands."
+	if hasMCP {
+		content += " Tools named mcp__<server>__<tool> are provided by external MCP servers; " +
+			"prefer them when the task concerns the system that server integrates with."
 	}
 
 	reminder := llm.Message{
-		Role: llm.RoleSystem,
-		Content: "You have the following tools available and MUST use them " +
-			"when the task requires running commands, inspecting files, or editing files: " +
-			strings.Join(names, ", ") + ". " +
-			"Do NOT say you are unable to run commands. " +
-			"Use read/glob/grep for file inspection, write/edit for file changes, and bash for shell commands.",
+		Role:    llm.RoleSystem,
+		Content: content,
 	}
 
 	// Prepend so the reminder sits right before the conversation history.

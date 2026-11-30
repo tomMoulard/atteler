@@ -433,8 +433,11 @@ includes a `source_warning` field for weak evidence.
 
 Configured `plugins.paths` entries point at local plugin directories or
 manifests. Inspect and run entrypoints, using `--plugin-dry-run` to check the
-policy envelope before execution. MCP servers are referenced through manifests
-(for example by `incident diagnose`).
+policy envelope before execution. MCP servers configured under `mcp.servers`
+(or imported from Claude Code, Codex, or OpenCode) expose their tools to the
+model as `mcp__<server>__<tool>`; see
+[Configuration](configuration.md#mcp-servers). MCP manifests are also used for
+manual inspection (for example by `incident diagnose`).
 
 ```sh
 atteler plugins list
