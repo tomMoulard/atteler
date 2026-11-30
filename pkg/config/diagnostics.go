@@ -492,6 +492,8 @@ func inspectConfigNode(path string, root *yaml.Node) []Diagnostic {
 			diagnostics = append(diagnostics, inspectVectorFields(path, value)...)
 		case "worktree":
 			diagnostics = append(diagnostics, inspectNamedFields(path, "worktree", value, knownWorktreeFields(), nil)...)
+		case "mcp":
+			diagnostics = append(diagnostics, inspectMCP(path, value)...)
 		case "model_aliases":
 			diagnostics = append(diagnostics, inspectModelAliases(path, value)...)
 		case "models":
@@ -1287,6 +1289,26 @@ func knownWorktreeFields() map[string]bool {
 		"auto_merge":            true,
 		"verification_commands": true,
 		"override_verification": true,
+	}
+}
+
+func inspectMCP(path string, value *yaml.Node) []Diagnostic {
+	diagnostics := inspectNamedFields(path, "mcp", value, map[string]bool{"servers": true}, nil)
+
+	forEachMappingField(mappingValue(value, "servers"), func(name string, entry *yaml.Node) {
+		diagnostics = append(diagnostics, inspectNamedFields(path, "mcp.servers."+name, entry, knownMCPServerFields(), nil)...)
+	})
+
+	return diagnostics
+}
+
+func knownMCPServerFields() map[string]bool {
+	return map[string]bool{
+		"command":  true,
+		"args":     true,
+		"env":      true,
+		"cwd":      true,
+		"disabled": true,
 	}
 }
 

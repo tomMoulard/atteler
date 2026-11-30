@@ -91,10 +91,37 @@ func RedactedConfig(cfg Config) Config {
 	out.Context.ProjectInstructions.Enabled = clonePtr(cfg.Context.ProjectInstructions.Enabled)
 	out.Context.ReferencePolicy = redactedReferencePolicyConfig(cfg.Context.ReferencePolicy)
 
+	out.MCP = redactedMCPConfig(cfg.MCP)
+
 	out.Plugins.Paths = append([]string(nil), cfg.Plugins.Paths...)
 	if cfg.Plugins.Policy != nil {
 		policy := attelerplugin.ClonePolicy(*cfg.Plugins.Policy)
 		out.Plugins.Policy = &policy
+	}
+
+	return out
+}
+
+func redactedMCPConfig(cfg MCPConfig) MCPConfig {
+	if cfg.Servers == nil {
+		return cfg
+	}
+
+	out := MCPConfig{Servers: make(map[string]MCPServerConfig, len(cfg.Servers))}
+	for name, server := range cfg.Servers {
+		server.Command = redactPotentialSecretString(server.Command)
+		server.Args = redactCommandArgs(server.Args)
+
+		if server.Env != nil {
+			env := make(map[string]string, len(server.Env))
+			for key := range server.Env {
+				env[key] = RedactedValue
+			}
+
+			server.Env = env
+		}
+
+		out.Servers[name] = server
 	}
 
 	return out
@@ -253,7 +280,8 @@ func RedactOriginValue(path, value string) string {
 		return redactSerializedStringSlice(path, value)
 	case strings.HasSuffix(path, ".base_url"):
 		return redactURL(value)
-	case strings.Contains(path, ".env"), strings.Contains(path, ".command"),
+	case strings.HasPrefix(path, "mcp.servers."),
+		strings.Contains(path, ".env"), strings.Contains(path, ".command"),
 		strings.HasSuffix(path, ".description"), strings.HasSuffix(path, ".personality"),
 		strings.HasSuffix(path, ".system_prompt"), strings.Contains(path, ".feedback_guidance"):
 		if strings.TrimSpace(value) == "" {

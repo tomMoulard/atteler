@@ -37,6 +37,7 @@ var (
 		"model_providers",
 		"profile",
 		"profiles",
+		"mcp_servers",
 	)
 	codexProviderSchema = stringSet(
 		"base_url",
@@ -59,6 +60,8 @@ var (
 		"api_url",
 		"apiURL",
 		"llm",
+		"mcpServers",
+		"projects",
 	)
 	claudeLLMSchema = stringSet(
 		"model",
@@ -93,6 +96,7 @@ var (
 		"agent",
 		"agents",
 		"categories",
+		"mcp",
 	)
 	openCodeProviderSchema = stringSet(
 		"base_url",
@@ -194,10 +198,10 @@ func LoadHarnessDefaultsWithDiagnostics() (cfg Config, loaded []string, origins 
 }
 
 type harnessImportResult struct {
+	Config      Config
 	Loaded      []string
 	Origins     OriginMap
 	Diagnostics []Diagnostic
-	Config      Config
 }
 
 func newHarnessImportResult() harnessImportResult {
@@ -323,6 +327,8 @@ func parseCodexConfigWithDiagnostics(source string, data []byte) (Config, []Diag
 	if _, ok := raw["profiles"]; ok {
 		collector.warnf("profiles", "ignored Codex profile-specific settings")
 	}
+
+	addCodexMCPServers(&cfg, raw, collector)
 
 	diagnostics = append(diagnostics, collector.all()...)
 
@@ -592,10 +598,6 @@ func parseGenericJSONHarness(data []byte, fallbackProvider string) Config {
 	return cfg
 }
 
-func parseClaudeConfigWithDiagnostics(source string, data []byte) (Config, []Diagnostic) {
-	return parseGenericJSONHarnessWithDiagnostics(source, data, providerClaudeCode)
-}
-
 func parseGenericJSONHarnessWithDiagnostics(source string, data []byte, fallbackProvider string) (Config, []Diagnostic) {
 	raw, diagnostics, ok := decodeJSONCMap(source, "claude", data)
 	if !ok {
@@ -603,6 +605,14 @@ func parseGenericJSONHarnessWithDiagnostics(source string, data []byte, fallback
 	}
 
 	collector := newDiagnosticCollector("claude", source)
+	cfg := genericJSONHarnessConfig(raw, collector, fallbackProvider)
+
+	diagnostics = append(diagnostics, collector.all()...)
+
+	return cfg, diagnostics
+}
+
+func genericJSONHarnessConfig(raw map[string]any, collector *diagnosticCollector, fallbackProvider string) Config {
 	warnUnsupportedKeys(raw, claudeTopLevelSchema, collector, "")
 
 	if llm, ok := mapAt(raw, collector, "llm"); ok {
@@ -668,9 +678,7 @@ func parseGenericJSONHarnessWithDiagnostics(source string, data []byte, fallback
 		}
 	}
 
-	diagnostics = append(diagnostics, collector.all()...)
-
-	return cfg, diagnostics
+	return cfg
 }
 
 func parseOpencodeConfig(path string, data []byte) Config {
@@ -716,6 +724,7 @@ func parseOpencodeConfigWithDiagnostics(path string, data []byte) (Config, []Dia
 
 	addOpenCodeProvidersWithDiagnostics(&cfg, raw, provider, collector)
 	addOpenCodeAgentsWithDiagnostics(&cfg, filepath.Dir(path), raw, collector)
+	addOpenCodeMCPServers(&cfg, raw, collector)
 
 	if _, ok := raw["agents"]; ok {
 		collector.warnf("agents", "legacy agents section is used only as a default-model fallback; agent definitions in this section are not imported")
@@ -1695,6 +1704,7 @@ func (c Config) empty() bool {
 		len(c.Providers) == 0 &&
 		len(c.Agents) == 0 &&
 		len(c.Hooks) == 0 &&
+		len(c.MCP.Servers) == 0 &&
 		len(c.Research.SourcePolicy.TrustedDomains) == 0 &&
 		len(c.Research.SourcePolicy.DeniedDomains) == 0 &&
 		len(c.Research.SourcePolicy.PreferSourceTypes) == 0 &&

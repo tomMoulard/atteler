@@ -54,6 +54,26 @@ type Config struct {
 	SkillLearning   SkillLearningConfig        `json:"skill_learning" yaml:"skill_learning"`
 	Vector          VectorConfig               `json:"vector" yaml:"vector"`
 	Worktree        WorktreeConfig             `json:"worktree" yaml:"worktree"`
+	MCP             MCPConfig                  `json:"mcp,omitzero" yaml:"mcp,omitempty"`
+}
+
+// MCPConfig configures the Model Context Protocol servers whose tools the
+// agent loop offers to the model.
+type MCPConfig struct {
+	Servers map[string]MCPServerConfig `json:"servers,omitempty" yaml:"servers,omitempty"`
+}
+
+// MCPServerConfig configures one stdio MCP server. A higher-precedence layer
+// replaces the whole entry for a server name, so `disabled: true` alone turns
+// off a server that a lower layer or a sibling harness import defined.
+//
+//nolint:govet // Field order follows the public YAML shape.
+type MCPServerConfig struct {
+	Command  string            `json:"command,omitempty" yaml:"command,omitempty"`
+	Args     []string          `json:"args,omitempty" yaml:"args,omitempty"`
+	Env      map[string]string `json:"env,omitempty" yaml:"env,omitempty"`
+	CWD      string            `json:"cwd,omitempty" yaml:"cwd,omitempty"`
+	Disabled bool              `json:"disabled,omitempty" yaml:"disabled,omitempty"`
 }
 
 // ProviderConfig configures an individual LLM provider.
@@ -589,6 +609,7 @@ type fileConfig struct {
 	SkillLearning   fileSkillLearningConfig        `json:"skill_learning" yaml:"skill_learning"`
 	Vector          fileVectorConfig               `json:"vector" yaml:"vector"`
 	Worktree        fileWorktreeConfig             `json:"worktree" yaml:"worktree"`
+	MCP             MCPConfig                      `json:"mcp" yaml:"mcp"`
 	Autonomy        *string                        `json:"autonomy" yaml:"autonomy"`
 	Auto            *AutoMode                      `json:"auto" yaml:"auto"`
 	DefaultProvider *string                        `json:"default_provider" yaml:"default_provider"`
@@ -1184,6 +1205,7 @@ func mergeFileConfigWithOrigins(dst *Config, src fileConfig, rec *originRecorder
 	mergeSkillLearning(dst, src.SkillLearning, rec, source)
 	mergeVector(dst, src.Vector, rec, source)
 	mergeWorktree(dst, src.Worktree, rec, source)
+	mergeConfigMCP(dst, src.MCP, rec, source)
 }
 
 func mergeModelAliases(dst *Config, aliases map[string]string, rec *originRecorder, source originSource) {
@@ -2173,6 +2195,7 @@ func mergeConfigFromSource(dst *Config, src Config, rec *originRecorder, source 
 	mergeConfigSkillLearning(dst, src.SkillLearning, rec, source)
 	mergeConfigVector(dst, src.Vector, rec, source)
 	mergeConfigWorktree(dst, src.Worktree, rec, source)
+	mergeConfigMCP(dst, src.MCP, rec, source)
 }
 
 func mergeConfigModelAliases(dst *Config, aliases map[string]string, rec *originRecorder, source originSource) {
@@ -2980,6 +3003,61 @@ func mergeConfigFromOrigins(dst *Config, src Config, dstOrigins, srcOrigins Orig
 	mergeConfigSkillLearningFromOrigins(dst, src.SkillLearning, dstOrigins, srcOrigins)
 	mergeConfigVectorFromOrigins(dst, src.Vector, dstOrigins, srcOrigins)
 	mergeConfigWorktreeFromOrigins(dst, src.Worktree, dstOrigins, srcOrigins)
+	mergeConfigMCPFromOrigins(dst, src.MCP, dstOrigins, srcOrigins)
+}
+
+func mergeConfigMCP(dst *Config, mcp MCPConfig, rec *originRecorder, source originSource) {
+	if mcp.Servers != nil {
+		rec.merge("mcp.servers", source, sortedMapKeys(mcp.Servers), "merges MCP servers by name")
+	}
+
+	for name, server := range mcp.Servers {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			continue
+		}
+
+		if dst.MCP.Servers == nil {
+			dst.MCP.Servers = make(map[string]MCPServerConfig)
+		}
+
+		dst.MCP.Servers[name] = cloneMCPServerConfig(server)
+		rec.replace(mcpServerFieldPath(name), source, dst.MCP.Servers[name], "replaces the entire MCP server entry")
+	}
+}
+
+func mergeConfigMCPFromOrigins(dst *Config, mcp MCPConfig, dstOrigins, srcOrigins OriginMap) {
+	if mcp.Servers != nil {
+		appendOriginChain(dstOrigins, "mcp.servers", srcOrigins, false)
+	}
+
+	for name, server := range mcp.Servers {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			continue
+		}
+
+		if dst.MCP.Servers == nil {
+			dst.MCP.Servers = make(map[string]MCPServerConfig)
+		}
+
+		dst.MCP.Servers[name] = cloneMCPServerConfig(server)
+
+		appendOriginChain(dstOrigins, mcpServerFieldPath(name), srcOrigins, true)
+	}
+}
+
+func cloneMCPServerConfig(server MCPServerConfig) MCPServerConfig {
+	server.Command = strings.TrimSpace(server.Command)
+	server.CWD = strings.TrimSpace(server.CWD)
+	server.Args = append([]string(nil), server.Args...)
+	server.Env = cloneMap(server.Env)
+
+	return server
+}
+
+func mcpServerFieldPath(name string) string {
+	return dottedPath("mcp", "servers", name)
 }
 
 func mergeConfigModelAliasesFromOrigins(dst *Config, aliases map[string]string, dstOrigins, srcOrigins OriginMap) {
