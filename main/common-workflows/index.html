@@ -1529,8 +1529,11 @@ includes a <code>source_warning</code> field for weak evidence.</p>
 <h2 id="use-plugins-mcp-and-lsp">Use plugins, MCP, and LSP<a class="headerlink" href="#use-plugins-mcp-and-lsp" title="Permanent link">&para;</a></h2>
 <p>Configured <code>plugins.paths</code> entries point at local plugin directories or
 manifests. Inspect and run entrypoints, using <code>--plugin-dry-run</code> to check the
-policy envelope before execution. MCP servers are referenced through manifests
-(for example by <code>incident diagnose</code>).</p>
+policy envelope before execution. MCP servers configured under <code>mcp.servers</code>
+(or imported from Claude Code, Codex, or OpenCode) expose their tools to the
+model as <code>mcp__&lt;server&gt;__&lt;tool&gt;</code>; see
+<a href="../configuration/#mcp-servers">Configuration</a>. MCP manifests are also used for
+manual inspection (for example by <code>incident diagnose</code>).</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>atteler<span class="w"> </span>plugins<span class="w"> </span>list
 </span><span id="__span-17-2"><a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>atteler<span class="w"> </span>plugins<span class="w"> </span>describe<span class="w"> </span>reviewer
 </span><span id="__span-17-3"><a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>atteler<span class="w"> </span>plugins<span class="w"> </span>run<span class="w"> </span>reviewer/check<span class="w"> </span>--plugin-dry-run
