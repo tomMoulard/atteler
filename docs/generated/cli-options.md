@@ -132,6 +132,17 @@ Permission operation to allow (repeatable/comma-separated): read, write, execute
 atteler --allow-operation <value>
 ```
 
+### `--area`
+
+Focus area for --scout-run recommendations
+
+- **Type:** string
+- **Default:** `""`
+
+```sh
+atteler --area <value>
+```
+
 ### `--artifact-kind`
 
 Kind for --record-artifact
@@ -1018,6 +1029,26 @@ Dump the inspectable CLI command surface as JSON and exit
 atteler --command-surface-json
 ```
 
+### `--competitor`
+
+Alias for --competitors
+
+- **Type:** value
+
+```sh
+atteler --competitor <value>
+```
+
+### `--competitors`
+
+Competitor names or URLs for --scout-run inspiration (repeatable or comma-separated)
+
+- **Type:** value
+
+```sh
+atteler --competitors <value>
+```
+
 ### `--config`
 
 Additional YAML/JSON config file path(s); same format as ATTELER_CONFIG
@@ -1733,7 +1764,7 @@ atteler --from <value>
 
 ### `--generate-tasks`
 
-Write tasks.generated.yaml for --research-run follow-up work
+Write tasks.generated.yaml for research/scout follow-up work
 
 - **Type:** bool
 - **Default:** `false`
@@ -3680,6 +3711,38 @@ Append the go_test verification gate for --issue-implement
 atteler --run-tests
 ```
 
+### `--scout-output`
+
+Directory for --scout-run artifacts; defaults to .atteler/runs/scout/<run-id>
+
+- **Type:** string
+- **Default:** `""`
+
+```sh
+atteler --scout-output <value>
+```
+
+### `--scout-run`
+
+Create a local-first feature discovery and roadmap run for this prompt and exit
+
+- **Type:** string
+- **Default:** `""`
+
+```sh
+atteler --scout-run <value>
+```
+
+### `--scout-source`
+
+Local file/dir or URL to include in --scout-run context (repeatable or comma-separated)
+
+- **Type:** value
+
+```sh
+atteler --scout-source <value>
+```
+
 ### `--search-sessions`
 
 Search saved session transcripts and exit
@@ -4549,6 +4612,17 @@ Override request nucleus sampling value (0..1)
 atteler --top-p <value>
 ```
 
+### `--tournament`
+
+Enable shared tournament/variant comparison for scout or autoresearch
+
+- **Type:** bool
+- **Default:** `false`
+
+```sh
+atteler --tournament
+```
+
 ### `--trusted-source`
 
 Trusted source host or domain for research/retrieval policy (repeatable or comma-separated)
@@ -4600,6 +4674,16 @@ Validate merged YAML/JSON config and importer warnings, then exit
 
 ```sh
 atteler --validate-config
+```
+
+### `--variants`
+
+Number of tournament variants for scout or autoresearch
+
+- **Type:** value
+
+```sh
+atteler --variants <value>
 ```
 
 ### `--vector-base-url`

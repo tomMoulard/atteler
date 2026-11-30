@@ -20,8 +20,7 @@ func researchCommandRequested(opts cliOptions) bool {
 
 func researchOnlyAdjunctOptionsRequested(opts cliOptions) bool {
 	return strings.TrimSpace(opts.researchOutputDir) != "" ||
-		len(opts.researchSources) > 0 ||
-		opts.researchGenerateTasks
+		len(opts.researchSources) > 0
 }
 
 func sourcePolicyAdjunctOptionsRequested(opts cliOptions) bool {
