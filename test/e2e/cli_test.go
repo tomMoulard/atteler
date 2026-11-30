@@ -2103,9 +2103,14 @@ func repoRoot() (string, error) {
 
 func writeSession(t *testing.T, dir string) {
 	t.Helper()
+
+	// Keep the fixture recent: transcripts older than the default search
+	// retention window are not indexed, so a fixed date would expire.
+	updatedAt := time.Now().UTC().Add(-time.Hour).Truncate(time.Second)
+	createdAt := updatedAt.Add(-5 * time.Minute)
 	writeFile(t, filepath.Join(dir, "demo.json"), fmt.Sprintf(`{
-  "created_at": "2026-04-30T10:00:00Z",
-  "updated_at": "2026-04-30T10:05:00Z",
+  "created_at": %q,
+  "updated_at": %q,
   "id": "demo",
   "title": "Auth review",
   "default_model": "gpt-test",
@@ -2116,7 +2121,7 @@ func writeSession(t *testing.T, dir string) {
     {"role": "user", "content": "hello auth"},
     {"role": "assistant", "content": "hi there"}
   ]
-}`, filepath.Dir(dir)))
+}`, createdAt.Format(time.RFC3339), updatedAt.Format(time.RFC3339), filepath.Dir(dir)))
 }
 
 func onlySessionID(t *testing.T, sessionDir string) string {

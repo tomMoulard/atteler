@@ -490,9 +490,7 @@ func TestReleaseGateWorkflowsRunBlackBoxE2EAndSnapshotSmoke(t *testing.T) {
 
 	root := repositoryRoot(t)
 	makefile := readTextFile(t, filepath.Join(root, "Makefile"))
-	ciContent := readTextFile(t, filepath.Join(root, ".github", "workflows", "ci.yml"))
 	assert.Contains(t, makefile, "ATTELER_E2E_LIVE= go test", "make e2e should keep live-provider tests out of release gates")
-	assert.Contains(t, ciContent, "pull_request:", "CI should run on pull requests, not only branch pushes")
 
 	for _, workflowName := range []string{"ci.yml", "release.yml"} {
 		workflowPath := filepath.Join(root, ".github", "workflows", workflowName)

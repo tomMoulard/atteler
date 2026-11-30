@@ -139,6 +139,7 @@ var packageContracts = []PackageContract{
 	experimentalPackageContract("research", "local-first research artifact creation"),
 	experimentalPackageContract("reviewfix", "review finding normalization, repair planning, and artifact rendering"),
 	experimentalPackageContract("scout", "local-first product discovery and roadmap artifact creation"),
+	experimentalPackageContract("sessionimport", "conversion of Claude Code and Codex sessions into atteler sessions"),
 	experimentalPackageContract("shell", "policy-gated process execution and audit records"),
 	experimentalPackageContract("skill", "skill filesystem helpers"),
 	experimentalPackageContract("sourcepolicy", "harness source-policy discovery"),
