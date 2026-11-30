@@ -644,3 +644,44 @@ func TestRegistry_ModeAndToolPermissions(t *testing.T) {
 	assert.Nil(t, simple.ToolPermissions)
 	assert.False(t, simple.HasToolPermission("bash"), "nil map should deny shell by default")
 }
+
+func TestAgent_HasToolPermission_GlobGrantsMCPTools(t *testing.T) {
+	t.Parallel()
+
+	a := Agent{
+		Name: "triager",
+		ToolPermissions: map[string]bool{
+			"read":                   true,
+			"mcp__github__*":         true,
+			"mcp__github__delete_*":  false,
+			"mcp__linear__get_issue": true,
+		},
+	}
+
+	assert.True(t, a.HasToolPermission("mcp__github__create_issue"))
+	assert.True(t, a.HasToolPermission("MCP__GitHub__search"), "tool names compare case-insensitively")
+	assert.False(t, a.HasToolPermission("mcp__github__delete_repo"), "a denied glob wins over an allowed glob")
+	assert.True(t, a.HasToolPermission("mcp__linear__get_issue"))
+	assert.False(t, a.HasToolPermission("mcp__linear__create_issue"))
+	assert.False(t, a.HasToolPermission("mcp__slack__post"))
+	assert.False(t, a.HasToolPermission("bash"), "a glob grant never widens built-in tools it does not match")
+
+	filtered := a.FilterTools([]llm.ToolDefinition{
+		{Name: "read"},
+		{Name: "bash"},
+		{Name: "mcp__github__search"},
+		{Name: "mcp__github__delete_repo"},
+		{Name: "mcp__slack__post"},
+	})
+
+	names := make([]string, 0, len(filtered))
+	for _, tool := range filtered {
+		names = append(names, tool.Name)
+	}
+
+	assert.Equal(t, []string{"read", "mcp__github__search"}, names)
+
+	allowAll := Agent{ToolPolicy: ToolPolicyAllowAll, ToolPermissions: map[string]bool{"mcp__*": false}}
+	assert.False(t, allowAll.HasToolPermission("mcp__github__search"), "allow-all agents can deny every MCP tool with mcp__*")
+	assert.True(t, allowAll.HasToolPermission("bash"))
+}

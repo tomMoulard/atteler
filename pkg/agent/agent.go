@@ -3,6 +3,7 @@ package agent
 
 import (
 	"context"
+	"path"
 	"sort"
 	"strings"
 	"time"
@@ -233,8 +234,21 @@ func capabilityGrantsTool(capability, tool string) bool {
 	case "network":
 		return tool == "network" || tool == "web" || tool == "fetch"
 	default:
+		return toolGlobMatches(normalizeToolName(capability), tool)
+	}
+}
+
+// toolGlobMatches lets a permission key name a family of tools, for example
+// mcp__github__* for every tool from one MCP server, or mcp__* for every MCP
+// tool. Only keys that contain a glob metacharacter are treated as patterns.
+func toolGlobMatches(pattern, tool string) bool {
+	if !strings.ContainsAny(pattern, "*?[") {
 		return false
 	}
+
+	matched, err := path.Match(pattern, tool)
+
+	return err == nil && matched
 }
 
 // FilterTools returns only the tools the agent is permitted to use. Omitted
