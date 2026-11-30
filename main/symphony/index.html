@@ -1176,6 +1176,52 @@ no-change worker run as a verified implementation.</p>
 </span><span id="__span-3-55"><a id="__codelineno-3-55" name="__codelineno-3-55" href="#__codelineno-3-55"></a>
 </span><span id="__span-3-56"><a id="__codelineno-3-56" name="__codelineno-3-56" href="#__codelineno-3-56"></a>Labels:{% for label in issue.labels %} {{ label }}{% endfor %}
 </span></code></pre></div>
+<p><code>symphony --validate</code> is strict about workflow front matter. Unknown keys fail
+validation before Symphony starts polling, opening workspaces, publishing PRs,
+or removing labels. Error messages use dotted paths such as
+<code>publish.monitor_checks</code> and include a closest-key hint when the typo is clear.</p>
+<p>Supported top-level sections are:</p>
+<ul>
+<li><code>autonomy</code></li>
+<li><code>tracker</code></li>
+<li><code>workspace</code></li>
+<li><code>publish</code></li>
+<li><code>debug</code></li>
+<li><code>hooks</code></li>
+<li><code>polling</code></li>
+<li><code>agent</code></li>
+<li><code>codex</code></li>
+</ul>
+<p>Supported nested keys are:</p>
+<ul>
+<li><code>tracker</code>: <code>kind</code>, <code>endpoint</code>, <code>api_key</code>, <code>project_slug</code>, <code>repository</code>,
+  <code>owner</code>, <code>repo</code>, <code>active_states</code>, <code>terminal_states</code>, <code>labels</code></li>
+<li><code>workspace</code>: <code>root</code></li>
+<li><code>publish</code>: <code>enabled</code>, <code>remote</code>, <code>remote_url</code>, <code>base_branch</code>,
+  <code>branch_prefix</code>, <code>draft</code>, <code>draft_on_failed_validation</code>, <code>monitor_checks</code>,
+  <code>verification_gates</code>, <code>verification_allow_commands</code>,
+  <code>verification_deny_commands</code>, <code>verification_output_max_bytes</code>,
+  <code>remove_labels</code>, <code>required_checks</code>, <code>required_check_patterns</code>,
+  <code>discover_required_checks</code>, <code>no_checks_policy</code>, <code>rework_optional_checks</code>,
+  <code>check_interval_ms</code>, <code>max_check_rework_attempts</code>, <code>git_user_name</code>,
+  <code>git_user_email</code></li>
+<li><code>publish.verification_gates</code> map entries: <code>name</code>, <code>command</code>, <code>required</code>,
+  <code>timeout_ms</code></li>
+<li><code>debug</code>: <code>enabled</code>, <code>address</code>, <code>event_limit</code></li>
+<li><code>hooks</code>: <code>after_create</code>, <code>before_run</code>, <code>after_run</code>, <code>before_remove</code>,
+  <code>timeout_ms</code></li>
+<li><code>polling</code>: <code>interval_ms</code></li>
+<li><code>agent</code>: <code>max_concurrent_agents</code>, <code>max_turns</code>, <code>max_retry_backoff_ms</code>,
+  <code>max_concurrent_agents_by_state</code></li>
+<li><code>codex</code>: <code>command</code>, <code>approval_policy</code>, <code>thread_sandbox</code>,
+  <code>turn_sandbox_policy</code>, <code>turn_timeout_ms</code>, <code>read_timeout_ms</code>,
+  <code>stall_timeout_ms</code>, <code>config</code></li>
+</ul>
+<p>If local tooling needs metadata that Symphony itself should ignore, place it
+under an <code>extensions</code> map or prefix the key with <code>x_</code> at the relevant mapping
+level. Arbitrary Codex app-server config belongs under <code>codex.config</code>; keys
+there are passed through as the app-server thread <code>config</code> payload instead of
+being interpreted as Symphony settings.</p>
 <p>The prompt renderer is strict: unknown variables and unknown filters fail the
 affected run attempt. It supports <code>{{ issue.title }}</code>, <code>{{ attempt }}</code>,
 <code>{% if attempt %}...{% else %}...{% endif %}</code>, and
@@ -1403,6 +1449,9 @@ to Codex.</p>
   <code>turn_sandbox_policy</code>, Symphony accepts the same friendly strings
   (<code>read-only</code>, <code>workspace-write</code>, <code>danger-full-access</code>) and sends the
   app-server's typed policy object.</li>
+<li><code>codex.config</code> is an explicit pass-through map for Codex app-server thread
+  config. Put arbitrary app-server options there; misspelled Symphony config
+  keys under <code>codex</code> are rejected by workflow validation.</li>
 </ul>
 <h2 id="runtime-behavior">Runtime Behavior<a class="headerlink" href="#runtime-behavior" title="Permanent link">&para;</a></h2>
 <p>The orchestrator:</p>
