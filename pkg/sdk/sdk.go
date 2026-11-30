@@ -133,6 +133,7 @@ var packageContracts = []PackageContract{
 	experimentalPackageContract("issuewatch", "local-first issue polling and implementation-run artifact assembly"),
 	experimentalPackageContract("lsp", "managed language-server lookups"),
 	experimentalPackageContract("mcp", "minimal Model Context Protocol request/response contracts"),
+	experimentalPackageContract("mcpbridge", "MCP server tools exposed to the agent loop with namespacing, policy, and receipts"),
 	experimentalPackageContract("modelroute", "model routing catalogs, scoring, and telemetry"),
 	experimentalPackageContract("privacy", "conservative redaction helpers"),
 	experimentalPackageContract("promptcomplete", "deterministic prompt-line completion"),
