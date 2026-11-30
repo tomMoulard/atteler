@@ -223,6 +223,7 @@ var eventSchemas = map[string]eventSchema{
 		},
 	}),
 	ToolExecute: lifecycleEventSchema(eventSchema{
+		Error: true,
 		Metadata: map[string]metadataPolicy{
 			"model_mode":         metadataSafe,
 			"option_adjustments": metadataSafe,
@@ -231,6 +232,14 @@ var eventSchemas = map[string]eventSchema{
 			"reasoning_level":    metadataSafe,
 			"service_tier":       metadataSafe,
 			"tool":               metadataSafe,
+			// MCP tool-call receipts (pkg/mcpbridge). Argument values are
+			// never recorded; argument_keys holds only the schema key names.
+			"tool_call_id":  metadataSafe,
+			"mcp_server":    metadataSafe,
+			"mcp_tool":      metadataSafe,
+			"status":        metadataSafe,
+			"duration_ms":   metadataSafe,
+			"argument_keys": metadataSafe,
 		},
 	}),
 	UserMessage: lifecycleEventSchema(eventSchema{

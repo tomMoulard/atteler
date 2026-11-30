@@ -194,6 +194,36 @@ func TestSanitizeEventForHook_ToolExecuteKeepsModelSettingsMetadata(t *testing.T
 	assert.True(t, got.Redacted)
 }
 
+func TestSanitizeEventForHook_ToolExecuteKeepsMCPReceiptMetadata(t *testing.T) {
+	t.Parallel()
+
+	receipt := map[string]string{
+		"tool":          "mcp__github__create_issue",
+		"tool_call_id":  "call-1",
+		"mcp_server":    "github",
+		"mcp_tool":      "create_issue",
+		"status":        "failed",
+		"duration_ms":   "12",
+		"argument_keys": "body,title",
+	}
+
+	got := sanitizeEventForHook(Event{
+		Type:     ToolExecute,
+		Error:    "mcp server exited",
+		Metadata: receipt,
+	}, PayloadMetadata)
+
+	assert.Equal(t, receipt, got.Metadata)
+	assert.Empty(t, got.Error, "error text is sensitive in metadata mode")
+	assert.True(t, got.Redacted)
+
+	summary := sanitizeEventForHook(Event{Type: ToolExecute, Error: "mcp server exited", Metadata: receipt}, PayloadSummary)
+	assert.NotEmpty(t, summary.ErrorSummary)
+
+	full := sanitizeEventForHook(Event{Type: ToolExecute, Error: "mcp server exited", Metadata: receipt}, PayloadFull)
+	assert.Equal(t, "mcp server exited", full.Error)
+}
+
 func TestSanitizeEventForHook_ContextManifestKeepsBackgroundSuggestionAuditMetadata(t *testing.T) {
 	t.Parallel()
 

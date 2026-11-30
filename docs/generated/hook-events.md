@@ -15,5 +15,5 @@
 | `route_decision` | Emitted when model routing selects or rejects candidates. |
 | `session_end` | Emitted when an interactive or one-shot session ends. |
 | `session_start` | Emitted when an interactive or one-shot session starts. |
-| `tool_execute` | Emitted when Atteler invokes a provider or tool. |
+| `tool_execute` | Emitted when Atteler invokes a provider, a tool, or an MCP tool. |
 | `user_message` | Emitted after a user message is appended to a session. |

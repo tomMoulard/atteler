@@ -100,7 +100,7 @@ var supportedEventTypes = []SupportedEventType{
 	{Type: RouteDecision, Description: "Emitted when model routing selects or rejects candidates."},
 	{Type: SessionEnd, Description: "Emitted when an interactive or one-shot session ends."},
 	{Type: SessionStart, Description: "Emitted when an interactive or one-shot session starts."},
-	{Type: ToolExecute, Description: "Emitted when Atteler invokes a provider or tool."},
+	{Type: ToolExecute, Description: "Emitted when Atteler invokes a provider, a tool, or an MCP tool."},
 	{Type: UserMessage, Description: "Emitted after a user message is appended to a session."},
 }
 

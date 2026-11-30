@@ -885,7 +885,7 @@ Schema version: `1`
 
 ## `tool_execute`
 
-Emitted when Atteler invokes a provider or tool.
+Emitted when Atteler invokes a provider, a tool, or an MCP tool.
 
 Schema version: `1`
 
