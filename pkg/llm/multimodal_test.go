@@ -84,7 +84,7 @@ func TestBuildAnthropicRequest_MapsImageContentParts(t *testing.T) {
 			require.Len(t, req.Messages, 1)
 
 			assert.JSONEq(t, `[
-				{"type":"text","text":"Describe this image."},
+				{"type":"text","text":"Describe this image.","cache_control":{"type":"ephemeral"}},
 				{"type":"image","source":{"type":"base64","media_type":"image/png","data":"`+testImageBase64+`"}}
 			]`, string(req.Messages[0].Content))
 		})

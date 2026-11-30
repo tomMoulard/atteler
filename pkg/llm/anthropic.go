@@ -433,7 +433,8 @@ func parseAnthropicResponse(ar anthropicResponse) *Response {
 
 	var textParts strings.Builder
 
-	for _, block := range ar.Content {
+	for i := range ar.Content {
+		block := &ar.Content[i]
 		switch block.Type {
 		case anthropicContentTypeText:
 			textParts.WriteString(block.Text)
