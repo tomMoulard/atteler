@@ -1178,6 +1178,11 @@ are appended to the provider request without changing the visible transcript.</p
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>git<span class="w"> </span>diff<span class="w"> </span><span class="p">|</span><span class="w"> </span>atteler<span class="w"> </span>chat<span class="w"> </span>once<span class="w"> </span><span class="s2">"Review this diff"</span><span class="w"> </span>--stdin
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>atteler<span class="w"> </span>chat<span class="w"> </span>once<span class="w"> </span><span class="s2">"Summarize @README.md and @pkg/llm/llm.go"</span>
 </span></code></pre></div>
+<p>For vision-capable models, <code>@path</code> can also attach local JPEG, PNG, GIF, or
+WebP images. Image bytes are sent as typed multimodal content while the visible
+prompt only records an <code>&lt;image ... attached="true"&gt;</code> placeholder:</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>atteler<span class="w"> </span>chat<span class="w"> </span>once<span class="w"> </span><span class="s2">"Explain the error dialog in @screenshots/failure.png"</span>
+</span></code></pre></div>
 <p>Use the <code>autonomy</code> flag (<code>low|medium|high|full</code>) to set action boundaries:
 <code>low</code> is advisory-only and disables tools, <code>medium</code> allows local edits but
 blocks branches/commits/pushes/PRs, and <code>high</code>/<code>full</code> can prepare or publish a
@@ -1186,22 +1191,22 @@ PR. Worktree create/merge operations require <code>high</code> or <code>full</co
 <p>Headless runs are real jobs with durable metadata, cancellation, and recovery.
 Set a stable <code>--headless-id</code> when another process needs a handle. Metadata,
 event summaries, and logs are redacted by default.</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>atteler<span class="w"> </span>chat<span class="w"> </span>once<span class="w"> </span><span class="s2">"Summarize @README.md"</span><span class="w"> </span>--headless<span class="w"> </span>--headless-id<span class="w"> </span>docs-summary<span class="w"> </span>--output<span class="w"> </span>json
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>atteler<span class="w"> </span>session<span class="w"> </span>headless
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>atteler<span class="w"> </span>session<span class="w"> </span>status-headless<span class="w"> </span>docs-summary
-</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>atteler<span class="w"> </span>session<span class="w"> </span>stream-headless<span class="w"> </span>docs-summary
-</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>atteler<span class="w"> </span>session<span class="w"> </span>cancel-headless<span class="w"> </span>docs-summary
-</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>atteler<span class="w"> </span>session<span class="w"> </span>retry-headless<span class="w"> </span>docs-summary
-</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>atteler<span class="w"> </span>session<span class="w"> </span>recover-headless
-</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>atteler<span class="w"> </span>session<span class="w"> </span>cleanup-headless<span class="w"> </span>--headless-max-age<span class="w"> </span>168h
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>atteler<span class="w"> </span>chat<span class="w"> </span>once<span class="w"> </span><span class="s2">"Summarize @README.md"</span><span class="w"> </span>--headless<span class="w"> </span>--headless-id<span class="w"> </span>docs-summary<span class="w"> </span>--output<span class="w"> </span>json
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>atteler<span class="w"> </span>session<span class="w"> </span>headless
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>atteler<span class="w"> </span>session<span class="w"> </span>status-headless<span class="w"> </span>docs-summary
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>atteler<span class="w"> </span>session<span class="w"> </span>stream-headless<span class="w"> </span>docs-summary
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>atteler<span class="w"> </span>session<span class="w"> </span>cancel-headless<span class="w"> </span>docs-summary
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>atteler<span class="w"> </span>session<span class="w"> </span>retry-headless<span class="w"> </span>docs-summary
+</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>atteler<span class="w"> </span>session<span class="w"> </span>recover-headless
+</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>atteler<span class="w"> </span>session<span class="w"> </span>cleanup-headless<span class="w"> </span>--headless-max-age<span class="w"> </span>168h
 </span></code></pre></div>
 <p>Launch nested work with <code>ATTELER_HEADLESS_PARENT_ID=&lt;id&gt;</code> to record
 parent/child relationships in metadata and events.</p>
 <h2 id="replay-a-session-without-provider-calls">Replay a session without provider calls<a class="headerlink" href="#replay-a-session-without-provider-calls" title="Permanent link">&para;</a></h2>
 <p>Record a response to a fixture, then replay it. Replay writes normal session
 messages while avoiding provider availability and sampling noise in tests.</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>atteler<span class="w"> </span>chat<span class="w"> </span>once<span class="w"> </span><span class="s2">"Summarize @README.md"</span><span class="w"> </span>--record-response<span class="w"> </span>.atteler/fixtures/readme-summary.json
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>atteler<span class="w"> </span>chat<span class="w"> </span>once<span class="w"> </span><span class="s2">"Summarize @README.md"</span><span class="w"> </span>--replay-response<span class="w"> </span>.atteler/fixtures/readme-summary.json
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>atteler<span class="w"> </span>chat<span class="w"> </span>once<span class="w"> </span><span class="s2">"Summarize @README.md"</span><span class="w"> </span>--record-response<span class="w"> </span>.atteler/fixtures/readme-summary.json
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>atteler<span class="w"> </span>chat<span class="w"> </span>once<span class="w"> </span><span class="s2">"Summarize @README.md"</span><span class="w"> </span>--replay-response<span class="w"> </span>.atteler/fixtures/readme-summary.json
 </span></code></pre></div>
 <p>Recorded responses under <code>.atteler/fixtures/*.json</code> are raw provider outputs and
 are ignored/private by default. Commit only reviewed, redacted fixtures renamed
@@ -1210,9 +1215,9 @@ to <code>.atteler/fixtures/**/*.fixture.{json,yaml,yml}</code>.</p>
 <p>Continue a conversation that was started in Claude Code or Codex. Pass the
 session ID the other tool printed together with <code>--session-type</code>, and atteler
 imports the transcript from that tool's local store before resuming:</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1"># Claude Code printed: claude --resume 6e3deea1-6c98-4fac-97f5-e822fb5055c7</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>atteler<span class="w"> </span>--session-id<span class="w"> </span>6e3deea1-6c98-4fac-97f5-e822fb5055c7<span class="w"> </span>--session-type<span class="w"> </span>claude-code
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>atteler<span class="w"> </span>--session-id<span class="w"> </span>019cd7cf-6c7b-79f1-b1fa-8e7a4acc7767<span class="w"> </span>--session-type<span class="w"> </span>codex
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1"># Claude Code printed: claude --resume 6e3deea1-6c98-4fac-97f5-e822fb5055c7</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>atteler<span class="w"> </span>--session-id<span class="w"> </span>6e3deea1-6c98-4fac-97f5-e822fb5055c7<span class="w"> </span>--session-type<span class="w"> </span>claude-code
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>atteler<span class="w"> </span>--session-id<span class="w"> </span>019cd7cf-6c7b-79f1-b1fa-8e7a4acc7767<span class="w"> </span>--session-type<span class="w"> </span>codex
 </span></code></pre></div>
 <p>Supported types are <code>claude-code</code> (alias <code>claude</code>), which reads
 <code>~/.claude/projects/*/&lt;session-id&gt;.jsonl</code> (override with <code>CLAUDE_CONFIG_DIR</code>),
@@ -1228,13 +1233,13 @@ untouched, preserving messages added in atteler since the import.</p>
 <h2 id="run-eval-checks">Run eval checks<a class="headerlink" href="#run-eval-checks" title="Permanent link">&para;</a></h2>
 <p>Assert against a recorded fixture or a structured eval suite. Reports are JSON
 with per-assertion status, evidence, pass rate, and run metrics for CI.</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>atteler<span class="w"> </span><span class="nb">eval</span><span class="w"> </span>output<span class="w"> </span>.atteler/fixtures/readme-summary.txt<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span>--eval-expected<span class="w"> </span><span class="s2">"package overview"</span><span class="w"> </span><span class="se">\</span>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">  </span>--eval-mode<span class="w"> </span>contains
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>atteler<span class="w"> </span><span class="nb">eval</span><span class="w"> </span>run<span class="w"> </span>.atteler/evals/readme.eval.yaml<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">  </span>--eval-json<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">  </span>--eval-report<span class="w"> </span>.atteler/eval-report.json
-</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>atteler<span class="w"> </span><span class="nb">eval</span><span class="w"> </span>record<span class="w"> </span>reviewer<span class="w"> </span>--evaluation-report<span class="w"> </span>report.json
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>atteler<span class="w"> </span><span class="nb">eval</span><span class="w"> </span>output<span class="w"> </span>.atteler/fixtures/readme-summary.txt<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span>--eval-expected<span class="w"> </span><span class="s2">"package overview"</span><span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span>--eval-mode<span class="w"> </span>contains
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>atteler<span class="w"> </span><span class="nb">eval</span><span class="w"> </span>run<span class="w"> </span>.atteler/evals/readme.eval.yaml<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">  </span>--eval-json<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">  </span>--eval-report<span class="w"> </span>.atteler/eval-report.json
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>atteler<span class="w"> </span><span class="nb">eval</span><span class="w"> </span>record<span class="w"> </span>reviewer<span class="w"> </span>--evaluation-report<span class="w"> </span>report.json
 </span></code></pre></div>
 <p><code>.atteler/eval-report*.json</code> and ad-hoc outputs are ignored/private by default;
 commit only reviewed suites named <code>.atteler/evals/**/*.eval.{json,yaml,yml}</code>.</p>
@@ -1246,9 +1251,9 @@ updates require both <code>--eval-update-golden</code> and <code>--eval-approve-
 <p><code>atteler worktrees run</code> creates an isolated git worktree for a session.
 Worktrees are preserved on exit by default; merge after review. Exit-time
 auto-merge is opt-in and requires passing verification commands.</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>atteler<span class="w"> </span>worktrees<span class="w"> </span>run<span class="w"> </span><span class="s2">"Add unit tests for the auth package"</span>
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>atteler<span class="w"> </span>worktrees<span class="w"> </span>list
-</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>atteler<span class="w"> </span>worktrees<span class="w"> </span>merge<span class="w"> </span><span class="m">20260430</span>-120000-deadbeef
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>atteler<span class="w"> </span>worktrees<span class="w"> </span>run<span class="w"> </span><span class="s2">"Add unit tests for the auth package"</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>atteler<span class="w"> </span>worktrees<span class="w"> </span>list
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>atteler<span class="w"> </span>worktrees<span class="w"> </span>merge<span class="w"> </span><span class="m">20260430</span>-120000-deadbeef
 </span></code></pre></div>
 <p>Successful merges report the diff summary, verification commands run, the
 resulting commit SHA, transaction log, and rollback commands. See
@@ -1258,28 +1263,28 @@ resulting commit SHA, transaction log, and rollback commands. See
 several agents speculatively and let a judge pick a winner. Speculative
 verdicts fail closed: the judge must emit one <code>GATE &lt;name&gt;: PASS|FAIL</code> line per
 required gate, and model silence is never success.</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>atteler<span class="w"> </span>agents<span class="w"> </span>plan<span class="w"> </span><span class="s2">"review this auth change"</span><span class="w"> </span>--plan-max-agents<span class="w"> </span><span class="m">3</span>
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>atteler<span class="w"> </span>review<span class="w"> </span>plan<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">  </span>--review-agent<span class="w"> </span>quality-reviewer<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">  </span>--review-agent<span class="w"> </span>test-engineer<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">  </span>--review-path<span class="w"> </span>pkg/llm/auth.go
-</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>atteler<span class="w"> </span>review<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">  </span>--review-agent<span class="w"> </span>quality-reviewer<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">  </span>--review-path<span class="w"> </span>pkg/llm/auth.go<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">  </span>--review-gate<span class="w"> </span><span class="s2">"tests pass"</span>
-</span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a>atteler<span class="w"> </span>agents<span class="w"> </span>speculate-run<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-6-11"><a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="w">  </span>--speculate-agent<span class="w"> </span>planner<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-6-12"><a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="w">  </span>--speculate-agent<span class="w"> </span>verifier<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-6-13"><a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="w">  </span>--speculate-gate<span class="w"> </span><span class="s2">"tests pass"</span><span class="w"> </span><span class="se">\</span>
-</span><span id="__span-6-14"><a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a><span class="w">  </span>--speculate-prompt<span class="w"> </span><span class="s2">"pick the safest migration plan"</span>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>atteler<span class="w"> </span>agents<span class="w"> </span>plan<span class="w"> </span><span class="s2">"review this auth change"</span><span class="w"> </span>--plan-max-agents<span class="w"> </span><span class="m">3</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>atteler<span class="w"> </span>review<span class="w"> </span>plan<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">  </span>--review-agent<span class="w"> </span>quality-reviewer<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">  </span>--review-agent<span class="w"> </span>test-engineer<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">  </span>--review-path<span class="w"> </span>pkg/llm/auth.go
+</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>atteler<span class="w"> </span>review<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="w">  </span>--review-agent<span class="w"> </span>quality-reviewer<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="w">  </span>--review-path<span class="w"> </span>pkg/llm/auth.go<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="w">  </span>--review-gate<span class="w"> </span><span class="s2">"tests pass"</span>
+</span><span id="__span-7-10"><a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a>atteler<span class="w"> </span>agents<span class="w"> </span>speculate-run<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-7-11"><a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a><span class="w">  </span>--speculate-agent<span class="w"> </span>planner<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-7-12"><a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a><span class="w">  </span>--speculate-agent<span class="w"> </span>verifier<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-7-13"><a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a><span class="w">  </span>--speculate-gate<span class="w"> </span><span class="s2">"tests pass"</span><span class="w"> </span><span class="se">\</span>
+</span><span id="__span-7-14"><a id="__codelineno-7-14" name="__codelineno-7-14" href="#__codelineno-7-14"></a><span class="w">  </span>--speculate-prompt<span class="w"> </span><span class="s2">"pick the safest migration plan"</span>
 </span></code></pre></div>
 <p>Review and speculative runs are persisted as first-class session receipts.
 Inspect recorded evidence without re-calling providers:</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>atteler<span class="w"> </span>session<span class="w"> </span>runs
-</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>atteler<span class="w"> </span>session<span class="w"> </span>show-run<span class="w"> </span>latest
-</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>atteler<span class="w"> </span>session<span class="w"> </span>export-run<span class="w"> </span>review
-</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>atteler<span class="w"> </span>session<span class="w"> </span>replay-run<span class="w"> </span>speculation
-</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>atteler<span class="w"> </span>session<span class="w"> </span>resume-run<span class="w"> </span>latest
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>atteler<span class="w"> </span>session<span class="w"> </span>runs
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>atteler<span class="w"> </span>session<span class="w"> </span>show-run<span class="w"> </span>latest
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>atteler<span class="w"> </span>session<span class="w"> </span>export-run<span class="w"> </span>review
+</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>atteler<span class="w"> </span>session<span class="w"> </span>replay-run<span class="w"> </span>speculation
+</span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>atteler<span class="w"> </span>session<span class="w"> </span>resume-run<span class="w"> </span>latest
 </span></code></pre></div>
 <h2 id="auto-mode-self-fork-orchestration">Auto mode (self-fork orchestration)<a class="headerlink" href="#auto-mode-self-fork-orchestration" title="Permanent link">&para;</a></h2>
 <p><code>--auto</code> turns the main model into an orchestrator that forks atteler into
@@ -1287,8 +1292,8 @@ worker sub-agents through the bash tool: it can spawn an <code>explorer</code> t
 code, a <code>planner</code>, several <code>implementer</code>s on different models, and a <code>reviewer</code>,
 then synthesize the result. Pick a playbook with <code>--auto=&lt;mode&gt;</code> (<code>auto</code>, the
 default, <code>bug-hunt</code>, or <code>autoresearch</code>).</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>atteler<span class="w"> </span>--auto<span class="w"> </span>--once<span class="w"> </span><span class="s2">"implement structured logging across pkg/llm"</span>
-</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>atteler<span class="w"> </span>--auto<span class="o">=</span>bug-hunt<span class="w"> </span>--once<span class="w"> </span><span class="s2">"the registry drops providers under load — find why"</span>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>atteler<span class="w"> </span>--auto<span class="w"> </span>--once<span class="w"> </span><span class="s2">"implement structured logging across pkg/llm"</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>atteler<span class="w"> </span>--auto<span class="o">=</span>bug-hunt<span class="w"> </span>--once<span class="w"> </span><span class="s2">"the registry drops providers under load — find why"</span>
 </span></code></pre></div>
 <p>Recursion is bounded by <code>--auto-max-depth</code> (default 2): once the depth budget is
 exhausted, auto mode gracefully downgrades to a single agent. Because forking
@@ -1305,11 +1310,11 @@ auto mode works with atteler's primary auth model, not with bare
 change-and-validate attempts. The shortcut below starts a headless run in an
 isolated worktree with <code>--auto=autoresearch</code>, <code>--headless</code>, and <code>--autonomy=high</code>
 so the agent can commit kept candidates and reset discarded ones:</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>atteler<span class="w"> </span>autoresearch<span class="w"> </span>run<span class="w"> </span><span class="s2">"Improve agent-loop recovery; keep only changes that pass make test"</span>
-</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>atteler<span class="w"> </span>autoresearch<span class="w"> </span><span class="s2">"Reduce prompt-context cache misses and validate with go test ./cmd/atteler"</span>
-</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>atteler<span class="w"> </span>session<span class="w"> </span>headless
-</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>atteler<span class="w"> </span>session<span class="w"> </span>stream-headless<span class="w"> </span>&lt;run-id&gt;
-</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>atteler<span class="w"> </span>worktrees<span class="w"> </span>list
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>atteler<span class="w"> </span>autoresearch<span class="w"> </span>run<span class="w"> </span><span class="s2">"Improve agent-loop recovery; keep only changes that pass make test"</span>
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>atteler<span class="w"> </span>autoresearch<span class="w"> </span><span class="s2">"Reduce prompt-context cache misses and validate with go test ./cmd/atteler"</span>
+</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>atteler<span class="w"> </span>session<span class="w"> </span>headless
+</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>atteler<span class="w"> </span>session<span class="w"> </span>stream-headless<span class="w"> </span>&lt;run-id&gt;
+</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>atteler<span class="w"> </span>worktrees<span class="w"> </span>list
 </span></code></pre></div>
 <p>The playbook establishes a baseline evaluator, writes ignored ledgers under
 <code>.atteler/runs/autoresearch/&lt;run-id&gt;/</code>, commits each candidate before
@@ -1320,17 +1325,17 @@ claiming success.</p>
 <h2 id="research-runs">Research runs<a class="headerlink" href="#research-runs" title="Permanent link">&para;</a></h2>
 <p>Use <code>atteler research run</code> when you need an auditable technical research packet
 before implementation, architecture, dependency, security, or planning work:</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>atteler<span class="w"> </span>research<span class="w"> </span>run<span class="w"> </span><span class="s2">"Compare approaches for plugin sandboxing in Go CLIs"</span>
-</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>atteler<span class="w"> </span>research<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="w">  </span>--trusted-source<span class="w"> </span>go.dev<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="w">  </span>--trusted-source<span class="w"> </span>github.com<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="w">  </span>--deny-source<span class="w"> </span>example-content-farm.com<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="w">  </span>--warn-low-trust<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-10-7"><a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="w">  </span><span class="s2">"Research best practices for safe agent worktrees"</span>
-</span><span id="__span-10-8"><a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a>atteler<span class="w"> </span>research<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-10-9"><a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a><span class="w">  </span>--output<span class="w"> </span>.atteler/research/plugin-sandboxing<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-10-10"><a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a><span class="w">  </span>--generate-tasks<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-10-11"><a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a><span class="w">  </span><span class="s2">"Find viable implementation approaches for sandboxing Atteler plugins"</span>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>atteler<span class="w"> </span>research<span class="w"> </span>run<span class="w"> </span><span class="s2">"Compare approaches for plugin sandboxing in Go CLIs"</span>
+</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>atteler<span class="w"> </span>research<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="w">  </span>--trusted-source<span class="w"> </span>go.dev<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-11-4"><a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="w">  </span>--trusted-source<span class="w"> </span>github.com<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-11-5"><a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="w">  </span>--deny-source<span class="w"> </span>example-content-farm.com<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-11-6"><a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a><span class="w">  </span>--warn-low-trust<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-11-7"><a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="w">  </span><span class="s2">"Research best practices for safe agent worktrees"</span>
+</span><span id="__span-11-8"><a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a>atteler<span class="w"> </span>research<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-11-9"><a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a><span class="w">  </span>--output<span class="w"> </span>.atteler/research/plugin-sandboxing<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-11-10"><a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a><span class="w">  </span>--generate-tasks<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-11-11"><a id="__codelineno-11-11" name="__codelineno-11-11" href="#__codelineno-11-11"></a><span class="w">  </span><span class="s2">"Find viable implementation approaches for sandboxing Atteler plugins"</span>
 </span></code></pre></div>
 <p>The MVP is local-first. It creates <code>.atteler/runs/research/&lt;run-id&gt;/</code> by
 default (or the directory passed with <code>--output</code> / <code>--research-output</code>) and
@@ -1355,14 +1360,14 @@ as preferred official docs, denied domains, citation requirements, or low-trust
 warnings, is folded into the effective source policy below Atteler config and
 explicit CLI flags.</p>
 <p>Project config can define source policy defaults:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="nt">research</span><span class="p">:</span>
-</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="w">  </span><span class="nt">source_policy</span><span class="p">:</span>
-</span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="w">    </span><span class="nt">trusted_domains</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">go.dev</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">github.com</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">docs.anthropic.com</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">openai.com</span><span class="p p-Indicator">]</span>
-</span><span id="__span-11-4"><a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="w">    </span><span class="nt">denied_domains</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">example-content-farm.com</span><span class="p p-Indicator">]</span>
-</span><span id="__span-11-5"><a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="w">    </span><span class="nt">prefer_source_types</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">official_docs</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">source_code</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">standard_or_spec</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">issue_discussion</span><span class="p p-Indicator">]</span>
-</span><span id="__span-11-6"><a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a><span class="w">    </span><span class="nt">allow_low_trust_sources</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-</span><span id="__span-11-7"><a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="w">    </span><span class="nt">warn_on_low_trust_sources</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-</span><span id="__span-11-8"><a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a><span class="w">    </span><span class="nt">require_evidence_for_high_impact_claims</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="nt">research</span><span class="p">:</span>
+</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="w">  </span><span class="nt">source_policy</span><span class="p">:</span>
+</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="w">    </span><span class="nt">trusted_domains</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">go.dev</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">github.com</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">docs.anthropic.com</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">openai.com</span><span class="p p-Indicator">]</span>
+</span><span id="__span-12-4"><a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="w">    </span><span class="nt">denied_domains</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">example-content-farm.com</span><span class="p p-Indicator">]</span>
+</span><span id="__span-12-5"><a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a><span class="w">    </span><span class="nt">prefer_source_types</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">official_docs</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">source_code</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">standard_or_spec</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">issue_discussion</span><span class="p p-Indicator">]</span>
+</span><span id="__span-12-6"><a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a><span class="w">    </span><span class="nt">allow_low_trust_sources</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-12-7"><a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a><span class="w">    </span><span class="nt">warn_on_low_trust_sources</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-12-8"><a id="__codelineno-12-8" name="__codelineno-12-8" href="#__codelineno-12-8"></a><span class="w">    </span><span class="nt">require_evidence_for_high_impact_claims</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
 </span></code></pre></div>
 <p><code>--trusted-source</code> and <code>--deny-source</code> extend the effective policy for a single
 run. Denied sources are omitted from <code>sources.jsonl</code> and listed in <code>run.json</code>;
@@ -1376,14 +1381,14 @@ for every statement.</p>
 <h2 id="local-first-issue-watch">Local-first issue watch<a class="headerlink" href="#local-first-issue-watch" title="Permanent link">&para;</a></h2>
 <p>Watch GitHub issues by repository and label, then prepare reviewable local
 implementation attempts without publishing anything:</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>atteler<span class="w"> </span>issue<span class="w"> </span>watch<span class="w"> </span>--github<span class="w"> </span>owner/repo<span class="w"> </span>--label<span class="w"> </span>atteler-agent<span class="w"> </span>--once
-</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>atteler<span class="w"> </span>issue<span class="w"> </span>watch<span class="w"> </span>--github<span class="w"> </span>owner/repo<span class="w"> </span>--label<span class="w"> </span>ready-for-ai<span class="w"> </span>--dry-run
-</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>atteler<span class="w"> </span>issue<span class="w"> </span>watch<span class="w"> </span>--github<span class="w"> </span>owner/repo<span class="w"> </span>--label<span class="w"> </span>atteler-agent<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-12-4"><a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="w">  </span>--command<span class="w"> </span><span class="s1">'atteler --once "Read $ATTELER_ISSUE_WATCH_PLAN, implement locally, and do not publish."'</span><span class="w"> </span><span class="se">\</span>
-</span><span id="__span-12-5"><a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a><span class="w">  </span>--validation-command<span class="w"> </span><span class="s2">"go test ./..."</span><span class="w"> </span><span class="se">\</span>
-</span><span id="__span-12-6"><a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a><span class="w">  </span>--once
-</span><span id="__span-12-7"><a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a>atteler<span class="w"> </span>issue<span class="w"> </span>list-candidates<span class="w"> </span>--github<span class="w"> </span>owner/repo<span class="w"> </span>--label<span class="w"> </span>ready-for-ai
-</span><span id="__span-12-8"><a id="__codelineno-12-8" name="__codelineno-12-8" href="#__codelineno-12-8"></a>atteler<span class="w"> </span>issue<span class="w"> </span>run<span class="w"> </span><span class="m">232</span><span class="w"> </span>--github<span class="w"> </span>owner/repo
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>atteler<span class="w"> </span>issue<span class="w"> </span>watch<span class="w"> </span>--github<span class="w"> </span>owner/repo<span class="w"> </span>--label<span class="w"> </span>atteler-agent<span class="w"> </span>--once
+</span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>atteler<span class="w"> </span>issue<span class="w"> </span>watch<span class="w"> </span>--github<span class="w"> </span>owner/repo<span class="w"> </span>--label<span class="w"> </span>ready-for-ai<span class="w"> </span>--dry-run
+</span><span id="__span-13-3"><a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>atteler<span class="w"> </span>issue<span class="w"> </span>watch<span class="w"> </span>--github<span class="w"> </span>owner/repo<span class="w"> </span>--label<span class="w"> </span>atteler-agent<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-13-4"><a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="w">  </span>--command<span class="w"> </span><span class="s1">'atteler --once "Read $ATTELER_ISSUE_WATCH_PLAN, implement locally, and do not publish."'</span><span class="w"> </span><span class="se">\</span>
+</span><span id="__span-13-5"><a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a><span class="w">  </span>--validation-command<span class="w"> </span><span class="s2">"go test ./..."</span><span class="w"> </span><span class="se">\</span>
+</span><span id="__span-13-6"><a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a><span class="w">  </span>--once
+</span><span id="__span-13-7"><a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a>atteler<span class="w"> </span>issue<span class="w"> </span>list-candidates<span class="w"> </span>--github<span class="w"> </span>owner/repo<span class="w"> </span>--label<span class="w"> </span>ready-for-ai
+</span><span id="__span-13-8"><a id="__codelineno-13-8" name="__codelineno-13-8" href="#__codelineno-13-8"></a>atteler<span class="w"> </span>issue<span class="w"> </span>run<span class="w"> </span><span class="m">232</span><span class="w"> </span>--github<span class="w"> </span>owner/repo
 </span></code></pre></div>
 <p><code>issue list-candidates</code> is a dry-run alias for reviewing the same eligible set; <code>issue run &lt;issue-ref&gt;</code> prepares one issue directly. <code>issue watch</code> is local-first by default. It may read GitHub issue metadata,
 create a local git worktree, and write artifacts under
@@ -1413,15 +1418,15 @@ available.</p>
 <p>Scan the working tree for quality debt on demand, as JSON, or in a loop. Watch
 findings can upsert deduplicated GitHub issues. <code>incident diagnose</code> normalizes
 incident context from Sentry, a redacted JSON fixture, or an MCP connector.</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>atteler<span class="w"> </span>watch<span class="w"> </span>scan
-</span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>atteler<span class="w"> </span>watch<span class="w"> </span>json
-</span><span id="__span-13-3"><a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>atteler<span class="w"> </span>watch<span class="w"> </span>loop
-</span><span id="__span-13-4"><a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>atteler<span class="w"> </span>incident<span class="w"> </span>diagnose<span class="w"> </span>--sentry<span class="w"> </span>ISSUE-912
-</span><span id="__span-13-5"><a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>atteler<span class="w"> </span>incident<span class="w"> </span>diagnose<span class="w"> </span>--incident-file<span class="w"> </span>redacted-sentry-event.json
-</span><span id="__span-13-6"><a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a>atteler<span class="w"> </span>incident<span class="w"> </span>diagnose<span class="w"> </span>--sentry<span class="w"> </span>ISSUE-912<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-13-7"><a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a><span class="w">  </span>--incident-apply-fix<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-13-8"><a id="__codelineno-13-8" name="__codelineno-13-8" href="#__codelineno-13-8"></a><span class="w">  </span>--incident-validation-command<span class="w"> </span><span class="s2">"go test ./pkg/auth"</span><span class="w"> </span><span class="se">\</span>
-</span><span id="__span-13-9"><a id="__codelineno-13-9" name="__codelineno-13-9" href="#__codelineno-13-9"></a><span class="w">  </span>--incident-open-pr
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>atteler<span class="w"> </span>watch<span class="w"> </span>scan
+</span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>atteler<span class="w"> </span>watch<span class="w"> </span>json
+</span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>atteler<span class="w"> </span>watch<span class="w"> </span>loop
+</span><span id="__span-14-4"><a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>atteler<span class="w"> </span>incident<span class="w"> </span>diagnose<span class="w"> </span>--sentry<span class="w"> </span>ISSUE-912
+</span><span id="__span-14-5"><a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>atteler<span class="w"> </span>incident<span class="w"> </span>diagnose<span class="w"> </span>--incident-file<span class="w"> </span>redacted-sentry-event.json
+</span><span id="__span-14-6"><a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a>atteler<span class="w"> </span>incident<span class="w"> </span>diagnose<span class="w"> </span>--sentry<span class="w"> </span>ISSUE-912<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-14-7"><a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a><span class="w">  </span>--incident-apply-fix<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-14-8"><a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a><span class="w">  </span>--incident-validation-command<span class="w"> </span><span class="s2">"go test ./pkg/auth"</span><span class="w"> </span><span class="se">\</span>
+</span><span id="__span-14-9"><a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a><span class="w">  </span>--incident-open-pr
 </span></code></pre></div>
 <p>The <code>--incident-apply-fix</code> switch is an explicit approval gate for the
 credentialed repair loop; PR creation requires it plus at least one captured
@@ -1430,14 +1435,14 @@ validation command.</p>
 <p>Search lexical memory or vector indexes, and query the language-neutral
 workspace code index. Lexical vector mode is a deterministic fallback (not
 semantic); embedding mode uses an Ollama-compatible endpoint.</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>atteler<span class="w"> </span>memory<span class="w"> </span>search<span class="w"> </span><span class="s2">"OAuth retry storm"</span>
-</span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>atteler<span class="w"> </span>memory<span class="w"> </span>retrieve<span class="w"> </span><span class="s2">"OAuth retry storm"</span><span class="w"> </span>--retrieval-explain
-</span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>atteler<span class="w"> </span>memory<span class="w"> </span>retrieve<span class="w"> </span><span class="s2">"OAuth retry storm"</span><span class="w"> </span>--trusted-source<span class="w"> </span>docs.github.com<span class="w"> </span>--deny-source<span class="w"> </span>example-content-farm.com
-</span><span id="__span-14-4"><a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>atteler<span class="w"> </span>memory<span class="w"> </span>vector-search<span class="w"> </span><span class="s2">"redirect risks"</span><span class="w"> </span>--vector-index<span class="w"> </span>docs/research.md<span class="w"> </span>--vectorizer<span class="w"> </span>lexical
-</span><span id="__span-14-5"><a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>atteler<span class="w"> </span>memory<span class="w"> </span>migrate
-</span><span id="__span-14-6"><a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a>atteler<span class="w"> </span>code-intel<span class="w"> </span>summary<span class="w"> </span>--json
-</span><span id="__span-14-7"><a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a>atteler<span class="w"> </span>code-intel<span class="w"> </span>symbol<span class="w"> </span>NewRegistry
-</span><span id="__span-14-8"><a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a>atteler<span class="w"> </span>code-intel<span class="w"> </span>query<span class="w"> </span>definitions:NewRegistry
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>atteler<span class="w"> </span>memory<span class="w"> </span>search<span class="w"> </span><span class="s2">"OAuth retry storm"</span>
+</span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>atteler<span class="w"> </span>memory<span class="w"> </span>retrieve<span class="w"> </span><span class="s2">"OAuth retry storm"</span><span class="w"> </span>--retrieval-explain
+</span><span id="__span-15-3"><a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>atteler<span class="w"> </span>memory<span class="w"> </span>retrieve<span class="w"> </span><span class="s2">"OAuth retry storm"</span><span class="w"> </span>--trusted-source<span class="w"> </span>docs.github.com<span class="w"> </span>--deny-source<span class="w"> </span>example-content-farm.com
+</span><span id="__span-15-4"><a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>atteler<span class="w"> </span>memory<span class="w"> </span>vector-search<span class="w"> </span><span class="s2">"redirect risks"</span><span class="w"> </span>--vector-index<span class="w"> </span>docs/research.md<span class="w"> </span>--vectorizer<span class="w"> </span>lexical
+</span><span id="__span-15-5"><a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a>atteler<span class="w"> </span>memory<span class="w"> </span>migrate
+</span><span id="__span-15-6"><a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a>atteler<span class="w"> </span>code-intel<span class="w"> </span>summary<span class="w"> </span>--json
+</span><span id="__span-15-7"><a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a>atteler<span class="w"> </span>code-intel<span class="w"> </span>symbol<span class="w"> </span>NewRegistry
+</span><span id="__span-15-8"><a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a>atteler<span class="w"> </span>code-intel<span class="w"> </span>query<span class="w"> </span>definitions:NewRegistry
 </span></code></pre></div>
 <p>Run <code>atteler memory migrate</code> / <code>agent-migrate</code> after changing a store schema,
 redaction policy, or vectorizer. Vectorizer settings are scoped per store,
@@ -1452,13 +1457,13 @@ includes a <code>source_warning</code> field for weak evidence.</p>
 manifests. Inspect and run entrypoints, using <code>--plugin-dry-run</code> to check the
 policy envelope before execution. MCP servers are referenced through manifests
 (for example by <code>incident diagnose</code>).</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>atteler<span class="w"> </span>plugins<span class="w"> </span>list
-</span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>atteler<span class="w"> </span>plugins<span class="w"> </span>describe<span class="w"> </span>reviewer
-</span><span id="__span-15-3"><a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>atteler<span class="w"> </span>plugins<span class="w"> </span>run<span class="w"> </span>reviewer/check<span class="w"> </span>--plugin-dry-run
-</span><span id="__span-15-4"><a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>atteler<span class="w"> </span>incident<span class="w"> </span>diagnose<span class="w"> </span>--incident-ref<span class="w"> </span>alert-42<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-15-5"><a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="w">  </span>--incident-mcp-manifest<span class="w"> </span>.atteler/mcp.yaml<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-15-6"><a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a><span class="w">  </span>--incident-mcp-server<span class="w"> </span>grafana<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-15-7"><a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a><span class="w">  </span>--incident-mcp-tool<span class="w"> </span>get_incident
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>atteler<span class="w"> </span>plugins<span class="w"> </span>list
+</span><span id="__span-16-2"><a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>atteler<span class="w"> </span>plugins<span class="w"> </span>describe<span class="w"> </span>reviewer
+</span><span id="__span-16-3"><a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>atteler<span class="w"> </span>plugins<span class="w"> </span>run<span class="w"> </span>reviewer/check<span class="w"> </span>--plugin-dry-run
+</span><span id="__span-16-4"><a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a>atteler<span class="w"> </span>incident<span class="w"> </span>diagnose<span class="w"> </span>--incident-ref<span class="w"> </span>alert-42<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-16-5"><a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a><span class="w">  </span>--incident-mcp-manifest<span class="w"> </span>.atteler/mcp.yaml<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-16-6"><a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a><span class="w">  </span>--incident-mcp-server<span class="w"> </span>grafana<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-16-7"><a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a><span class="w">  </span>--incident-mcp-tool<span class="w"> </span>get_incident
 </span></code></pre></div>
 <p>Plugin runs require an accepted local policy that acts as an upper bound;
 manifests requesting anything outside it fail before execution. MCP manifests
@@ -1469,19 +1474,19 @@ server paths, tool arguments, or integration details.</p>
 saving. Automatic skill learning records redacted workflow observations and
 writes ignored/private generated skills under <code>.atteler/skills/generated/</code>.
 Commit only reviewed skills copied to <code>.atteler/skills/curated/</code>.</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>atteler<span class="w"> </span>agents<span class="w"> </span>skill-suggest<span class="w"> </span>plan<span class="w"> </span>--skill-step<span class="w"> </span>code<span class="w"> </span>--skill-step<span class="w"> </span><span class="nb">test</span>
-</span><span id="__span-16-2"><a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>atteler<span class="w"> </span>agents<span class="w"> </span>skill-learning-list
-</span><span id="__span-16-3"><a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>atteler<span class="w"> </span>agents<span class="w"> </span>skill-learning-show<span class="w"> </span>k8s-investigation
-</span><span id="__span-16-4"><a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a>atteler<span class="w"> </span>agents<span class="w"> </span>skill-learning-disable<span class="w"> </span>k8s-investigation
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>atteler<span class="w"> </span>agents<span class="w"> </span>skill-suggest<span class="w"> </span>plan<span class="w"> </span>--skill-step<span class="w"> </span>code<span class="w"> </span>--skill-step<span class="w"> </span><span class="nb">test</span>
+</span><span id="__span-17-2"><a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>atteler<span class="w"> </span>agents<span class="w"> </span>skill-learning-list
+</span><span id="__span-17-3"><a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>atteler<span class="w"> </span>agents<span class="w"> </span>skill-learning-show<span class="w"> </span>k8s-investigation
+</span><span id="__span-17-4"><a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a>atteler<span class="w"> </span>agents<span class="w"> </span>skill-learning-disable<span class="w"> </span>k8s-investigation
 </span></code></pre></div>
 <p>Use <code>--skill-review-only</code> to inspect the diff without writing files. Disable
 learning with <code>skill_learning.enabled: false</code> or <code>ATTELER_SKILL_LEARNING=false</code>.</p>
 <h2 id="export-and-share-sessions">Export and share sessions<a class="headerlink" href="#export-and-share-sessions" title="Permanent link">&para;</a></h2>
 <p>Exports default to the redacted shareable profile; credential patterns and
 local absolute paths are scrubbed and a provenance manifest is included.</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>atteler<span class="w"> </span>session<span class="w"> </span><span class="nb">export</span><span class="w"> </span><span class="m">20260430</span>-120000-deadbeef<span class="w"> </span>--export-format<span class="w"> </span>markdown
-</span><span id="__span-17-2"><a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>atteler<span class="w"> </span>session<span class="w"> </span><span class="nb">export</span><span class="w"> </span><span class="m">20260430</span>-120000-deadbeef<span class="w"> </span>--export-format<span class="w"> </span>issue
-</span><span id="__span-17-3"><a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>atteler<span class="w"> </span>session<span class="w"> </span><span class="nb">export</span><span class="w"> </span><span class="m">20260430</span>-120000-deadbeef<span class="w"> </span>--export-format<span class="w"> </span>private-markdown
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>atteler<span class="w"> </span>session<span class="w"> </span><span class="nb">export</span><span class="w"> </span><span class="m">20260430</span>-120000-deadbeef<span class="w"> </span>--export-format<span class="w"> </span>markdown
+</span><span id="__span-18-2"><a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>atteler<span class="w"> </span>session<span class="w"> </span><span class="nb">export</span><span class="w"> </span><span class="m">20260430</span>-120000-deadbeef<span class="w"> </span>--export-format<span class="w"> </span>issue
+</span><span id="__span-18-3"><a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a>atteler<span class="w"> </span>session<span class="w"> </span><span class="nb">export</span><span class="w"> </span><span class="m">20260430</span>-120000-deadbeef<span class="w"> </span>--export-format<span class="w"> </span>private-markdown
 </span></code></pre></div>
 <p>Use <code>private-markdown</code> or <code>private-json</code> only when recipients may see the full
 raw session.</p>
