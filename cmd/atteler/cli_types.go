@@ -337,6 +337,9 @@ type cliOptions struct {
 	planAgentsPrompt                   string
 	researchRunQuestion                string
 	researchOutputDir                  string
+	scoutRunPrompt                     string
+	scoutOutputDir                     string
+	scoutArea                          string
 	evalOutputPath                     string
 	evalAssertionsPath                 string
 	evalFixtureDir                     string
@@ -489,6 +492,8 @@ type cliOptions struct {
 	trustedSources                     stringListFlag
 	deniedSources                      stringListFlag
 	researchSources                    stringListFlag
+	scoutCompetitors                   stringListFlag
+	scoutSources                       stringListFlag
 	retrievalFilters                   stringListFlag
 	retrievalSources                   stringListFlag
 	suggestSkillSteps                  stringListFlag
@@ -544,6 +549,7 @@ type cliOptions struct {
 	issueWatchCommandTimeout           positiveIntFlag
 	watchMaxIterations                 positiveIntFlag
 	skillMaxSteps                      positiveIntFlag
+	variants                           positiveIntFlag
 	skillMinOccurrences                positiveIntFlag
 	evaluationScore                    nonNegativeIntFlag
 	evalExitCode                       nonNegativeIntFlag
@@ -671,7 +677,8 @@ type cliOptions struct {
 	headless                           bool
 	headlessPrivateLog                 bool
 	autoresearch                       bool
-	researchGenerateTasks              bool
+	generateTasks                      bool
+	tournament                         bool
 	warnLowTrustSources                bool
 	showVersion                        bool
 	useWorktree                        bool

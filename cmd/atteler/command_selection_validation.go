@@ -18,6 +18,10 @@ func validateCLICommandSelection(opts cliOptions) error {
 		return err
 	}
 
+	if err := validateScoutCommandSelection(opts); err != nil {
+		return err
+	}
+
 	if err := validateIncidentCommandSelection(opts); err != nil {
 		return err
 	}
@@ -63,11 +67,27 @@ func validateHeadlessCommandSelection(opts cliOptions) error {
 
 func validateResearchCommandSelection(opts cliOptions) error {
 	if researchOnlyAdjunctOptionsRequested(opts) && !researchCommandRequested(opts) {
-		return errors.New("--research-source, --research-output, and --generate-tasks require --research-run")
+		return errors.New("--research-source and --research-output require --research-run")
 	}
 
 	if sourcePolicyAdjunctOptionsRequested(opts) && !researchCommandRequested(opts) && strings.TrimSpace(opts.retrievalSearch) == "" {
 		return errors.New("--trusted-source, --deny-source, and --warn-low-trust require --research-run or --retrieval-search")
+	}
+
+	if opts.generateTasks && !researchCommandRequested(opts) && !scoutCommandRequested(opts) {
+		return errors.New("--generate-tasks requires --research-run or --scout-run")
+	}
+
+	return nil
+}
+
+func validateScoutCommandSelection(opts cliOptions) error {
+	if scoutSpecificAdjunctOptionsRequested(opts) && !scoutCommandRequested(opts) {
+		return errors.New("--competitors, --area, --scout-source, and --scout-output require --scout-run")
+	}
+
+	if tournamentOptionsRequested(opts) && !scoutCommandRequested(opts) && !opts.autoresearch {
+		return errors.New("--tournament and --variants require --scout-run or --autoresearch")
 	}
 
 	return nil

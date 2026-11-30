@@ -138,6 +138,7 @@ var packageContracts = []PackageContract{
 	experimentalPackageContract("promptcomplete", "deterministic prompt-line completion"),
 	experimentalPackageContract("research", "local-first research artifact creation"),
 	experimentalPackageContract("reviewfix", "review finding normalization, repair planning, and artifact rendering"),
+	experimentalPackageContract("scout", "local-first product discovery and roadmap artifact creation"),
 	experimentalPackageContract("shell", "policy-gated process execution and audit records"),
 	experimentalPackageContract("skill", "skill filesystem helpers"),
 	experimentalPackageContract("sourcepolicy", "harness source-policy discovery"),
@@ -145,6 +146,7 @@ var packageContracts = []PackageContract{
 	experimentalPackageContract("subagent", "bounded concurrent child-agent spawning primitives"),
 	experimentalPackageContract("symphony", "Symphony scheduler client and workflow helpers"),
 	experimentalPackageContract("tasklist", "JSON-backed task list for agents"),
+	experimentalPackageContract("tournament", "dependency-free candidate comparison primitives"),
 	experimentalPackageContract("vector", "local vector indexing and search"),
 	experimentalPackageContract("watch", "repository quality scan heuristics and gates"),
 }

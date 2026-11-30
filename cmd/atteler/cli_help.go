@@ -287,8 +287,10 @@ func flagBelongsToDomain(flagName, domainName string) bool {
 	switch domainName {
 	case codeIntelDomainName, configDomainName:
 		return flagName == outputFlagName || flagName == commandOutputJSON
-	case researchDomainName:
-		return flagName == outputFlagName
+	case researchDomainName, scoutDomainName:
+		return flagName == outputFlagName || flagName == "generate-tasks"
+	case autoresearchDomainName:
+		return flagName == "tournament" || flagName == "variants"
 	default:
 		return false
 	}
@@ -341,6 +343,10 @@ func lookupFlagDomain(name string) (string, bool) {
 		name == "trusted-source" || name == "deny-source" || name == "research-source" ||
 		name == "warn-low-trust" || name == "generate-tasks":
 		return researchDomainName, true
+	case name == "scout-run" || name == "scout-output" || name == "competitors" ||
+		name == "competitor" || name == "area" || name == "scout-source" ||
+		name == "tournament" || name == "variants":
+		return scoutDomainName, true
 	case name == autoresearchDomainName:
 		return autoresearchDomainName, true
 	case name == onceCommandName || name == "stdin" || name == "output" || name == "autonomy" || name == "headless" ||

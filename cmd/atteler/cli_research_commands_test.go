@@ -105,12 +105,12 @@ func TestResearchCommandInputUsesOutputFlagAsPath(t *testing.T) {
 	t.Parallel()
 
 	input := researchCommandInputFromOptions(cliOptions{
-		researchRunQuestion:   "Research safe worktrees",
-		outputFormat:          ".atteler/research/worktrees",
-		trustedSources:        stringListFlag{"docs.github.com"},
-		deniedSources:         stringListFlag{"example-content-farm.com", "blocked.example"},
-		warnLowTrustSources:   true,
-		researchGenerateTasks: true,
+		researchRunQuestion: "Research safe worktrees",
+		outputFormat:        ".atteler/research/worktrees",
+		trustedSources:      stringListFlag{"docs.github.com"},
+		deniedSources:       stringListFlag{"example-content-farm.com", "blocked.example"},
+		warnLowTrustSources: true,
+		generateTasks:       true,
 	})
 
 	assert.Equal(t, ".atteler/research/worktrees", input.OutputDir)
@@ -237,4 +237,12 @@ func TestRetrievalCommandInputFromOptionsCarriesGitHistoryFilters(t *testing.T) 
 	assert.Equal(t, "2026-04-30", input.GitHistory.Until)
 	assert.True(t, input.GitHistory.NoMerges)
 	assert.True(t, input.GitHistory.FirstParent)
+}
+
+func TestOutputFlagLooksLikePathTreatsFormatsCaseInsensitively(t *testing.T) {
+	t.Parallel()
+
+	assert.False(t, outputFlagLooksLikePath("JSON"))
+	assert.False(t, outputFlagLooksLikePath(" text "))
+	assert.True(t, outputFlagLooksLikePath(".atteler/research/worktrees"))
 }
