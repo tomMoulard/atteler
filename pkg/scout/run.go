@@ -1,6 +1,4 @@
 // Package scout creates local-first product discovery and roadmap artifacts.
-//
-//nolint:wsl_v5 // Artifact assembly reads as a sequential pipeline; blank-line cuddling adds noise here.
 package scout
 
 import (
@@ -217,6 +215,7 @@ func Run(ctx context.Context, req RunRequest) (RunResult, error) {
 	}
 
 	runID := scoutRunID(req, createdAt)
+
 	runDir := scoutRunDir(root, req.OutputDir, runID)
 	if mkErr := os.MkdirAll(runDir, 0o750); mkErr != nil {
 		return RunResult{}, fmt.Errorf("scout: create run dir %s: %w", runDir, mkErr)
@@ -226,9 +225,11 @@ func Run(ctx context.Context, req RunRequest) (RunResult, error) {
 	if err != nil {
 		return RunResult{}, err
 	}
+
 	project.SourceEvidence = buildSourceEvidence(ctx, root, req.Sources)
 
 	competitors := normalizeCompetitors(req.Competitors, createdAt)
+
 	ideas, roadmaps, tournamentDecisions, tournamentRecord, err := buildRecommendations(req, project, competitors)
 	if err != nil {
 		return RunResult{}, err
@@ -262,12 +263,15 @@ func Run(ctx context.Context, req RunRequest) (RunResult, error) {
 	if err := removeDisabledScoutArtifacts(runDir, req.GenerateTasks, tournamentRecord.Enabled); err != nil {
 		return RunResult{}, err
 	}
+
 	if err := writeIdeasJSONL(filepath.Join(runDir, ideasFile), ideas); err != nil {
 		return RunResult{}, err
 	}
+
 	if err := writeCompetitorsJSONL(filepath.Join(runDir, competitorsFile), competitors); err != nil {
 		return RunResult{}, err
 	}
+
 	if tournamentRecord.Enabled {
 		if err := writeRoadmapsJSONL(filepath.Join(runDir, roadmapsFile), roadmaps); err != nil {
 			return RunResult{}, err
@@ -318,6 +322,7 @@ func normalizeRoot(root string) (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("scout: locate working directory: %w", err)
 		}
+
 		root = cwd
 	}
 
@@ -352,6 +357,7 @@ func sanitizeRunID(raw string) string {
 	}
 
 	var b strings.Builder
+
 	for _, r := range raw {
 		switch {
 		case unicode.IsLetter(r), unicode.IsDigit(r):
@@ -389,6 +395,7 @@ func scoutArtifactPaths(generateTasks, tournamentEnabled bool) map[string]string
 	if tournamentEnabled {
 		artifacts["roadmaps"] = roadmapsFile
 	}
+
 	if generateTasks {
 		artifacts["tasks"] = tasksFile
 	}
@@ -401,9 +408,11 @@ func resultFiles(generateTasks, tournamentEnabled bool) []string {
 	if tournamentEnabled {
 		files = append(files, roadmapsFile)
 	}
+
 	if generateTasks {
 		files = append(files, tasksFile)
 	}
+
 	sort.Strings(files)
 
 	return files
@@ -415,6 +424,7 @@ func removeDisabledScoutArtifacts(runDir string, generateTasks, tournamentEnable
 			return err
 		}
 	}
+
 	if !generateTasks {
 		if err := removeScoutArtifact(filepath.Join(runDir, tasksFile)); err != nil {
 			return err
@@ -471,16 +481,20 @@ func discoverGuidance(ctx context.Context, root string) ([]guidanceFile, error) 
 		if walkErr != nil {
 			return nil
 		}
+
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return fmt.Errorf("scout: context canceled while discovering guidance: %w", ctxErr)
 		}
+
 		skip, err := skipGuidanceDirectory(root, path, entry)
 		if err != nil {
 			return err
 		}
+
 		if skip {
 			return filepath.SkipDir
 		}
+
 		if entry.IsDir() || len(guidance) >= maxGuidanceFiles {
 			return nil
 		}
@@ -489,6 +503,7 @@ func discoverGuidance(ctx context.Context, root string) ([]guidanceFile, error) 
 		if err != nil {
 			return err
 		}
+
 		if ok {
 			guidance = append(guidance, file)
 		}
@@ -510,6 +525,7 @@ func skipGuidanceDirectory(root, path string, entry fs.DirEntry) (bool, error) {
 	if path == root || !entry.IsDir() {
 		return false, nil
 	}
+
 	if shouldSkipGuidanceDir(entry.Name()) {
 		return true, nil
 	}
@@ -660,22 +676,26 @@ func discoverRepositoryFiles(ctx context.Context, root, area string) ([]reposito
 		if err != nil {
 			return nil, err
 		}
+
 		candidates = append(candidates, areaMatches...)
 	}
 
 	seen := make(map[string]bool, len(candidates))
+
 	files := make([]repositoryFile, 0, len(candidates))
 	for _, rel := range candidates {
 		rel = filepath.ToSlash(strings.TrimSpace(rel))
 		if rel == "" || seen[rel] || len(files) >= maxSourceFiles {
 			continue
 		}
+
 		seen[rel] = true
 
 		content, err := readTextFile(filepath.Join(root, filepath.FromSlash(rel)), maxSourceBytes)
 		if err != nil {
 			continue
 		}
+
 		files = append(files, repositoryFile{
 			Path:    rel,
 			Title:   sourceTitle(rel, content),
@@ -690,16 +710,20 @@ func discoverRepositoryFiles(ctx context.Context, root, area string) ([]reposito
 //nolint:nilerr // Area discovery is best-effort; unreadable files are skipped.
 func findAreaFiles(ctx context.Context, root, area string) ([]string, error) {
 	var matches []string
+
 	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return nil
 		}
+
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return fmt.Errorf("scout: context canceled while finding area files: %w", ctxErr)
 		}
+
 		if path != root && entry.IsDir() && shouldSkipDir(entry.Name()) {
 			return filepath.SkipDir
 		}
+
 		if entry.IsDir() || len(matches) >= 12 {
 			return nil
 		}
@@ -708,11 +732,14 @@ func findAreaFiles(ctx context.Context, root, area string) ([]string, error) {
 		if err != nil {
 			return fmt.Errorf("scout: relativize area path: %w", err)
 		}
+
 		slash := filepath.ToSlash(rel)
+
 		lower := strings.ToLower(slash)
 		if !strings.Contains(lower, area) {
 			return nil
 		}
+
 		if !strings.HasSuffix(lower, ".md") && !strings.HasSuffix(lower, ".go") {
 			return nil
 		}
@@ -741,11 +768,13 @@ func discoverPackageDirs(root string) ([]string, error) {
 	}
 
 	var packages []string
+
 	for _, entry := range entries {
 		if entry.IsDir() {
 			packages = append(packages, filepath.ToSlash(filepath.Join("pkg", entry.Name())))
 		}
 	}
+
 	sort.Strings(packages)
 
 	return packages, nil
@@ -763,8 +792,10 @@ func discoverCommandFiles(root string) ([]string, error) {
 		if err != nil {
 			continue
 		}
+
 		out = append(out, filepath.ToSlash(rel))
 	}
+
 	sort.Strings(out)
 
 	return out, nil
@@ -781,6 +812,7 @@ func readTextFile(path string, maxBytes int64) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("read %s: %w", path, err)
 	}
+
 	if !utf8.Valid(data) {
 		return "", errors.New("not UTF-8 text")
 	}
@@ -794,13 +826,17 @@ func readAtMost(file *os.File, maxBytes int64) ([]byte, error) {
 	}
 
 	var b bytes.Buffer
+
 	reader := bufio.NewReader(file)
+
 	for b.Len() < int(maxBytes) {
 		chunk := make([]byte, min(4096, int(maxBytes)-b.Len()))
+
 		n, err := reader.Read(chunk)
 		if n > 0 {
 			b.Write(chunk[:n])
 		}
+
 		if err != nil {
 			if errors.Is(err, io.EOF) {
 				return b.Bytes(), nil
@@ -832,6 +868,7 @@ func firstMarkdownHeading(content string) string {
 		line := strings.TrimSpace(scanner.Text())
 		if strings.HasPrefix(line, "#") {
 			line = strings.TrimLeft(line, "#")
+
 			line = strings.TrimSpace(line)
 			if line != "" {
 				return truncateRunes(line, maxReportLineRunes)
@@ -902,11 +939,13 @@ func inferCapabilities(files []repositoryFile, packages, commands []string) []st
 	}
 
 	var out []string
+
 	for _, candidate := range candidates {
 		if strings.Contains(signals, candidate.Signal) {
 			out = append(out, candidate.Capability)
 		}
 	}
+
 	if len(out) == 0 {
 		out = append(out, "repository-aware CLI workflows")
 	}
@@ -916,16 +955,20 @@ func inferCapabilities(files []repositoryFile, packages, commands []string) []st
 
 func inferValidationHints(root string, guidance []guidanceFile, files []repositoryFile) []string {
 	text := strings.ToLower(strings.Join(append(guidanceContents(guidance), fileContents(files)...), "\n"))
+
 	var hints []string
 	if fileExists(filepath.Join(root, "Makefile")) {
 		hints = append(hints, "make test")
 	}
+
 	if strings.Contains(text, "lint") {
 		hints = append(hints, "make lint")
 	}
+
 	if strings.Contains(text, "test") && !containsString(hints, "make test") {
 		hints = append(hints, "go test ./...")
 	}
+
 	if len(hints) == 0 {
 		hints = append(hints, "go test ./...")
 	}
@@ -959,11 +1002,13 @@ func fileContents(files []repositoryFile) []string {
 
 func buildSourceEvidence(ctx context.Context, root string, inputs []string) []Evidence {
 	inputs = uniqueTrimmed(inputs)
+
 	out := make([]Evidence, 0, len(inputs))
 	for _, input := range inputs {
 		if ctx.Err() != nil {
 			return out
 		}
+
 		if isURL(input) {
 			out = append(out, Evidence{
 				Kind:    "scout_source_url",
@@ -971,6 +1016,7 @@ func buildSourceEvidence(ctx context.Context, root string, inputs []string) []Ev
 				Source:  "scout_source",
 				Excerpt: "URL recorded as scout context; autonomous web fetching is outside the MVP.",
 			})
+
 			continue
 		}
 
@@ -982,18 +1028,21 @@ func buildSourceEvidence(ctx context.Context, root string, inputs []string) []Ev
 
 func uniqueTrimmed(values []string) []string {
 	seen := make(map[string]bool, len(values))
+
 	out := make([]string, 0, len(values))
 	for _, value := range values {
 		value = strings.TrimSpace(value)
 		if value == "" {
 			continue
 		}
+
 		key := strings.ToLower(value)
 		if seen[key] {
 			continue
 		}
 
 		seen[key] = true
+
 		out = append(out, value)
 	}
 
@@ -1027,16 +1076,20 @@ func localSourceEvidence(ctx context.Context, root, input string) []Evidence {
 	}
 
 	var evidence []Evidence
+
 	err = filepath.WalkDir(path, func(child string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
+
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return fmt.Errorf("scout: context canceled while loading scout source: %w", ctxErr)
 		}
+
 		if child != path && entry.IsDir() && shouldSkipDir(entry.Name()) {
 			return filepath.SkipDir
 		}
+
 		if entry.IsDir() || len(evidence) >= maxSourceFiles {
 			return nil
 		}
@@ -1048,6 +1101,7 @@ func localSourceEvidence(ctx context.Context, root, input string) []Evidence {
 	if err != nil {
 		return []Evidence{sourceLoadErrorEvidence(displayPath, "source directory could not be walked: "+err.Error())}
 	}
+
 	if len(evidence) == 0 {
 		return []Evidence{{
 			Kind:    "scout_source_directory",
@@ -1065,6 +1119,7 @@ func localFileEvidence(root, path string) Evidence {
 	if err != nil {
 		rel = path
 	}
+
 	rel = privacy.RedactIdentifier(filepath.ToSlash(rel))
 
 	content, err := readTextFile(path, maxSourceBytes)
@@ -1091,6 +1146,7 @@ func sourceLoadErrorEvidence(path, message string) Evidence {
 
 func normalizeCompetitors(values []string, recordedAt time.Time) []Competitor {
 	seen := make(map[string]bool, len(values))
+
 	competitors := make([]Competitor, 0, len(values))
 	for _, value := range values {
 		value = strings.TrimSpace(value)
@@ -1099,12 +1155,14 @@ func normalizeCompetitors(values []string, recordedAt time.Time) []Competitor {
 		}
 
 		name, competitorURL := competitorNameAndURL(value)
+
 		key := strings.ToLower(name + "\x00" + competitorURL)
 		if name == "" || seen[key] {
 			continue
 		}
 
 		seen[key] = true
+
 		competitors = append(competitors, Competitor{
 			Name:       name,
 			URL:        competitorURL,
@@ -1120,6 +1178,7 @@ func normalizeCompetitors(values []string, recordedAt time.Time) []Competitor {
 func competitorNameAndURL(value string) (name, competitorURL string) {
 	if parsed, err := url.Parse(value); err == nil && parsed.Host != "" {
 		host := strings.TrimPrefix(strings.ToLower(parsed.Hostname()), "www.")
+
 		pathBase := strings.TrimSpace(filepath.Base(strings.Trim(parsed.Path, "/")))
 		if strings.EqualFold(host, "github.com") && pathBase != "" && pathBase != "." {
 			return pathBase, value
@@ -1137,6 +1196,7 @@ func competitorNameAndURL(value string) (name, competitorURL string) {
 func buildRecommendations(req RunRequest, project projectContext, competitors []Competitor) ([]Idea, []roadmapRecord, []tournamentDecisionRecord, tournamentRunRecord, error) {
 	limit := requestedIdeaCount(req.Prompt)
 	ideas := rankIdeas(generateIdeas(req, project, competitors), 0)
+
 	tournamentRecord := tournamentRunRecord{}
 	if !req.Tournament && req.VariantCount <= 0 {
 		return limitIdeas(ideas, limit), nil, nil, tournamentRecord, nil
@@ -1148,6 +1208,7 @@ func buildRecommendations(req RunRequest, project projectContext, competitors []
 	}
 
 	variants := buildTournamentVariants(ideas, variantCount)
+
 	result, err := tournament.Merge(variants, tournament.Options{KeepTop: min(limit, len(ideas))})
 	if err != nil {
 		return nil, nil, nil, tournamentRecord, fmt.Errorf("scout: merge tournament variants: %w", err)
@@ -1345,11 +1406,13 @@ func hasScoutImplementation(project projectContext) bool {
 
 func baselineEvidence(project projectContext) []Evidence {
 	var evidence []Evidence
+
 	for _, path := range []string{"README.md", "docs/common-workflows.md", "docs/architecture.md"} {
 		if file, ok := repositoryFileByPath(project.Files, path); ok {
 			evidence = append(evidence, Evidence{Kind: sourceTypeRepository, Path: file.Path, Excerpt: file.Summary})
 		}
 	}
+
 	if len(evidence) == 0 && len(project.Files) > 0 {
 		file := project.Files[0]
 		evidence = append(evidence, Evidence{Kind: sourceTypeRepository, Path: file.Path, Excerpt: file.Summary})
@@ -1373,6 +1436,7 @@ func guidanceEvidence(project projectContext) []Evidence {
 
 func evidenceForCapability(project projectContext, needles ...string) []Evidence {
 	var evidence []Evidence
+
 	for _, file := range project.Files {
 		content := strings.ToLower(file.Path + "\n" + file.Title + "\n" + file.Content)
 		for _, needle := range needles {
@@ -1382,6 +1446,7 @@ func evidenceForCapability(project projectContext, needles ...string) []Evidence
 			}
 		}
 	}
+
 	if len(evidence) > 0 {
 		return evidence
 	}
@@ -1406,6 +1471,7 @@ func competitorEvidence(competitors []Competitor) []Evidence {
 		if competitor.URL != "" {
 			item.URL = competitor.URL
 		}
+
 		evidence = append(evidence, item)
 	}
 
@@ -1457,6 +1523,7 @@ func rankIdeas(ideas []Idea, limit int) []Idea {
 		if len(ideas[i].Evidence) == 0 {
 			ideas[i].Speculative = true
 		}
+
 		ideas[i].Score = scoreIdea(ideas[i])
 	}
 
@@ -1481,6 +1548,7 @@ func rankIdeas(ideas []Idea, limit int) []Idea {
 
 func scoreIdea(idea Idea) int {
 	score := scoreFit(idea.Fit) + scoreComplexity(idea.Complexity) + scoreRisk(idea.Risk)
+
 	score += len(idea.Evidence) * 2
 	if !idea.Speculative {
 		score += 5
@@ -1534,11 +1602,13 @@ func buildTournamentVariants(ideas []Idea, variantCount int) []tournament.Varian
 	variants := make([]tournament.Variant, 0, variantCount)
 	for i := range variantCount {
 		variant := lenses[i%len(lenses)]
+
 		lensID := variant.ID
 		if cycle := i/len(lenses) + 1; cycle > 1 {
 			variant.ID = fmt.Sprintf("%s-%d", variant.ID, cycle)
 			variant.Name = fmt.Sprintf("%s %d", variant.Name, cycle)
 		}
+
 		variant.Candidates = candidatesForLens(ideas, variant.ID, lensID)
 		variants = append(variants, variant)
 	}
@@ -1581,6 +1651,7 @@ func candidatesForLens(ideas []Idea, variantID, lensID string) []tournament.Cand
 
 		candidates = append(candidates, candidate)
 	}
+
 	sortCandidatesForLens(candidates)
 
 	return candidates
@@ -1591,12 +1662,15 @@ func sortCandidatesForLens(candidates []tournament.Candidate) {
 		if candidates[i].Score() != candidates[j].Score() {
 			return candidates[i].Score() > candidates[j].Score()
 		}
+
 		if candidates[i].Evidence != candidates[j].Evidence {
 			return candidates[i].Evidence > candidates[j].Evidence
 		}
+
 		if candidates[i].Feasibility != candidates[j].Feasibility {
 			return candidates[i].Feasibility > candidates[j].Feasibility
 		}
+
 		if candidates[i].RiskPenalty != candidates[j].RiskPenalty {
 			return candidates[i].RiskPenalty < candidates[j].RiskPenalty
 		}
@@ -1638,6 +1712,7 @@ func ideasFromTournament(ideas []Idea, ranked []tournament.RankedCandidate) []Id
 	out := make([]Idea, 0, len(ranked))
 	for i := range ranked {
 		candidate := ranked[i]
+
 		idea, ok := byTitle[ideaKey(candidate.Title)]
 		if !ok {
 			continue
@@ -1671,15 +1746,19 @@ func tournamentDecisionRecords(ranked []tournament.RankedCandidate) []tournament
 
 func ideaKey(title string) string {
 	var b strings.Builder
+
 	lastDash := false
+
 	for _, r := range strings.ToLower(strings.TrimSpace(title)) {
 		switch {
 		case unicode.IsLetter(r), unicode.IsDigit(r):
 			b.WriteRune(r)
+
 			lastDash = false
 		default:
 			if !lastDash {
 				b.WriteByte('-')
+
 				lastDash = true
 			}
 		}
@@ -1695,6 +1774,7 @@ func roadmapRecords(variants []tournament.Variant) []roadmapRecord {
 		for _, candidate := range variant.Candidates {
 			ideas = append(ideas, candidate.Title)
 		}
+
 		out = append(out, roadmapRecord{
 			VariantID: variant.ID,
 			Name:      variant.Name,
@@ -1715,6 +1795,7 @@ func writeIdeasJSONL(path string, ideas []Idea) error {
 	defer file.Close()
 
 	encoder := json.NewEncoder(file)
+
 	for i := range ideas {
 		idea := ideas[i]
 		if err := encoder.Encode(idea); err != nil {
@@ -1798,10 +1879,13 @@ func renderReport(
 
 	fmt.Fprintln(&b, "## Project understanding")
 	fmt.Fprintf(&b, "Scout inspected %d repository source file(s), %d harness guidance file(s), %d command surface file(s), and %d package area(s).\n\n", len(project.Files), len(project.Guidance), len(project.CommandFiles), len(project.Packages))
+
 	if record.Area != "" {
 		fmt.Fprintf(&b, "Focus area: `%s`.\n\n", record.Area)
 	}
+
 	fmt.Fprintf(&b, "Detected capabilities: %s.\n\n", markdownListInline(project.Capabilities))
+
 	if len(project.Guidance) > 0 {
 		fmt.Fprintf(&b, "Harness constraints loaded before recommendations: %s.\n\n", markdownListInline(guidancePaths(project.Guidance)))
 	} else {
@@ -1812,6 +1896,7 @@ func renderReport(
 	fmt.Fprintln(&b, "## Inspiration sources")
 	fmt.Fprintln(&b, EvidenceBestPractice)
 	fmt.Fprintln(&b)
+
 	if len(competitors) == 0 {
 		fmt.Fprintln(&b, "- No competitors were supplied; recommendations rely on repository context plus clearly labeled speculation.")
 	} else {
@@ -1820,23 +1905,29 @@ func renderReport(
 			if competitor.URL != "" {
 				target += " — " + competitor.URL
 			}
+
 			fmt.Fprintf(&b, "- %s (verify current public docs before implementation decisions).\n", target)
 		}
 	}
+
 	if len(project.SourceEvidence) > 0 {
 		fmt.Fprintln(&b, "- Additional scout sources loaded or recorded:")
+
 		for i := range project.SourceEvidence {
 			fmt.Fprintf(&b, "  - %s\n", evidenceSummary([]Evidence{project.SourceEvidence[i]}))
 		}
 	}
+
 	for _, file := range project.Files {
 		fmt.Fprintf(&b, "- `%s`: %s\n", file.Path, file.Summary)
 	}
+
 	fmt.Fprintln(&b)
 
 	renderTournamentSection(&b, roadmaps, tournamentDecisions, record)
 
 	fmt.Fprintln(&b, "## Ranked feature ideas")
+
 	for i := range ideas {
 		idea := ideas[i]
 		fmt.Fprintf(&b, "### %d. %s\n\n", idea.Rank, idea.Title)
@@ -1847,22 +1938,27 @@ func renderReport(
 		fmt.Fprintf(&b, "- Risk: `%s`\n", idea.Risk)
 		fmt.Fprintf(&b, "- MVP shape: %s\n", idea.SuggestedMVP)
 		fmt.Fprintf(&b, "- Related files or areas: %s\n", markdownListInline(idea.RelatedFilesOrAreas))
+
 		if len(idea.SourceVariants) > 0 {
 			fmt.Fprintf(&b, "- Tournament variants: %s\n", markdownListInline(idea.SourceVariants))
 		}
+
 		if len(idea.Evidence) > 0 {
 			fmt.Fprintf(&b, "- Evidence: %s\n", evidenceSummary(idea.Evidence))
 		} else {
 			fmt.Fprintln(&b, "- Evidence: speculative; verify with fresh repository, user, or competitor evidence before implementation.")
 		}
+
 		fmt.Fprintln(&b)
 	}
 
 	fmt.Fprintln(&b, "## Suggested implementation order")
+
 	for i := range ideas {
 		idea := ideas[i]
 		fmt.Fprintf(&b, "%d. %s — start with %s\n", idea.Rank, idea.Title, ensureTerminalPunctuation(idea.SuggestedMVP))
 	}
+
 	fmt.Fprintln(&b)
 
 	fmt.Fprintln(&b, "## Risks and follow-up")
@@ -1872,6 +1968,7 @@ func renderReport(
 	fmt.Fprintln(&b)
 
 	fmt.Fprintln(&b, "## Artifact index")
+
 	for _, entry := range sortedArtifactEntries(record.Artifacts) {
 		fmt.Fprintf(&b, "- `%s`: `%s`\n", entry.Key, entry.Value)
 	}
@@ -1909,10 +2006,12 @@ func renderTournamentSection(
 	fmt.Fprintf(b, "Tournament mode compared %d deterministic roadmap variant(s) through `%s`.\n\n", record.Tournament.Variants, record.Tournament.SharedPackage)
 	fmt.Fprintln(b, "| Variant | Lens | Candidate ideas |")
 	fmt.Fprintln(b, "| --- | --- | --- |")
+
 	for i := range roadmaps {
 		roadmap := roadmaps[i]
 		fmt.Fprintf(b, "| %s | %s | %d |\n", markdownTableCell(roadmap.Name), markdownTableCell(roadmap.Lens), len(roadmap.Ideas))
 	}
+
 	fmt.Fprintln(b)
 	renderTournamentDecisionTable(b, decisions)
 	fmt.Fprintln(b, "Kept ideas were merged into the final ranked list when they scored well across fit, feasibility, evidence, and risk. Lower-scoring duplicates or weaker bets are marked discarded during ranking.")
@@ -1928,14 +2027,18 @@ func renderTournamentDecisionTable(b *strings.Builder, decisions []tournamentDec
 	fmt.Fprintln(b)
 	fmt.Fprintln(b, "| Rank | Decision | Idea | Score | Reason |")
 	fmt.Fprintln(b, "| --- | --- | --- | --- | --- |")
+
 	for i := range decisions {
 		decision := decisions[i]
+
 		reason := decision.Rationale
 		if len(decision.SourceVariants) > 0 {
 			reason += "; variants=" + strings.Join(decision.SourceVariants, ", ")
 		}
+
 		fmt.Fprintf(b, "| %d | %s | %s | %d | %s |\n", decision.Rank, markdownTableCell(decision.Decision), markdownTableCell(decision.Title), decision.Score, markdownTableCell(reason))
 	}
+
 	fmt.Fprintln(b)
 }
 
@@ -1951,6 +2054,7 @@ func markdownTableCell(value string) string {
 func renderGeneratedTasks(req RunRequest, ideas []Idea, project projectContext, runID string) string {
 	var b strings.Builder
 	fmt.Fprintln(&b, "tasks:")
+
 	for i := range ideas {
 		idea := ideas[i]
 		fmt.Fprintf(&b, "  - id: \"%s\"\n", escapeYAMLDoubleQuoted(generatedTaskID(runID, idea.Rank)))
@@ -1966,13 +2070,17 @@ func renderGeneratedTasks(req RunRequest, ideas []Idea, project projectContext, 
 		fmt.Fprintf(&b, "      scout_rank: \"%d\"\n", idea.Rank)
 		fmt.Fprintf(&b, "      scout_score: \"%d\"\n", idea.Score)
 		fmt.Fprintln(&b, "    related_files_or_areas:")
+
 		for _, area := range idea.RelatedFilesOrAreas {
 			fmt.Fprintf(&b, "      - \"%s\"\n", escapeYAMLDoubleQuoted(area))
 		}
+
 		fmt.Fprintln(&b, "    suggested_validation:")
+
 		for _, hint := range project.ValidationHint {
 			fmt.Fprintf(&b, "      - \"%s\"\n", escapeYAMLDoubleQuoted(hint))
 		}
+
 		fmt.Fprintln(&b, "      - \"Review scout.md evidence and speculative labels before implementation\"")
 	}
 
@@ -1984,6 +2092,7 @@ func generatedTaskID(runID string, rank int) string {
 	if id == "" {
 		id = "run"
 	}
+
 	if rank <= 0 {
 		rank = 1
 	}

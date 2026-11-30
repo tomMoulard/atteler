@@ -1,4 +1,4 @@
-//nolint:cyclop,wsl_v5 // Central renderer keeps text output mechanically derived from the response schema.
+//nolint:cyclop // Central renderer keeps text output mechanically derived from the response schema.
 package main
 
 import (
@@ -36,9 +36,11 @@ func writeCodeIntelResponse(w io.Writer, response codeIntelResponse, format stri
 	case outputFormatJSON:
 		encoder := json.NewEncoder(w)
 		encoder.SetIndent("", "  ")
+
 		if err := encoder.Encode(response); err != nil {
 			return fmt.Errorf("encode code-intel json: %w", err)
 		}
+
 		return nil
 	case outputFormatText:
 		return writeCodeIntelText(w, response)
@@ -57,6 +59,7 @@ func writeCodeIntelText(w io.Writer, response codeIntelResponse) error {
 	}
 
 	var err error
+
 	switch response.TextKind {
 	case codeIntelTextSummary:
 		err = writeCodeIntelLine(w, formatCodeIntelSummary(*response.Summary))
@@ -168,6 +171,7 @@ func writeCodeIntelLSPSymbols(w io.Writer, symbols []codeIntelLSPSymbol, depth i
 
 	for i := range symbols {
 		symbol := symbols[i]
+
 		parts := []string{
 			indent + symbol.Name,
 			"kind=" + strconv.Itoa(symbol.Kind),
@@ -255,6 +259,7 @@ func formatCodeIntelSymbol(symbol codeIntelSymbol, includePath bool) string {
 	if includePath {
 		parts = append(parts, "path="+symbol.Path)
 	}
+
 	parts = append(parts, "line="+strconv.Itoa(symbol.Line))
 
 	return strings.Join(parts, "\t")
@@ -269,33 +274,43 @@ func formatCodeIntelRecord(record codeIntelRecord) string {
 	if record.Language != "" {
 		parts = append(parts, "language="+record.Language)
 	}
+
 	if record.Name != "" {
 		parts = append(parts, "name="+record.Name)
 	}
+
 	if record.Kind != "" {
 		parts = append(parts, "kind="+record.Kind)
 	}
+
 	if record.Path != "" {
 		parts = append(parts, "path="+record.Path)
 	}
+
 	if record.Line > 0 {
 		parts = append(parts, "line="+strconv.Itoa(record.Line))
 	}
+
 	if record.Column > 0 {
 		parts = append(parts, "column="+strconv.Itoa(record.Column))
 	}
+
 	if record.FromID != "" {
 		parts = append(parts, "from="+record.FromID)
 	}
+
 	if record.ToID != "" {
 		parts = append(parts, "to="+record.ToID)
 	}
+
 	if record.Source != "" {
 		parts = append(parts, "source="+record.Source)
 	}
+
 	if record.Severity != "" {
 		parts = append(parts, "severity="+record.Severity)
 	}
+
 	if record.Message != "" {
 		parts = append(parts, "message="+record.Message)
 	}

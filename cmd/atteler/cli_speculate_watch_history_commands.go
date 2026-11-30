@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Command flow keeps related render/format branches close for readability.
 package main
 
 import (
@@ -1488,12 +1487,15 @@ func formatGitHistoryResult(result githistory.Result) string {
 	if result.Confidence > 0 {
 		parts = append(parts, fmt.Sprintf("confidence=%.2f", result.Confidence))
 	}
+
 	if fields := gitHistoryMatchedFields(result.Matches); fields != "" {
 		parts = append(parts, "matched_fields="+fields)
 	}
+
 	if result.RangeContext != "" {
 		parts = append(parts, "range="+result.RangeContext)
 	}
+
 	if !commit.Date.IsZero() {
 		parts = append(parts, "date="+commit.Date.Format(time.RFC3339))
 	}
@@ -1505,9 +1507,11 @@ func formatGitHistoryResult(result githistory.Result) string {
 	if commit.Subject != "" {
 		parts = append(parts, "subject="+commit.Subject)
 	}
+
 	if changes := gitHistoryChangedFilesSummary(commit.Changes); changes != "" {
 		parts = append(parts, "changes="+changes)
 	}
+
 	if commit.DiffTruncated {
 		parts = append(parts, "diff_truncated=true")
 	}
@@ -1525,11 +1529,13 @@ func formatGitHistoryResult(result githistory.Result) string {
 func gitHistoryMatchedFields(matches []githistory.MatchEvidence) string {
 	seen := make(map[string]struct{})
 	fields := make([]string, 0)
+
 	for _, match := range matches {
 		field := strings.TrimSpace(match.Field)
 		if field == "" {
 			continue
 		}
+
 		if _, ok := seen[field]; ok {
 			continue
 		}
@@ -1539,6 +1545,7 @@ func gitHistoryMatchedFields(matches []githistory.MatchEvidence) string {
 	}
 
 	slices.Sort(fields)
+
 	return strings.Join(fields, ",")
 }
 
@@ -1548,27 +1555,34 @@ func gitHistoryChangedFilesSummary(changes []githistory.ChangedFile) string {
 	}
 
 	limit := min(len(changes), 3)
+
 	parts := make([]string, 0, limit+1)
 	for i := range limit {
 		change := changes[i]
 		entry := change.Path
+
 		var details []string
 		if change.Status != "" {
 			details = append(details, change.Status)
 		}
+
 		if change.OldPath != "" {
 			details = append(details, "from="+change.OldPath)
 		}
+
 		if change.Binary {
 			details = append(details, "binary")
 		} else if change.Added != 0 || change.Deleted != 0 {
 			details = append(details, fmt.Sprintf("+%d/-%d", change.Added, change.Deleted))
 		}
+
 		if len(details) > 0 {
 			entry += "(" + strings.Join(details, ",") + ")"
 		}
+
 		parts = append(parts, entry)
 	}
+
 	if len(changes) > limit {
 		parts = append(parts, fmt.Sprintf("+%d more", len(changes)-limit))
 	}

@@ -1,4 +1,4 @@
-//nolint:govet,wsl_v5 // Public metadata structs prioritize stable/readable field order; wsl is noisy for evidence-building code.
+//nolint:govet // Public metadata structs prioritize stable/readable field order; wsl is noisy for evidence-building code.
 package codegraph
 
 import (
@@ -88,9 +88,11 @@ func (g *EvidenceGraph) AddRelationship(edge Relationship) {
 	}
 
 	g.ensure()
+
 	if _, ok := g.nodes[edge.From]; !ok {
 		g.AddNode(Node{ID: edge.From})
 	}
+
 	if _, ok := g.nodes[edge.To]; !ok {
 		g.AddNode(Node{ID: edge.To})
 	}
@@ -98,10 +100,12 @@ func (g *EvidenceGraph) AddRelationship(edge Relationship) {
 	g.graph.AddEdge(edge.From, edge.To)
 
 	key := relationshipKey{from: edge.From, to: edge.To, kind: edge.Kind}
+
 	existing := g.edges[key]
 	if existing.Kind == "" {
 		existing = Relationship{From: edge.From, To: edge.To, Kind: edge.Kind}
 	}
+
 	existing.Provenance = append(existing.Provenance, edge.Provenance...)
 	existing.Provenance = sortProvenance(existing.Provenance)
 	g.edges[key] = existing
@@ -117,6 +121,7 @@ func (g *EvidenceGraph) Clone() *EvidenceGraph {
 	for _, node := range g.Nodes() {
 		clone.AddNode(node)
 	}
+
 	for _, edge := range g.Relationships() {
 		provenance := append([]Provenance(nil), edge.Provenance...)
 		clone.AddRelationship(Relationship{
@@ -147,6 +152,7 @@ func (g *EvidenceGraph) Nodes() []Node {
 	}
 
 	ids := sortedKeys(g.nodes)
+
 	nodes := make([]Node, 0, len(ids))
 	for _, id := range ids {
 		nodes = append(nodes, g.nodes[id])
@@ -197,6 +203,7 @@ func (g *EvidenceGraph) NeighborsWithEvidence(id NodeID) []QueryResult {
 	}
 
 	neighbors := g.graph.Neighbors(id)
+
 	results := make([]QueryResult, 0, len(neighbors))
 	for _, neighbor := range neighbors {
 		result := QueryResult{
@@ -206,9 +213,11 @@ func (g *EvidenceGraph) NeighborsWithEvidence(id NodeID) []QueryResult {
 		if result.Node.Kind == "" {
 			result.Uncertainty = append(result.Uncertainty, "neighbor node has no typed metadata")
 		}
+
 		if len(result.Evidence) == 0 {
 			result.Uncertainty = append(result.Uncertainty, "edge has no recorded provenance")
 		}
+
 		results = append(results, result)
 	}
 
@@ -243,6 +252,7 @@ func (g *EvidenceGraph) ReverseDependenciesWithEvidence(id NodeID) []QueryResult
 	}
 
 	neighbors := g.graph.ReverseDependencies(id)
+
 	results := make([]QueryResult, 0, len(neighbors))
 	for _, neighbor := range neighbors {
 		result := QueryResult{
@@ -252,9 +262,11 @@ func (g *EvidenceGraph) ReverseDependenciesWithEvidence(id NodeID) []QueryResult
 		if result.Node.Kind == "" {
 			result.Uncertainty = append(result.Uncertainty, "reverse dependency node has no typed metadata")
 		}
+
 		if len(result.Evidence) == 0 {
 			result.Uncertainty = append(result.Uncertainty, "edge has no recorded provenance")
 		}
+
 		results = append(results, result)
 	}
 
@@ -273,6 +285,7 @@ func (g *EvidenceGraph) walkWithEvidence(edges map[NodeID]map[NodeID]struct{}, r
 
 	evidenceByNode := make(map[NodeID][]Relationship)
 	uncertaintyByNode := make(map[NodeID][]string)
+
 	for len(frontier) > 0 {
 		node := frontier[0]
 		frontier = frontier[1:]
@@ -283,6 +296,7 @@ func (g *EvidenceGraph) walkWithEvidence(edges map[NodeID]map[NodeID]struct{}, r
 			}
 
 			evidence := g.edgeEvidence(node, next, reverse)
+
 			evidenceByNode[next] = evidence
 			if len(evidence) == 0 {
 				uncertaintyByNode[next] = append(uncertaintyByNode[next], "edge has no recorded provenance")
@@ -293,6 +307,7 @@ func (g *EvidenceGraph) walkWithEvidence(edges map[NodeID]map[NodeID]struct{}, r
 	}
 
 	nodes := sortedKeys(evidenceByNode)
+
 	results := make([]QueryResult, 0, len(nodes))
 	for _, id := range nodes {
 		result := QueryResult{
@@ -322,9 +337,11 @@ func (g *EvidenceGraph) ensure() {
 	if g.graph == nil {
 		g.graph = New()
 	}
+
 	if g.nodes == nil {
 		g.nodes = make(map[NodeID]Node)
 	}
+
 	if g.edges == nil {
 		g.edges = make(map[relationshipKey]Relationship)
 	}
@@ -343,6 +360,7 @@ func sortRelationships(edges []Relationship) {
 		if edges[i].From != edges[j].From {
 			return edges[i].From < edges[j].From
 		}
+
 		if edges[i].To != edges[j].To {
 			return edges[i].To < edges[j].To
 		}
@@ -360,7 +378,9 @@ func sortProvenance(provenance []Provenance) []Provenance {
 	})
 
 	unique := provenance[:0]
+
 	var last string
+
 	for i, item := range provenance {
 		key := provenanceKey(item)
 		if i > 0 && key == last {
@@ -398,7 +418,9 @@ func intKey(value int) string {
 
 	// strconv would be fine here; avoiding another import keeps this wrapper tiny.
 	const digits = "0123456789"
+
 	var buf [20]byte
+
 	pos := len(buf)
 	for value > 0 {
 		pos--

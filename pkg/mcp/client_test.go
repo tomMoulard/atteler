@@ -1,4 +1,4 @@
-//nolint:goconst,misspell,paralleltest,wsl_v5 // Tests use literal MCP protocol methods and serialize process-heavy helpers to avoid fork-limit flakes.
+//nolint:goconst,misspell,paralleltest // Tests use literal MCP protocol methods and serialize process-heavy helpers to avoid fork-limit flakes.
 package mcp
 
 import (
@@ -99,6 +99,7 @@ func TestInvoke_PreservesLargeNumericRequestIDs(t *testing.T) {
 func TestSession_ReusesProcessDiscoversToolsAndValidatesSchema(t *testing.T) {
 	session := NewSession(helperServer(t, "tools"), SessionOptions{})
 	require.NoError(t, session.Start(t.Context()))
+
 	defer func() { require.NoError(t, session.Close(context.WithoutCancel(t.Context()))) }()
 
 	tools := session.Tools()
@@ -144,6 +145,7 @@ func TestSession_ReusesProcessDiscoversToolsAndValidatesSchema(t *testing.T) {
 func TestSession_ToolCallUsesCentralPermissionPolicy(t *testing.T) {
 	session := NewSession(helperServer(t, "tools"), SessionOptions{})
 	require.NoError(t, session.Start(t.Context()))
+
 	defer func() { require.NoError(t, session.Close(context.WithoutCancel(t.Context()))) }()
 
 	policy := permission.DefaultPolicy()
@@ -169,6 +171,7 @@ func TestSession_ToolCallUsesCentralPermissionPolicy(t *testing.T) {
 func TestSession_ValidatesCompositeToolArgumentSchemas(t *testing.T) {
 	session := NewSession(helperServer(t, "complex-tool"), SessionOptions{})
 	require.NoError(t, session.Start(t.Context()))
+
 	defer func() { require.NoError(t, session.Close(context.WithoutCancel(t.Context()))) }()
 
 	response, err := session.CallTool(t.Context(), "complex", map[string]any{
@@ -194,6 +197,7 @@ func TestSession_ValidatesCompositeToolArgumentSchemas(t *testing.T) {
 func TestSession_PreservesLargeNumericToolArguments(t *testing.T) {
 	session := NewSession(helperServer(t, "number-tool"), SessionOptions{})
 	require.NoError(t, session.Start(t.Context()))
+
 	defer func() { require.NoError(t, session.Close(context.WithoutCancel(t.Context()))) }()
 
 	large := json.Number("9007199254740993")
@@ -244,6 +248,7 @@ func TestInvokeWithOptionsPropagatesAutonomyToEnvAndAudit(t *testing.T) {
 
 	records := readMCPAuditRecords(t, auditDir)
 	require.NotEmpty(t, records)
+
 	for _, record := range records {
 		assert.Equal(t, "high", record.Autonomy)
 	}
@@ -252,6 +257,7 @@ func TestInvokeWithOptionsPropagatesAutonomyToEnvAndAudit(t *testing.T) {
 func TestSession_LongRunningToolCanBeReused(t *testing.T) {
 	session := NewSession(helperServer(t, "slow-tool"), SessionOptions{})
 	require.NoError(t, session.Start(t.Context()))
+
 	defer func() { require.NoError(t, session.Close(context.WithoutCancel(t.Context()))) }()
 
 	response, err := session.CallTool(t.Context(), "slow", map[string]any{"delay_ms": 40})
@@ -266,6 +272,7 @@ func TestSession_LongRunningToolCanBeReused(t *testing.T) {
 func TestSession_MatchesOutOfOrderConcurrentResponses(t *testing.T) {
 	session := NewSession(helperServer(t, "out-of-order-tool"), SessionOptions{})
 	require.NoError(t, session.Start(t.Context()))
+
 	defer func() { require.NoError(t, session.Close(context.WithoutCancel(t.Context()))) }()
 
 	firstCh := make(chan callResult, 1)
@@ -305,6 +312,7 @@ func TestSession_CancelsLongRunningToolAndSendsNotification(t *testing.T) {
 	cancelPath := filepath.Join(server.CWD, "cancelled.txt")
 	session := NewSession(server, SessionOptions{})
 	require.NoError(t, session.Start(t.Context()))
+
 	defer func() { require.NoError(t, session.Close(context.WithoutCancel(t.Context()))) }()
 
 	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Millisecond)
@@ -324,6 +332,7 @@ func TestSession_CancelsLongRunningToolAndSendsNotification(t *testing.T) {
 func TestSession_RetiresCanceledRequestIDUntilStaleResponseIsDiscarded(t *testing.T) {
 	session := NewSession(helperServer(t, "slow-tool"), SessionOptions{})
 	require.NoError(t, session.Start(t.Context()))
+
 	defer func() { require.NoError(t, session.Close(context.WithoutCancel(t.Context()))) }()
 
 	request := Request{
@@ -337,6 +346,7 @@ func TestSession_RetiresCanceledRequestIDUntilStaleResponseIsDiscarded(t *testin
 
 	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Millisecond)
 	defer cancel()
+
 	_, err := session.Invoke(ctx, request)
 	require.ErrorIs(t, err, context.DeadlineExceeded)
 
@@ -377,6 +387,7 @@ func TestCallToolWithOptions_CleansUpAfterCallerCancellation(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		require.FailNow(t, "timed out waiting for canceled MCP tool call")
 	}
+
 	require.Error(t, result.err)
 	require.ErrorIs(t, result.err, context.Canceled)
 	assert.Nil(t, result.response)
@@ -391,6 +402,7 @@ func TestSession_StartContextCancellationDoesNotKillReusableSession(t *testing.T
 	ctx, cancel := context.WithCancel(t.Context())
 	session := NewSession(helperServer(t, "tools"), SessionOptions{})
 	require.NoError(t, session.Start(ctx))
+
 	defer func() { require.NoError(t, session.Close(context.WithoutCancel(t.Context()))) }()
 
 	cancel()
@@ -406,6 +418,7 @@ func TestSession_StartContextCancellationDoesNotKillReusableSession(t *testing.T
 func TestSession_RejectsCallsAfterServerExits(t *testing.T) {
 	session := NewSession(helperServer(t, "exit-after-init"), SessionOptions{})
 	require.NoError(t, session.Start(t.Context()))
+
 	defer func() { require.NoError(t, session.Close(context.WithoutCancel(t.Context()))) }()
 
 	require.Eventually(t, func() bool {
@@ -424,6 +437,7 @@ func TestSession_RejectsCallsAfterServerExits(t *testing.T) {
 func TestSession_ListsResourcesAndPromptsWhenCapabilitiesAreNegotiated(t *testing.T) {
 	session := NewSession(helperServer(t, "catalog"), SessionOptions{})
 	require.NoError(t, session.Start(t.Context()))
+
 	defer func() { require.NoError(t, session.Close(context.WithoutCancel(t.Context()))) }()
 
 	resources, err := session.ListResources(t.Context())
@@ -446,6 +460,7 @@ func TestSession_ListsResourcesAndPromptsWhenCapabilitiesAreNegotiated(t *testin
 func TestSession_RejectsProtocolMethodsWithoutNegotiatedCapability(t *testing.T) {
 	session := NewSession(helperServer(t, "echo"), SessionOptions{})
 	require.NoError(t, session.Start(t.Context()))
+
 	defer func() { require.NoError(t, session.Close(context.WithoutCancel(t.Context()))) }()
 
 	_, err := session.ListResources(t.Context())
@@ -473,6 +488,7 @@ func TestSession_RejectsProtocolMethodsWithoutNegotiatedCapability(t *testing.T)
 func TestSession_AllowsNegotiatedUtilityCapabilities(t *testing.T) {
 	session := NewSession(helperServer(t, "utilities"), SessionOptions{})
 	require.NoError(t, session.Start(t.Context()))
+
 	defer func() { require.NoError(t, session.Close(context.WithoutCancel(t.Context()))) }()
 
 	for _, method := range []string{"logging/setLevel", "completion/complete", "tasks/list"} {
@@ -488,6 +504,7 @@ func TestSession_AllowsNegotiatedUtilityCapabilities(t *testing.T) {
 func TestSession_RejectsCallerManagedLifecycleMethods(t *testing.T) {
 	session := NewSession(helperServer(t, "echo"), SessionOptions{})
 	require.NoError(t, session.Start(t.Context()))
+
 	defer func() { require.NoError(t, session.Close(context.WithoutCancel(t.Context()))) }()
 
 	_, err := session.Invoke(t.Context(), Request{Method: "initialize"})
@@ -506,6 +523,7 @@ func TestSession_RejectsCallerManagedLifecycleMethods(t *testing.T) {
 func TestSession_RejectsClientSideProtocolMethods(t *testing.T) {
 	session := NewSession(helperServer(t, "echo"), SessionOptions{})
 	require.NoError(t, session.Start(t.Context()))
+
 	defer func() { require.NoError(t, session.Close(context.WithoutCancel(t.Context()))) }()
 
 	for _, method := range []string{"roots/list", "sampling/createMessage", "elicitation/create"} {
@@ -520,6 +538,7 @@ func TestSession_HandlesServerPingDuringInitialize(t *testing.T) {
 	pongPath := filepath.Join(server.CWD, "client-pong.txt")
 	session := NewSession(server, SessionOptions{})
 	require.NoError(t, session.Start(t.Context()))
+
 	defer func() { require.NoError(t, session.Close(context.WithoutCancel(t.Context()))) }()
 
 	assert.Eventually(t, func() bool {
@@ -533,6 +552,7 @@ func TestSession_RejectsUnsupportedServerRequestsDuringInitialize(t *testing.T) 
 	rejectedPath := filepath.Join(server.CWD, "unsupported-server-request.txt")
 	session := NewSession(server, SessionOptions{})
 	require.NoError(t, session.Start(t.Context()))
+
 	defer func() { require.NoError(t, session.Close(context.WithoutCancel(t.Context()))) }()
 
 	assert.Eventually(t, func() bool {
@@ -581,6 +601,7 @@ func TestSession_MalformedServerResponseFailsInitialize(t *testing.T) {
 func TestSession_SkipsMalformedStdoutLineAndKeepsTransport(t *testing.T) {
 	session := NewSession(helperServer(t, "malformed-operation"), SessionOptions{})
 	require.NoError(t, session.Start(t.Context()))
+
 	defer func() { require.NoError(t, session.Close(context.WithoutCancel(t.Context()))) }()
 
 	response, err := session.Invoke(t.Context(), Request{Method: "broken"})
@@ -604,6 +625,7 @@ func TestSession_SkipsMalformedStdoutLineAndKeepsTransport(t *testing.T) {
 func TestSession_ReadsResponsesLargerThanLegacyOneMiBCap(t *testing.T) {
 	session := NewSession(helperServer(t, "large-response"), SessionOptions{})
 	require.NoError(t, session.Start(t.Context()))
+
 	defer func() { require.NoError(t, session.Close(context.WithoutCancel(t.Context()))) }()
 
 	response, err := session.Invoke(t.Context(), Request{Method: "large"})
@@ -620,6 +642,7 @@ func TestSession_ReadsResponsesLargerThanLegacyOneMiBCap(t *testing.T) {
 func TestSession_SurvivesOversizedStdoutMessage(t *testing.T) {
 	session := NewSession(helperServer(t, "oversized-response"), SessionOptions{})
 	require.NoError(t, session.Start(t.Context()))
+
 	defer func() { require.NoError(t, session.Close(context.WithoutCancel(t.Context()))) }()
 
 	response, err := session.Invoke(t.Context(), Request{Method: "huge"})
@@ -640,6 +663,7 @@ func TestSession_SurvivesOversizedStdoutMessage(t *testing.T) {
 func TestSession_RejectsResponseWithMethodField(t *testing.T) {
 	session := NewSession(helperServer(t, "response-with-method"), SessionOptions{})
 	require.NoError(t, session.Start(t.Context()))
+
 	defer func() { require.NoError(t, session.Close(context.WithoutCancel(t.Context()))) }()
 
 	response, err := session.Invoke(t.Context(), Request{Method: "hybrid"})
@@ -652,6 +676,7 @@ func TestSession_RejectsResponseWithMethodField(t *testing.T) {
 func TestSession_RejectsMalformedErrorObject(t *testing.T) {
 	session := NewSession(helperServer(t, "malformed-error-object"), SessionOptions{})
 	require.NoError(t, session.Start(t.Context()))
+
 	defer func() { require.NoError(t, session.Close(context.WithoutCancel(t.Context()))) }()
 
 	response, err := session.Invoke(t.Context(), Request{Method: "bad-error"})
@@ -664,6 +689,7 @@ func TestSession_RejectsMalformedErrorObject(t *testing.T) {
 func TestSession_RejectsMalformedResponseID(t *testing.T) {
 	session := NewSession(helperServer(t, "malformed-response-id"), SessionOptions{})
 	require.NoError(t, session.Start(t.Context()))
+
 	defer func() { require.NoError(t, session.Close(context.WithoutCancel(t.Context()))) }()
 
 	response, err := session.Invoke(t.Context(), Request{Method: "bad-id"})
@@ -873,12 +899,15 @@ func TestSession_CloseIsIdempotentUnderConcurrency(t *testing.T) {
 	require.NoError(t, session.Start(t.Context()))
 
 	var wg sync.WaitGroup
+
 	errs := make(chan error, 8)
+
 	for range 8 {
 		wg.Go(func() {
 			errs <- session.Close(context.WithoutCancel(t.Context()))
 		})
 	}
+
 	wg.Wait()
 	close(errs)
 
@@ -909,10 +938,12 @@ func TestSession_CloseWaitsForInFlightStart(t *testing.T) {
 
 	go func() {
 		close(closeStarted)
+
 		closeCh <- session.Close(context.WithoutCancel(t.Context()))
 	}()
 
 	<-closeStarted
+
 	select {
 	case err := <-closeCh:
 		require.Failf(t, "Close returned before Start finished", "err=%v", err)
@@ -932,6 +963,7 @@ func TestSession_CloseTerminatesServerThatIgnoresStdinShutdown(t *testing.T) {
 	require.NoError(t, session.Start(t.Context()))
 
 	started := time.Now()
+
 	require.NoError(t, session.Close(context.WithoutCancel(t.Context())))
 
 	assert.Less(t, time.Since(started), 2*time.Second)
@@ -962,6 +994,7 @@ func TestSession_CloseReturnsWhenGrandchildHoldsStderr(t *testing.T) {
 
 	started := time.Now()
 	closed := make(chan error, 1)
+
 	go func() {
 		closed <- session.Close(context.WithoutCancel(t.Context()))
 	}()
@@ -978,17 +1011,21 @@ func TestSession_CloseReturnsWhenGrandchildHoldsStderr(t *testing.T) {
 func TestSession_StartIsIdempotentUnderConcurrency(t *testing.T) {
 	server := helperServer(t, "start-count")
 	session := NewSession(server, SessionOptions{})
+
 	defer func() {
 		require.NoError(t, session.Close(context.WithoutCancel(t.Context())))
 	}()
 
 	var wg sync.WaitGroup
+
 	errs := make(chan error, 8)
+
 	for range 8 {
 		wg.Go(func() {
 			errs <- session.Start(t.Context())
 		})
 	}
+
 	wg.Wait()
 	close(errs)
 
@@ -1003,6 +1040,7 @@ func TestSession_StartIsIdempotentUnderConcurrency(t *testing.T) {
 
 func TestSessionPool_ReusesInitializedSession(t *testing.T) {
 	pool := NewSessionPool(SessionOptions{})
+
 	defer func() {
 		require.NoError(t, pool.CloseAll(context.WithoutCancel(t.Context())))
 	}()
@@ -1044,6 +1082,7 @@ func TestSessionPool_RoutesProcessStartThroughCentralPermissionPolicy(t *testing
 
 func TestSessionPool_ToolCallUsesContextPermissionPolicyOnReusedSession(t *testing.T) {
 	pool := NewSessionPool(SessionOptions{})
+
 	defer func() {
 		require.NoError(t, pool.CloseAll(context.WithoutCancel(t.Context())))
 	}()
@@ -1083,6 +1122,7 @@ func TestSessionPool_CloseAllShutsDownAndRestarts(t *testing.T) {
 
 	second, err := pool.Session(t.Context(), server)
 	require.NoError(t, err)
+
 	defer func() {
 		require.NoError(t, pool.CloseAll(context.WithoutCancel(t.Context())))
 	}()
@@ -1092,6 +1132,7 @@ func TestSessionPool_CloseAllShutsDownAndRestarts(t *testing.T) {
 
 func TestSessionPool_ReplacesUnhealthyReusableSession(t *testing.T) {
 	pool := NewSessionPool(SessionOptions{})
+
 	defer func() {
 		require.NoError(t, pool.CloseAll(context.WithoutCancel(t.Context())))
 	}()
@@ -1119,6 +1160,7 @@ func TestSessionPool_ReplacesSessionWhenHealthCheckTimesOut(t *testing.T) {
 		HealthTimeout:   20 * time.Millisecond,
 		ShutdownTimeout: 20 * time.Millisecond,
 	})
+
 	defer func() {
 		require.NoError(t, pool.CloseAll(context.WithoutCancel(t.Context())))
 	}()
@@ -1148,6 +1190,7 @@ func TestSessionPool_ReusesBusyLongRunningSessionWithoutHealthProbe(t *testing.T
 		HealthTimeout:   20 * time.Millisecond,
 		ShutdownTimeout: 20 * time.Millisecond,
 	})
+
 	defer func() {
 		require.NoError(t, pool.CloseAll(context.WithoutCancel(t.Context())))
 	}()
@@ -1156,6 +1199,7 @@ func TestSessionPool_ReusesBusyLongRunningSessionWithoutHealthProbe(t *testing.T
 	startedPath := filepath.Join(server.CWD, "blocking-started.txt")
 
 	firstCh := make(chan callResult, 1)
+
 	go func() {
 		response, err := pool.CallTool(t.Context(), server, "slow", map[string]any{"delay_ms": 150})
 		firstCh <- callResult{response: response, err: err}
@@ -1175,6 +1219,7 @@ func TestSessionPool_ReusesBusyLongRunningSessionWithoutHealthProbe(t *testing.T
 	case <-time.After(time.Second):
 		require.FailNow(t, "timed out waiting for first blocking tool call")
 	}
+
 	require.NoError(t, first.err)
 	require.NotNil(t, first.response)
 
@@ -1189,7 +1234,9 @@ func TestSessionPool_ReusesBusyLongRunningSessionWithoutHealthProbe(t *testing.T
 
 func TestSessionPool_ZeroValueIsUsable(t *testing.T) {
 	var pool SessionPool
+
 	server := helperServer(t, "tools")
+
 	defer func() {
 		require.NoError(t, pool.CloseAll(context.WithoutCancel(t.Context())))
 	}()
@@ -1205,6 +1252,7 @@ func TestSessionPool_ZeroValueIsUsable(t *testing.T) {
 
 func TestSessionPool_DoesNotBypassDeclaredCapabilityMismatch(t *testing.T) {
 	pool := NewSessionPool(SessionOptions{})
+
 	defer func() {
 		require.NoError(t, pool.CloseAll(context.WithoutCancel(t.Context())))
 	}()
@@ -1348,6 +1396,7 @@ func TestMCPHelperProcess(_ *testing.T) {
 	}
 
 	mode := "echo"
+
 	for i, arg := range os.Args {
 		if arg == "--" && i+1 < len(os.Args) {
 			mode = os.Args[i+1]
@@ -1360,6 +1409,7 @@ func TestMCPHelperProcess(_ *testing.T) {
 		time.Sleep(2 * time.Second)
 	case "malformed":
 		_ = readHelperRequest()
+
 		fmt.Println(`{"jsonrpc":"2.0",`)
 	case "init-error":
 		runInitErrorHelper(false)
@@ -1380,6 +1430,7 @@ func TestMCPHelperProcess(_ *testing.T) {
 
 func runInitErrorHelper(withStderr bool) {
 	request := readHelperRequest()
+
 	if withStderr {
 		fmt.Fprintln(os.Stderr, "diagnostic before failure")
 	}
@@ -1389,6 +1440,7 @@ func runInitErrorHelper(withStderr bool) {
 
 func runLifecycleHelper(mode string) {
 	var mu sync.Mutex
+
 	callCount := 0
 	initialized := false
 	cancelled := make(map[string]bool)
@@ -1407,10 +1459,12 @@ func runLifecycleHelper(mode string) {
 			fmt.Fprintf(os.Stderr, "decode request: %v", err)
 			os.Exit(2)
 		}
+
 		if request.Method == "" {
 			handleHelperClientResponse(mode, line)
 			continue
 		}
+
 		if mode == "strict-close" && initialized {
 			writeHelperMarker("unexpected-after-initialized.txt", request.Method)
 			os.Exit(2)
@@ -1421,19 +1475,24 @@ func runLifecycleHelper(mode string) {
 			if mode == "ping-before-init" {
 				fmt.Println(`{"jsonrpc":"2.0","id":"server-ping","method":"ping"}`)
 			}
+
 			if mode == "unsupported-server-request-before-init" {
 				fmt.Println(`{"jsonrpc":"2.0","id":"server-roots","method":"roots/list"}`)
 			}
+
 			if mode == "slow-initialize-response" {
 				writeHelperMarker("initialize-started.txt", "started")
 				time.Sleep(250 * time.Millisecond)
 			}
+
 			writeInitializeResponse(request, mode)
 		case "notifications/initialized":
 			initialized = true
+
 			if mode == "record-initialized" {
 				writeHelperMarker("initialized.txt", "initialized")
 			}
+
 			if mode == "exit-after-init" {
 				return
 			}
@@ -1446,10 +1505,13 @@ func runLifecycleHelper(mode string) {
 				fmt.Fprintf(os.Stderr, "decode cancellation params: %v", err)
 				os.Exit(2)
 			}
+
 			key := helperIDKey(params.RequestID)
+
 			mu.Lock()
 			cancelled[key] = true
 			mu.Unlock()
+
 			if err := os.WriteFile(filepath.Join(mustGetwd(), "cancelled.txt"), []byte(params.Reason), 0o600); err != nil {
 				fmt.Fprintf(os.Stderr, "write cancellation marker: %v", err)
 				os.Exit(2)
@@ -1462,23 +1524,29 @@ func runLifecycleHelper(mode string) {
 			writePromptsListResponse(request)
 		case "tools/call":
 			params := decodeHelperCallToolParams(request.Params)
+
 			if mode == "slow-tool" || mode == "slow-tool-close-marker" || mode == "out-of-order-tool" {
 				mu.Lock()
 				callCount++
 				count := callCount
 				mu.Unlock()
+
 				if mode == "slow-tool-close-marker" {
 					writeHelperMarker("slow-started.txt", "started")
 				}
+
 				go respondSlowTool(request, params, count, mode == "out-of-order-tool", &mu, cancelled)
+
 				continue
 			}
+
 			if mode == "blocking-slow-tool" {
 				mu.Lock()
 				callCount++
 				count := callCount
 				mu.Unlock()
 				respondBlockingSlowTool(request, params, count)
+
 				continue
 			}
 
@@ -1486,6 +1554,7 @@ func runLifecycleHelper(mode string) {
 			callCount++
 			count := callCount
 			mu.Unlock()
+
 			result := map[string]any{"method": request.Method, "params": params, "count": count}
 			writeHelperResponse(Response{JSONRPC: "2.0", ID: request.ID, Result: mustMarshal(result)})
 		case "ping":
@@ -1493,6 +1562,7 @@ func runLifecycleHelper(mode string) {
 				writeHelperResponse(Response{JSONRPC: "2.0", ID: request.ID, Error: &ResponseError{Code: -32000, Message: "health degraded"}})
 				continue
 			}
+
 			if mode == "health-hangs-after-call" && callCount > 0 {
 				time.Sleep(5 * time.Second)
 				continue
@@ -1505,22 +1575,27 @@ func runLifecycleHelper(mode string) {
 				// client must skip it without killing the transport.
 				fmt.Println(`{"jsonrpc":"2.0",`)
 			}
+
 			if mode == "large-response" {
 				writeHelperResponse(Response{JSONRPC: "2.0", ID: request.ID, Result: mustMarshal(map[string]any{"payload": strings.Repeat("a", largeHelperPayloadBytes)})})
 				continue
 			}
+
 			if mode == "oversized-response" {
 				writeHelperResponse(Response{JSONRPC: "2.0", ID: request.ID, Result: mustMarshal(map[string]any{"payload": strings.Repeat("a", oversizedHelperPayloadBytes)})})
 				continue
 			}
+
 			if mode == "response-with-method" {
 				fmt.Printf(`{"jsonrpc":"2.0","id":%s,"method":"unexpected/serverMethod","result":{}}`+"\n", helperIDKey(request.ID))
 				continue
 			}
+
 			if mode == "malformed-error-object" {
 				fmt.Printf(`{"jsonrpc":"2.0","id":%s,"error":{"message":"missing code"}}`+"\n", helperIDKey(request.ID))
 				continue
 			}
+
 			if mode == "malformed-response-id" {
 				fmt.Println(`{"jsonrpc":"2.0","id":{"bad":true},"result":{}}`)
 				continue
@@ -1533,6 +1608,7 @@ func runLifecycleHelper(mode string) {
 				}
 
 				writeHelperResponse(Response{JSONRPC: "2.0", ID: request.ID, Error: &ResponseError{Code: -32000, Message: message}})
+
 				continue
 			}
 
@@ -1556,6 +1632,7 @@ func runLifecycleHelper(mode string) {
 	if mode == "slow-tool-close-marker" {
 		time.Sleep(50 * time.Millisecond)
 	}
+
 	if mode == "close-marker" || mode == "strict-close" || mode == "slow-tool-close-marker" || mode == "slow-initialize-response" {
 		if err := os.WriteFile(filepath.Join(mustGetwd(), "closed.txt"), []byte("stdin closed"), 0o600); err != nil {
 			fmt.Fprintf(os.Stderr, "write shutdown marker: %v", err)
@@ -1600,10 +1677,12 @@ func writeInitializeResponse(request Request, mode string) {
 			fmt.Fprintf(os.Stderr, "open starts marker: %v", err)
 			os.Exit(2)
 		}
+
 		if _, err := fmt.Fprintln(file, "init"); err != nil {
 			fmt.Fprintf(os.Stderr, "write starts marker: %v", err)
 			os.Exit(2)
 		}
+
 		if err := file.Close(); err != nil {
 			fmt.Fprintf(os.Stderr, "close starts marker: %v", err)
 			os.Exit(2)
@@ -1619,6 +1698,7 @@ func writeInitializeResponse(request Request, mode string) {
 			},
 		}
 		writeHelperResponse(Response{JSONRPC: "2.0", ID: request.ID, Result: mustMarshal(result)})
+
 		return
 	}
 
@@ -1626,10 +1706,12 @@ func writeInitializeResponse(request Request, mode string) {
 	if mode == "tools" || mode == "complex-tool" || mode == "number-tool" || mode == "health-fails-after-call" || mode == "health-hangs-after-call" || mode == "slow-tool" || mode == "slow-tool-close-marker" || mode == "out-of-order-tool" || mode == "blocking-slow-tool" || mode == "malformed-tools" || mode == "malformed-tool-schema" || mode == "missing-tool-schema" || mode == "duplicate-required-tool-schema" || mode == "repeated-tools-cursor" || mode == "too-many-tools-pages" {
 		caps.Tools = &ListChangedCapability{}
 	}
+
 	if mode == "catalog" {
 		caps.Resources = &ResourcesCapability{}
 		caps.Prompts = &ListChangedCapability{}
 	}
+
 	if mode == "utilities" {
 		caps.Logging = map[string]any{"supported": true}
 		caps.Completions = map[string]any{"supported": true}
@@ -1656,34 +1738,43 @@ func writeToolsListResponse(request Request, mode string) {
 		writeHelperResponse(Response{JSONRPC: "2.0", ID: request.ID, Result: json.RawMessage(`{"not_tools":[]}`)})
 		return
 	}
+
 	if mode == "malformed-tool-schema" {
 		result := ListToolsResult{Tools: []Tool{{
 			Name:        "bad-schema",
 			InputSchema: json.RawMessage(`{"type":"object","required":"query"}`),
 		}}}
 		writeHelperResponse(Response{JSONRPC: "2.0", ID: request.ID, Result: mustMarshal(result)})
+
 		return
 	}
+
 	if mode == "missing-tool-schema" {
 		result := ListToolsResult{Tools: []Tool{{Name: "missing-schema"}}}
 		writeHelperResponse(Response{JSONRPC: "2.0", ID: request.ID, Result: mustMarshal(result)})
+
 		return
 	}
+
 	if mode == "duplicate-required-tool-schema" {
 		result := ListToolsResult{Tools: []Tool{{
 			Name:        "duplicate-required",
 			InputSchema: json.RawMessage(`{"type":"object","properties":{"query":{"type":"string"}},"required":["query","query"]}`),
 		}}}
 		writeHelperResponse(Response{JSONRPC: "2.0", ID: request.ID, Result: mustMarshal(result)})
+
 		return
 	}
+
 	if mode == "repeated-tools-cursor" {
 		writeHelperResponse(Response{JSONRPC: "2.0", ID: request.ID, Result: mustMarshal(ListToolsResult{
 			Tools:      []Tool{},
 			NextCursor: "loop",
 		})})
+
 		return
 	}
+
 	if mode == "too-many-tools-pages" {
 		var params struct {
 			Cursor string `json:"cursor"`
@@ -1702,6 +1793,7 @@ func writeToolsListResponse(request Request, mode string) {
 			Tools:      []Tool{},
 			NextCursor: nextCursor,
 		})})
+
 		return
 	}
 
@@ -1714,6 +1806,7 @@ func writeToolsListResponse(request Request, mode string) {
 		"required":             []string{"query"},
 		"additionalProperties": false,
 	}
+
 	if mode == "slow-tool" || mode == "slow-tool-close-marker" || mode == "out-of-order-tool" || mode == "blocking-slow-tool" {
 		name = "slow"
 		schema = map[string]any{
@@ -1723,6 +1816,7 @@ func writeToolsListResponse(request Request, mode string) {
 			},
 		}
 	}
+
 	if mode == "complex-tool" {
 		name = "complex"
 		schema = map[string]any{
@@ -1735,6 +1829,7 @@ func writeToolsListResponse(request Request, mode string) {
 			"additionalProperties": false,
 		}
 	}
+
 	if mode == "number-tool" {
 		name = "number"
 		schema = map[string]any{
@@ -1782,9 +1877,11 @@ func respondSlowTool(request Request, params CallToolParams, count int, includeD
 	time.Sleep(delay)
 
 	key := helperIDKey(request.ID)
+
 	mu.Lock()
 	wasCancelled := cancelled[key]
 	mu.Unlock()
+
 	if wasCancelled {
 		return
 	}
@@ -1793,6 +1890,7 @@ func respondSlowTool(request Request, params CallToolParams, count int, includeD
 	if includeDelay {
 		result["delay_ms"] = int(delay / time.Millisecond)
 	}
+
 	writeHelperResponse(Response{JSONRPC: "2.0", ID: request.ID, Result: mustMarshal(result)})
 }
 
@@ -1810,6 +1908,7 @@ func respondBlockingSlowTool(request Request, params CallToolParams, count int) 
 
 func helperDelay(params CallToolParams) time.Duration {
 	delay := 100 * time.Millisecond
+
 	if raw, ok := params.Arguments["delay_ms"]; ok {
 		switch typed := raw.(type) {
 		case float64:
@@ -1922,6 +2021,7 @@ func readMCPAuditRecords(t *testing.T, auditDir string) []shell.AuditRecord {
 	require.NoError(t, err)
 
 	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
+
 	records := make([]shell.AuditRecord, 0, len(lines))
 	for _, line := range lines {
 		if strings.TrimSpace(line) == "" {

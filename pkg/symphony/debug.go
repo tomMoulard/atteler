@@ -1,4 +1,4 @@
-//nolint:govet,wsl_v5 // Debug snapshots intentionally flatten scheduler state into operator-friendly JSON.
+//nolint:govet // Debug snapshots intentionally flatten scheduler state into operator-friendly JSON.
 package symphony
 
 import (
@@ -218,6 +218,7 @@ func StartDebugServer(ctx context.Context, cfg DebugConfig, source DebugSnapshot
 	}
 
 	var listenConfig net.ListenConfig
+
 	listener, err := listenConfig.Listen(ctx, "tcp", address)
 	if err != nil {
 		return nil, fmt.Errorf("debug server: listen %s: %w", address, err)
@@ -236,12 +237,14 @@ func StartDebugServer(ctx context.Context, cfg DebugConfig, source DebugSnapshot
 	go debugServer.shutdownOnContext(ctx)
 
 	debugServer.logger.Info("symphony debug server listening", "address", listener.Addr().String())
+
 	return debugServer, nil
 }
 
 func authorizeDebugServerPermission(ctx context.Context, address string) error {
 	action := "start local debug HTTP server"
 	source := "symphony.debug"
+
 	decision := permission.Evaluate(ctx, nil, permission.Request{
 		Action: action,
 		Source: source,
@@ -356,6 +359,7 @@ func handleDebugIndex(w http.ResponseWriter, _ *http.Request) {
 func handleDebugHealthz(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
+
 	if _, err := w.Write([]byte("ok\n")); err != nil {
 		slog.Default().Warn("symphony debug health response failed", "error", err)
 	}
@@ -395,6 +399,7 @@ func writeDebugError(w http.ResponseWriter, status int, err error) {
 func writeDebugJSON(w http.ResponseWriter, status int, payload any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
+
 	if err := json.NewEncoder(w).Encode(payload); err != nil {
 		slog.Default().Warn("symphony debug response encode failed", "error", err)
 	}
@@ -680,6 +685,7 @@ func recentEventSummaries(events []DebugEvent) []string {
 
 func currentActivitySummaries(running []DebugRunningIssue, retries []DebugRetry, pullRequests []DebugPullRequest) []string {
 	var out []string
+
 	for index := range running {
 		entry := &running[index]
 		idle := (time.Duration(entry.IdleMS) * time.Millisecond).Round(time.Second)
@@ -692,10 +698,12 @@ func currentActivitySummaries(running []DebugRunningIssue, retries []DebugRetry,
 
 	for index := range pullRequests {
 		pr := &pullRequests[index]
+
 		state := string(pr.LastSnapshot.State)
 		if state == "" {
 			state = "unknown"
 		}
+
 		checkDetails := pullRequestDebugCheckDetails(pr.LastSnapshot)
 
 		switch {
@@ -720,30 +728,39 @@ func pullRequestDebugCheckDetails(snapshot PullRequestCheckSnapshot) string {
 	if snapshot.RequirementSource != "" {
 		parts = append(parts, "requirement source: "+snapshot.RequirementSource)
 	}
+
 	if snapshot.NoChecksPolicy != "" {
 		parts = append(parts, "no-check policy: "+snapshot.NoChecksPolicy)
 	}
+
 	if len(snapshot.RequiredFailedCheckNames) > 0 {
 		parts = append(parts, "required failed: "+strings.Join(snapshot.RequiredFailedCheckNames, ", "))
 	}
+
 	if len(snapshot.PendingRequiredCheckNames) > 0 {
 		parts = append(parts, "required pending: "+strings.Join(snapshot.PendingRequiredCheckNames, ", "))
 	}
+
 	if len(snapshot.MissingRequiredCheckNames) > 0 {
 		parts = append(parts, "required missing: "+strings.Join(snapshot.MissingRequiredCheckNames, ", "))
 	}
+
 	if len(snapshot.OptionalFailedCheckNames) > 0 {
 		parts = append(parts, "optional failed: "+strings.Join(snapshot.OptionalFailedCheckNames, ", "))
 	}
+
 	if len(snapshot.PendingOptionalCheckNames) > 0 {
 		parts = append(parts, "optional pending: "+strings.Join(snapshot.PendingOptionalCheckNames, ", "))
 	}
+
 	if snapshot.BranchProtectionError != "" {
 		parts = append(parts, "branch protection lookup error: "+snapshot.BranchProtectionError)
 	}
+
 	if snapshot.RulesetError != "" {
 		parts = append(parts, "ruleset lookup error: "+snapshot.RulesetError)
 	}
+
 	if len(parts) == 0 {
 		return ""
 	}
@@ -753,6 +770,7 @@ func pullRequestDebugCheckDetails(snapshot PullRequestCheckSnapshot) string {
 
 func nextActionSummaries(now time.Time, running []DebugRunningIssue, retries []DebugRetry, pullRequests []DebugPullRequest, cfg Config, counts DebugCounts) []string {
 	var out []string
+
 	for index := range running {
 		entry := &running[index]
 		if !entry.StallDeadline.IsZero() {
@@ -835,6 +853,7 @@ func (o *Orchestrator) recordEvent(kind, message string, fields ...any) {
 	}
 
 	o.state.RecentEvents = append(o.state.RecentEvents, event)
+
 	limit := defaultDebugEventLimit
 	if snapshot, ok := o.manager.Current(); ok && snapshot.Config.Debug.EventLimit > 0 {
 		limit = snapshot.Config.Debug.EventLimit

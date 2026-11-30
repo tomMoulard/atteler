@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Help rendering code is easier to scan with compact output blocks.
 package main
 
 import (
@@ -48,6 +47,7 @@ func printCLIHelp(w io.Writer, fs *flag.FlagSet, domainName string) error {
 		}
 
 		printDomainHelp(w, fs, domain, requestedName)
+
 		return nil
 	}
 }
@@ -82,6 +82,7 @@ func printDomainHelp(w io.Writer, fs *flag.FlagSet, domain cliHelpDomain, reques
 	fmt.Fprintf(w, "%s\n\n", domain.Title)
 	fmt.Fprintln(w, domain.Summary)
 	fmt.Fprintln(w)
+
 	usageName := usageNameForDomainSelector(domain, requestedName)
 	fmt.Fprintf(w, "Usage: atteler %s <command> [args]\n", usageName)
 	fmt.Fprintf(w, "       atteler help %s\n", usageName)
@@ -91,8 +92,10 @@ func printDomainHelp(w io.Writer, fs *flag.FlagSet, domain cliHelpDomain, reques
 	}
 
 	fmt.Fprintln(w, "\nCommands:")
+
 	for i := range domain.Commands {
 		command := &domain.Commands[i]
+
 		name := command.Name
 		if command.Args != "" {
 			name += " " + command.Args
@@ -114,6 +117,7 @@ func printDomainHelp(w io.Writer, fs *flag.FlagSet, domain cliHelpDomain, reques
 
 	if len(domain.Examples) > 0 {
 		fmt.Fprintln(w, "\nExamples:")
+
 		for _, example := range domain.Examples {
 			fmt.Fprintf(w, "  %s\n", example)
 		}
@@ -269,6 +273,7 @@ func flagNamesForDomain(fs *flag.FlagSet, domainName string) []string {
 	}
 
 	var names []string
+
 	fs.VisitAll(func(f *flag.Flag) {
 		if flagBelongsToDomain(f.Name, domainName) {
 			names = append(names, "--"+f.Name)
@@ -307,6 +312,7 @@ func printWrappedList(w io.Writer, values []string, indent string, width int) {
 		if len(line)+len(value) > width && strings.TrimSpace(line) != "" {
 			fmt.Fprintln(w, line)
 			line = indent + strings.TrimPrefix(value, ", ")
+
 			continue
 		}
 

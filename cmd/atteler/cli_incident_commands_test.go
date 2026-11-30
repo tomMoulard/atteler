@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Tests keep fixture setup and assertions together.
 package main
 
 import (
@@ -65,7 +64,9 @@ func TestRunIncidentDiagnoseWithFileBuildsRedactedReport(t *testing.T) {
 	}`), 0o600))
 
 	reportPath := filepath.Join(root, ".atteler", "incident.md")
+
 	var out bytes.Buffer
+
 	err := runIncidentDiagnoseWithWriter(t.Context(), &out, root, incidentDiagnoseCommandInput{
 		SentryIssue:  "API-912",
 		FilePath:     incidentPath,
@@ -104,6 +105,7 @@ func TestRunIncidentDiagnoseWithFileRendersMarkdownOutput(t *testing.T) {
 	}`), 0o600))
 
 	var out bytes.Buffer
+
 	err := runIncidentDiagnoseWithWriter(t.Context(), &out, root, incidentDiagnoseCommandInput{
 		FilePath:     incidentPath,
 		OutputFormat: commandOutputMarkdown,
@@ -136,6 +138,7 @@ func TestRunIncidentDiagnoseCapturesReproAndValidationEvidence(t *testing.T) {
 	}`), 0o600))
 
 	var out bytes.Buffer
+
 	err := runIncidentDiagnoseWithWriter(t.Context(), &out, root, incidentDiagnoseCommandInput{
 		FilePath:           incidentPath,
 		ReproCommand:       "printf '%s\\n' 'repro failed for bob@example.com access_token=secret-token'; exit 7",
@@ -172,6 +175,7 @@ func TestRunIncidentDiagnoseApplyFixRequiresStatefulLLMRegistry(t *testing.T) {
 	}`), 0o600))
 
 	var out bytes.Buffer
+
 	err := runIncidentDiagnoseWithWriter(t.Context(), &out, root, incidentDiagnoseCommandInput{
 		FilePath: incidentPath,
 		ApplyFix: true,
@@ -186,6 +190,7 @@ func TestRunIncidentDiagnoseApplyFixRejectsStructuredOutput(t *testing.T) {
 	t.Parallel()
 
 	var out bytes.Buffer
+
 	err := runIncidentDiagnoseWithWriter(t.Context(), &out, t.TempDir(), incidentDiagnoseCommandInput{
 		ApplyFix:     true,
 		OutputFormat: outputFormatJSON,
@@ -200,6 +205,7 @@ func TestRunIncidentDiagnoseOpenPRRequiresRepairGate(t *testing.T) {
 	t.Parallel()
 
 	var out bytes.Buffer
+
 	err := runIncidentDiagnoseWithWriter(t.Context(), &out, t.TempDir(), incidentDiagnoseCommandInput{
 		OpenPR: true,
 	})
@@ -213,6 +219,7 @@ func TestRunIncidentDiagnoseOpenPRRequiresValidationEvidence(t *testing.T) {
 	t.Parallel()
 
 	var out bytes.Buffer
+
 	err := runIncidentDiagnoseWithWriter(t.Context(), &out, t.TempDir(), incidentDiagnoseCommandInput{
 		ApplyFix: true,
 		OpenPR:   true,
@@ -271,6 +278,7 @@ func TestWriteIncidentFileRejectsSymlinkedArtifactPath(t *testing.T) {
 
 	root := t.TempDir()
 	outside := t.TempDir()
+
 	link := filepath.Join(root, "report-link")
 	if err := os.Symlink(outside, link); err != nil {
 		t.Skipf("symlink unavailable: %v", err)
@@ -289,6 +297,7 @@ func TestWriteIncidentDiagnosisOutputRedactsJSON(t *testing.T) {
 	t.Parallel()
 
 	var out bytes.Buffer
+
 	err := writeIncidentDiagnosisOutput(&out, outputFormatJSON, incident.Analysis{
 		Incident: incident.Context{
 			Source:    incident.SourceFile,
@@ -311,6 +320,7 @@ func TestIncidentDiagnosisOutputFormatHonorsJSONFlag(t *testing.T) {
 	got, err := incidentDiagnosisOutputFormat(incidentDiagnoseCommandInput{JSON: true})
 
 	require.NoError(t, err)
+
 	if got != outputFormatJSON {
 		t.Fatalf("output format = %q, want %q", got, outputFormatJSON)
 	}
@@ -447,7 +457,9 @@ func TestFetchSentryIncidentResolvesShortIDWithIssueSearchAndFetchesFullEvent(t 
 	var paths []string
 
 	oldClientFactory := incidentHTTPClient
+
 	t.Cleanup(func() { incidentHTTPClient = oldClientFactory })
+
 	incidentHTTPClient = func(time.Duration) *http.Client {
 		return &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 			paths = append(paths, r.URL.RequestURI())
@@ -457,6 +469,7 @@ func TestFetchSentryIncidentResolvesShortIDWithIssueSearchAndFetchesFullEvent(t 
 			case "/api/0/organizations/acme/issues/":
 				assert.Equal(t, "1", r.URL.Query().Get("shortIdLookup"))
 				assert.Equal(t, "API-912", r.URL.Query().Get("query"))
+
 				return jsonHTTPResponse(t, []map[string]any{{
 					"id":      "123456",
 					"shortId": "API-912",
@@ -489,6 +502,7 @@ func TestFetchSentryIncidentResolvesShortIDWithIssueSearchAndFetchesFullEvent(t 
 				}), nil
 			case testSentryEventsPath:
 				assert.Equal(t, "true", r.URL.Query().Get("full"))
+
 				return jsonHTTPResponse(t, []map[string]any{{
 					"eventID": "evt-1",
 					"entries": []map[string]any{{
@@ -542,7 +556,9 @@ func TestFetchSentryIncidentFallsBackToLegacyShortIDLookup(t *testing.T) {
 	var paths []string
 
 	oldClientFactory := incidentHTTPClient
+
 	t.Cleanup(func() { incidentHTTPClient = oldClientFactory })
+
 	incidentHTTPClient = func(time.Duration) *http.Client {
 		return &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 			paths = append(paths, r.URL.RequestURI())
@@ -562,6 +578,7 @@ func TestFetchSentryIncidentFallsBackToLegacyShortIDLookup(t *testing.T) {
 			case "/api/0/organizations/acme/issues/":
 				assert.Equal(t, "1", r.URL.Query().Get("shortIdLookup"))
 				assert.Equal(t, "API-912", r.URL.Query().Get("query"))
+
 				return &http.Response{
 					StatusCode: http.StatusServiceUnavailable,
 					Status:     "503 Service Unavailable",
@@ -609,7 +626,9 @@ func TestFetchSentryIncidentUsesEventURLForExplicitEvent(t *testing.T) {
 	var paths []string
 
 	oldClientFactory := incidentHTTPClient
+
 	t.Cleanup(func() { incidentHTTPClient = oldClientFactory })
+
 	incidentHTTPClient = func(time.Duration) *http.Client {
 		return &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 			paths = append(paths, r.URL.RequestURI())
@@ -673,7 +692,9 @@ func TestFetchSentryIncidentUsesReferenceHostAsBaseURL(t *testing.T) {
 	var hosts []string
 
 	oldClientFactory := incidentHTTPClient
+
 	t.Cleanup(func() { incidentHTTPClient = oldClientFactory })
+
 	incidentHTTPClient = func(time.Duration) *http.Client {
 		return &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 			hosts = append(hosts, r.URL.Host)
@@ -715,6 +736,7 @@ func TestFetchSentryIncidentUsesReferenceHostAsBaseURL(t *testing.T) {
 
 	assert.Equal(t, "API-912", got.Context.Reference)
 	assert.NotEmpty(t, hosts)
+
 	for _, host := range hosts {
 		assert.Equal(t, "sentry.example.test", host)
 	}
@@ -722,7 +744,9 @@ func TestFetchSentryIncidentUsesReferenceHostAsBaseURL(t *testing.T) {
 
 func TestFetchSentryIncidentRedactsTransportErrors(t *testing.T) {
 	oldClientFactory := incidentHTTPClient
+
 	t.Cleanup(func() { incidentHTTPClient = oldClientFactory })
+
 	incidentHTTPClient = func(time.Duration) *http.Client {
 		return &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
 			return nil, errors.New("transport failed for bob@example.com access_token=secret-token " + testSentryOpaqueToken)
@@ -747,7 +771,9 @@ func TestFetchSentryIncidentRedactsTransportErrors(t *testing.T) {
 
 func TestFetchSentryIncidentRedactsTokenEchoedInStatusBody(t *testing.T) {
 	oldClientFactory := incidentHTTPClient
+
 	t.Cleanup(func() { incidentHTTPClient = oldClientFactory })
+
 	incidentHTTPClient = func(time.Duration) *http.Client {
 		return &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
 			return &http.Response{
@@ -775,9 +801,11 @@ func TestFetchSentryIncidentRedactsTokenEchoedInStatusBody(t *testing.T) {
 
 func TestFetchSentryIncidentUsesFallbackTokenEnv(t *testing.T) {
 	oldClientFactory := incidentHTTPClient
+
 	t.Cleanup(func() { incidentHTTPClient = oldClientFactory })
 
 	var authorization string
+
 	incidentHTTPClient = func(time.Duration) *http.Client {
 		return &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 			authorization = r.Header.Get("Authorization")
@@ -1160,6 +1188,7 @@ done
 
 	argsData, err := os.ReadFile(capturePath)
 	require.NoError(t, err)
+
 	args := strings.Split(strings.TrimSpace(string(argsData)), "\n")
 	require.Len(t, args, 6)
 	assert.Equal(t, []string{"pr", "create", "--title"}, args[:3])
@@ -1408,6 +1437,7 @@ func TestIncidentMCPHelperProcess(_ *testing.T) {
 
 	scanner := bufio.NewScanner(os.Stdin)
 	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+
 	for scanner.Scan() {
 		var request incidentMCPHelperRequest
 		if err := json.Unmarshal(scanner.Bytes(), &request); err != nil {
@@ -1442,9 +1472,11 @@ func TestIncidentMCPHelperProcess(_ *testing.T) {
 			os.Exit(0)
 		}
 	}
+
 	if err := scanner.Err(); err != nil {
 		os.Exit(2)
 	}
+
 	os.Exit(0)
 }
 
@@ -1497,6 +1529,7 @@ func handleIncidentMCPToolCall(request incidentMCPHelperRequest) {
 				"message": "failed for bob@example.com access_token=secret-token " + incidentMCPHelperAPIKeySuffix(request.Params.Arguments),
 			},
 		})
+
 		return
 	}
 
@@ -1512,6 +1545,7 @@ func handleIncidentMCPToolCall(request incidentMCPHelperRequest) {
 				}},
 			},
 		})
+
 		return
 	}
 

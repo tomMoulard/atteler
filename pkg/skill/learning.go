@@ -1,4 +1,4 @@
-//nolint:gocognit,cyclop,wsl_v5 // Learning sanitization is intentionally explicit and audit-friendly.
+//nolint:gocognit,cyclop // Learning sanitization is intentionally explicit and audit-friendly.
 package skill
 
 import (
@@ -233,6 +233,7 @@ func DefaultLearningOptions() LearningOptions {
 // directory when dir is empty.
 func NewLearningStore(dir string) *LearningStore {
 	opts := DefaultLearningOptions()
+
 	dir = strings.TrimSpace(dir)
 	if dir == "" {
 		dir = opts.StoreDir
@@ -280,6 +281,7 @@ func (s *LearningStore) Load() (LearningState, error) {
 	}
 
 	var state LearningState
+
 	if err := s.withLock(func() error {
 		loaded, err := s.loadUnlocked()
 		if err != nil {
@@ -302,6 +304,7 @@ func (s *LearningStore) loadUnlocked() (LearningState, error) {
 	}
 
 	path := s.StatePath()
+
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -346,6 +349,7 @@ func (s *LearningStore) saveUnlocked(state LearningState) error {
 	if err != nil {
 		return fmt.Errorf("skill learning: marshal state: %w", err)
 	}
+
 	data = append(data, '\n')
 
 	tmp, err := os.CreateTemp(s.dir, ".state-*.json")
@@ -390,14 +394,17 @@ func (s *LearningStore) SetEnabled(enabled bool) error {
 func (s *LearningStore) SetSkillStatus(slug, status string) (GeneratedSkill, error) {
 	slug = strings.TrimSpace(slug)
 	status = strings.TrimSpace(status)
+
 	if slug == "" {
 		return GeneratedSkill{}, errors.New("skill learning: slug is required")
 	}
+
 	if status != LearningSkillStatusActive && status != LearningSkillStatusDisabled {
 		return GeneratedSkill{}, fmt.Errorf("skill learning: unsupported status %q", status)
 	}
 
 	var updated GeneratedSkill
+
 	err := s.withLock(func() error {
 		state, loadErr := s.loadUnlocked()
 		if loadErr != nil {
@@ -410,10 +417,12 @@ func (s *LearningStore) SetSkillStatus(slug, status string) (GeneratedSkill, err
 			}
 
 			state.Skills[i].Status = status
+
 			state.Skills[i].UpdatedAt = time.Now().UTC()
 			if status == LearningSkillStatusActive {
 				state.Skills[i].SkillHash = currentGeneratedSkillHash(state.Skills[i])
 			}
+
 			updated = state.Skills[i]
 
 			return s.saveUnlocked(state)
@@ -438,6 +447,7 @@ func (s *LearningStore) withLock(fn func() error) (err error) {
 	}
 
 	lockPath := filepath.Join(s.dir, learningStateLockFile)
+
 	file, err := os.OpenFile(lockPath, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return fmt.Errorf("skill learning: open state lock %s: %w", lockPath, err)
@@ -515,6 +525,7 @@ func removeGeneratedSkillStepRecords(records []ObservationRecord, steps []string
 			stepSet[step] = struct{}{}
 		}
 	}
+
 	if len(stepSet) == 0 || len(records) == 0 {
 		return records
 	}
@@ -530,6 +541,7 @@ func removeGeneratedSkillStepRecords(records []ObservationRecord, steps []string
 			out = append(out, pendingPrompts...)
 			pendingPrompts = pendingPrompts[:0]
 		}
+
 		lastSequenceKey = record.SequenceKey
 		seenRecord = true
 
@@ -545,6 +557,7 @@ func removeGeneratedSkillStepRecords(records []ObservationRecord, steps []string
 
 		out = append(out, pendingPrompts...)
 		pendingPrompts = pendingPrompts[:0]
+
 		out = append(out, record)
 	}
 
@@ -641,6 +654,7 @@ func MatchingGeneratedSkills(prompt string, opts ReferenceOptions) ([]GeneratedS
 	if opts.Limit <= 0 {
 		opts.Limit = defaultSkillReferenceLimit
 	}
+
 	if opts.MaxBytes <= 0 {
 		opts.MaxBytes = defaultSkillReferenceMaxBytes
 	}
@@ -649,6 +663,7 @@ func MatchingGeneratedSkills(prompt string, opts ReferenceOptions) ([]GeneratedS
 	if err != nil {
 		return nil, err
 	}
+
 	if state.Disabled {
 		return nil, nil
 	}
@@ -658,6 +673,7 @@ func MatchingGeneratedSkills(prompt string, opts ReferenceOptions) ([]GeneratedS
 		if skills[i].Occurrences != skills[j].Occurrences {
 			return skills[i].Occurrences > skills[j].Occurrences
 		}
+
 		if !skills[i].UpdatedAt.Equal(skills[j].UpdatedAt) {
 			return skills[i].UpdatedAt.After(skills[j].UpdatedAt)
 		}
@@ -668,12 +684,15 @@ func MatchingGeneratedSkills(prompt string, opts ReferenceOptions) ([]GeneratedS
 	refs := make([]GeneratedSkillReference, 0, min(opts.Limit, len(skills)))
 	for i := range skills {
 		skill := skills[i]
+
 		if len(refs) >= opts.Limit {
 			break
 		}
+
 		if !generatedSkillActive(skill) || !generatedSkillMatchesPrompt(skill, prompt) {
 			continue
 		}
+
 		if !generatedSkillPathAllowed(skill, opts.SkillDir) {
 			continue
 		}
@@ -706,6 +725,7 @@ func (l *Learner) ObserveEvent(ctx context.Context, event events.Event) error {
 	if ctx == nil {
 		return errors.New("skill learning: context is required")
 	}
+
 	if err := ctx.Err(); err != nil {
 		return fmt.Errorf("skill learning: context: %w", err)
 	}
@@ -722,6 +742,7 @@ func (l *Learner) ObserveEvent(ctx context.Context, event events.Event) error {
 		if err != nil {
 			return err
 		}
+
 		if state.Disabled {
 			return nil
 		}
@@ -829,6 +850,7 @@ func generatedSkillHasKubernetesInvestigationWorkflow(skill GeneratedSkill) bool
 		if stepMentionsKubernetesDomain(tokens) {
 			hasKubernetesAnchor = true
 		}
+
 		for _, token := range []string{"describe", kubernetesVerbGet, "event", "events", kubernetesVerbLog, kubernetesVerbLogs, "status", "top"} {
 			if _, ok := tokens[token]; ok {
 				hasDiagnosticStep = true
@@ -927,10 +949,12 @@ func kubernetesStepUsesKubectlVerb(step, verb string) bool {
 			if shellControlToken(field) {
 				break
 			}
+
 			if strings.HasPrefix(field, "-") {
 				if kubectlFlagConsumesValue(flagNameOnly(field)) && !strings.Contains(field, "=") {
 					j++
 				}
+
 				continue
 			}
 
@@ -997,11 +1021,13 @@ func promptMentionsKubernetes(tokens map[string]struct{}) bool {
 
 func sharedWorkflowAnchorCount(steps []string, promptTokens map[string]struct{}) int {
 	seen := make(map[string]struct{})
+
 	for _, step := range steps {
 		for _, token := range stepAnchorTokens(step) {
 			if generatedSkillReferenceWeakToken(token) {
 				continue
 			}
+
 			if _, ok := promptTokens[token]; !ok {
 				continue
 			}
@@ -1063,6 +1089,7 @@ func ObservationFromEvent(event events.Event) (ObservationRecord, bool) {
 		}
 
 		command := firstNonEmpty(event.Metadata["command"], event.Content)
+
 		command = sanitizeCommand(command)
 		if command == "" {
 			return ObservationRecord{}, false
@@ -1271,10 +1298,12 @@ func (l *Learner) updateGeneratedSkill(state LearningState) (LearningState, erro
 
 	for i := range suggestions {
 		suggestion := suggestions[i]
+
 		updated, changed, err := l.applyGeneratedSkillSuggestion(state, suggestion)
 		if err != nil {
 			return state, err
 		}
+
 		if changed {
 			return updated, nil
 		}
@@ -1293,17 +1322,21 @@ func (l *Learner) applyGeneratedSkillSuggestion(state LearningState, suggestion 
 	if index >= 0 && state.Skills[index].Status == LearningSkillStatusDisabled {
 		return state, false, nil
 	}
+
 	if index >= 0 && generatedSkillProtectedFromUpdate(state.Skills[index], l.opts.SkillDir) {
 		return state, false, nil
 	}
+
 	if index >= 0 && state.Skills[index].SourceHash == hash {
 		return state, false, nil
 	}
+
 	if index < 0 {
 		exists, err := generatedSkillRootExists(l.opts.SkillDir, suggestion.Slug)
 		if err != nil {
 			return state, false, err
 		}
+
 		if exists {
 			return state, false, nil
 		}
@@ -1313,6 +1346,7 @@ func (l *Learner) applyGeneratedSkillSuggestion(state LearningState, suggestion 
 	if err != nil {
 		return state, false, err
 	}
+
 	if err := writeLearningReview(review); err != nil {
 		return state, false, err
 	}
@@ -1347,16 +1381,20 @@ func (l *Learner) applyGeneratedSkillSuggestion(state LearningState, suggestion 
 		if skill.CreatedAt.IsZero() {
 			skill.CreatedAt = now
 		}
+
 		skill.UpdatedAt = now
 		skill.Name = suggestion.Name
 		skill.SkillPath = review.SkillPath
+
 		skill.Steps = append([]string(nil), suggestion.Steps...)
 		skill.Occurrences = suggestion.Occurrences
 		skill.SourceHash = hash
+
 		skill.SkillHash = skillHash
 		if strings.TrimSpace(skill.Status) == "" {
 			skill.Status = LearningSkillStatusActive
 		}
+
 		skill.Revisions = append(skill.Revisions, revision)
 	}
 
@@ -1393,6 +1431,7 @@ func removeSuggestionStepObservations(observations []Observation, suggestion Sug
 	for _, step := range suggestion.Steps {
 		stepSet[step] = struct{}{}
 	}
+
 	if len(stepSet) == 0 {
 		return observations
 	}
@@ -1400,6 +1439,7 @@ func removeSuggestionStepObservations(observations []Observation, suggestion Sug
 	out := make([]Observation, 0, len(observations))
 	for i := range observations {
 		observation := observations[i]
+
 		action, _ := parameterizeAction(normalizeStep(observation.Action))
 		if _, ok := stepSet[action]; ok {
 			continue
@@ -1421,6 +1461,7 @@ func generatedSkillFileModified(skill GeneratedSkill) bool {
 	if err != nil {
 		return !errors.Is(err, os.ErrNotExist)
 	}
+
 	if storedHash == "" {
 		return true
 	}
@@ -1467,10 +1508,12 @@ func generatedSkillRootExists(dir, slug string) (bool, error) {
 	}
 
 	path := filepath.Join(dir, slug)
+
 	_, err := os.Stat(path)
 	if err == nil {
 		return true, nil
 	}
+
 	if errors.Is(err, os.ErrNotExist) {
 		return false, nil
 	}
@@ -1516,6 +1559,7 @@ func skillSubsumedBySuggestion(skill *GeneratedSkill, suggestion Suggestion) boo
 	if skill.Slug == suggestion.Slug {
 		return false
 	}
+
 	if len(skill.Steps) > 0 && len(skill.Steps) < len(suggestion.Steps) {
 		for i := range skill.Steps {
 			if skill.Steps[i] != suggestion.Steps[i] {
@@ -1532,19 +1576,24 @@ func skillSubsumedBySuggestion(skill *GeneratedSkill, suggestion Suggestion) boo
 func normalizeLearningOptions(opts LearningOptions) LearningOptions {
 	defaults := DefaultLearningOptions()
 	opts.StoreDir = strings.TrimSpace(opts.StoreDir)
+
 	opts.SkillDir = strings.TrimSpace(opts.SkillDir)
 	if opts.StoreDir == "" {
 		opts.StoreDir = defaults.StoreDir
 	}
+
 	if opts.SkillDir == "" {
 		opts.SkillDir = defaults.SkillDir
 	}
+
 	if opts.MaxObservations <= 0 {
 		opts.MaxObservations = defaults.MaxObservations
 	}
+
 	if opts.MaxSteps <= 0 {
 		opts.MaxSteps = defaults.MaxSteps
 	}
+
 	if opts.MinOccurrences <= 0 {
 		opts.MinOccurrences = defaults.MinOccurrences
 	}
@@ -1583,7 +1632,9 @@ func pruneObservations(observations []ObservationRecord, limit int) []Observatio
 
 func observationsForSuggestion(records []ObservationRecord) []Observation {
 	out := make([]Observation, 0, len(records))
+
 	var pendingPrompt string
+
 	lastSequenceKey := ""
 	seenRecord := false
 	boundaryIndex := 0
@@ -1592,9 +1643,11 @@ func observationsForSuggestion(records []ObservationRecord) []Observation {
 		record := records[i]
 		if seenRecord && record.SequenceKey != lastSequenceKey {
 			pendingPrompt = ""
+
 			out = append(out, Observation{Action: fmt.Sprintf("__atteler_sequence_boundary_%d__", boundaryIndex)})
 			boundaryIndex++
 		}
+
 		lastSequenceKey = record.SequenceKey
 		seenRecord = true
 
@@ -1625,10 +1678,12 @@ func observationsForSuggestion(records []ObservationRecord) []Observation {
 
 func appendLearningPrompt(existing, next string) string {
 	existing = strings.TrimSpace(existing)
+
 	next = strings.TrimSpace(next)
 	if existing == "" {
 		return next
 	}
+
 	if next == "" || strings.Contains(existing, next) {
 		return existing
 	}
@@ -1695,6 +1750,7 @@ func hashBytes(data []byte) string {
 
 func writeHashStrings(payload *strings.Builder, label string, values []string) {
 	fmt.Fprintf(payload, "%s.len=%d\n", label, len(values))
+
 	for i, value := range values {
 		fmt.Fprintf(payload, "%s[%d]=%s\n", label, i, value)
 	}
@@ -1723,9 +1779,11 @@ func writeLearningReview(review Review) error {
 		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 			return fmt.Errorf("skill learning: create skill subdirectory %s: %w", filepath.Dir(path), err)
 		}
+
 		if err := validateLearningReviewWritePath(rootRealPath, path); err != nil {
 			return err
 		}
+
 		if err := writeLearningReviewFile(path, file.Content, file.Mode); err != nil {
 			return fmt.Errorf("skill learning: write generated file %s: %w", path, err)
 		}
@@ -1763,6 +1821,7 @@ func validateLearningReviewRoot(root string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("skill learning: inspect generated skill directory %s: %w", root, err)
 	}
+
 	if info.Mode()&os.ModeSymlink != 0 {
 		return "", fmt.Errorf("skill learning: refusing to update symlinked generated skill directory %s", root)
 	}
@@ -1777,6 +1836,7 @@ func validateLearningReviewRoot(root string) (string, error) {
 
 func validateLearningReviewWritePath(rootRealPath, path string) error {
 	dir := filepath.Dir(path)
+
 	dirRealPath, err := evalExistingPath(dir)
 	if err != nil {
 		return fmt.Errorf("skill learning: inspect generated skill subdirectory %s: %w", dir, err)
@@ -1791,6 +1851,7 @@ func validateLearningReviewWritePath(rootRealPath, path string) error {
 
 func writeLearningReviewFile(path, content string, mode os.FileMode) error {
 	dir := filepath.Dir(path)
+
 	tmp, err := os.CreateTemp(dir, "."+filepath.Base(path)+"-*.tmp")
 	if err != nil {
 		return fmt.Errorf("create temp generated skill file: %w", err)
@@ -1884,6 +1945,7 @@ func spaceShellControlOperators(command string) string {
 		case '&':
 			if i+1 < len(command) && command[i+1] == '&' {
 				out.WriteString(" && ")
+
 				i++
 			} else {
 				out.WriteByte(command[i])
@@ -1891,6 +1953,7 @@ func spaceShellControlOperators(command string) string {
 		case '|':
 			if i+1 < len(command) && command[i+1] == '|' {
 				out.WriteString(" || ")
+
 				i++
 			} else {
 				out.WriteString(" | ")
@@ -1925,6 +1988,7 @@ func kubernetesCommandSanitizers() []commandSanitizer {
 
 func firstKubernetesCommandSanitizer(fields []string) (int, commandSanitizer, bool) {
 	bestIndex := -1
+
 	var best commandSanitizer
 
 	for _, sanitizer := range kubernetesCommandSanitizers() {
@@ -1932,6 +1996,7 @@ func firstKubernetesCommandSanitizer(fields []string) (int, commandSanitizer, bo
 		if index < 0 {
 			continue
 		}
+
 		if bestIndex < 0 || index < bestIndex {
 			bestIndex = index
 			best = sanitizer
@@ -1961,12 +2026,14 @@ func commandStartsShellSegment(fields []string, index int) bool {
 	}
 
 	start := 0
+
 	for i := index - 1; i >= 0; i-- {
 		if shellControlToken(fields[i]) {
 			start = i + 1
 			break
 		}
 	}
+
 	if start == index {
 		return true
 	}
@@ -1974,6 +2041,7 @@ func commandStartsShellSegment(fields []string, index int) bool {
 	seenCommandWrapper := false
 	activeWrapper := ""
 	remainingWrapperPositionals := 0
+
 	for i := start; i < index; i++ {
 		field := fields[i]
 		if isCommandEnvironmentAssignment(field) {
@@ -1986,6 +2054,7 @@ func commandStartsShellSegment(fields []string, index int) bool {
 			seenCommandWrapper = true
 			activeWrapper = name
 			remainingWrapperPositionals = commandWrapperPositionalValues(name)
+
 			continue
 		}
 
@@ -1993,12 +2062,14 @@ func commandStartsShellSegment(fields []string, index int) bool {
 			if commandWrapperFlagConsumesValue(activeWrapper, field) && !strings.Contains(field, "=") && i+1 < index {
 				i = shellQuotedValueEnd(fields, i+1) - 1
 			}
+
 			continue
 		}
 
 		if seenCommandWrapper && remainingWrapperPositionals > 0 {
 			remainingWrapperPositionals--
 			i = shellQuotedValueEnd(fields, i) - 1
+
 			continue
 		}
 
@@ -2128,26 +2199,34 @@ func sanitizeGenericFields(fields []string) []string {
 			out = replaceShellAssignmentValue(out, i, sanitized)
 			continue
 		}
+
 		if strings.HasPrefix(field, "-") && genericHeaderFlag(field) && !strings.Contains(field, "=") &&
 			shellValueFollows(out, i) && headerField(out[i+1]) {
 			replacement := "{{" + kubernetesFilterPlaceholder + "}}"
 			if sensitiveHeaderField(out[i+1]) {
 				replacement = redactedPlaceholder
 			}
+
 			out = replaceHeaderValue(out, i+1, replacement)
 			i++
+
 			continue
 		}
+
 		if strings.HasPrefix(field, "-") && genericSensitiveFlag(field) && !strings.Contains(field, "=") && shellValueFollows(out, i) {
 			out = replaceShellQuotedValue(out, i+1, redactedPlaceholder)
 			i++
+
 			continue
 		}
+
 		if placeholder := genericFlagPlaceholder(field); placeholder != "" && !strings.Contains(field, "=") && i+1 < len(out) && !strings.HasPrefix(out[i+1], "-") {
 			out = replaceShellQuotedValue(out, i+1, "{{"+placeholder+"}}")
 			i++
+
 			continue
 		}
+
 		if strings.Contains(field, redactedPlaceholder) {
 			out = replaceShellAssignmentValue(out, i, redactAssignmentValue(field))
 			continue
@@ -2173,20 +2252,25 @@ func sanitizeCurlFields(fields []string) []string {
 				out[i] = name + "=" + curlBodyReplacement(value)
 				continue
 			}
+
 			if placeholder := curlFlagPlaceholder(name); placeholder != "" && value != "" {
 				out = replaceShellAssignmentValue(out, i, name+"={{"+placeholder+"}}")
 			}
+
 			continue
 		}
 
 		if strings.HasPrefix(field, "-") && curlBodyFlag(field) && !strings.Contains(field, "=") && shellValueFollows(out, i) {
 			out = replaceShellQuotedValue(out, i+1, curlBodyReplacement(out[i+1]))
 			i++
+
 			continue
 		}
+
 		if placeholder := curlFlagPlaceholder(field); placeholder != "" && !strings.Contains(field, "=") && shellValueFollows(out, i) {
 			out = replaceShellQuotedValue(out, i+1, "{{"+placeholder+"}}")
 			i++
+
 			continue
 		}
 	}
@@ -2244,13 +2328,16 @@ func genericFlagPlaceholder(field string) string {
 
 func sanitizeGenericAssignmentField(field string) (string, bool) {
 	prefix, core, suffix := splitToken(field)
+
 	name, value, ok := strings.Cut(core, "=")
 	if !ok || strings.TrimSpace(name) == "" {
 		return "", false
 	}
+
 	if strings.Contains(value+suffix, "{{") && strings.Contains(value+suffix, "}}") {
 		return "", false
 	}
+
 	if genericSensitiveFlag(name) {
 		if strings.Contains(value+suffix, redactedPlaceholder) {
 			return prefix + name + "=" + redactedPlaceholder, true
@@ -2298,6 +2385,7 @@ func headerFieldName(field string) (string, bool) {
 		if !strings.Contains(suffix, ":") {
 			return "", false
 		}
+
 		name = core
 	}
 
@@ -2330,9 +2418,11 @@ func replaceHeaderValue(fields []string, start int, replacement string) []string
 	if end <= start+1 {
 		end = headerValueEnd(fields, start)
 	}
+
 	if start >= 0 && start < len(fields) {
 		fields[start] = replacement
 	}
+
 	if end <= start+1 || start+1 >= len(fields) {
 		return fields
 	}
@@ -2347,6 +2437,7 @@ func headerValueEnd(fields []string, start int) int {
 		if shellControlToken(field) || strings.HasPrefix(field, "-") || urlLikeValue.MatchString(tokenCoreLower(field)) {
 			break
 		}
+
 		end++
 	}
 
@@ -2423,6 +2514,7 @@ func sanitizeBareSensitiveField(field string) (string, bool) {
 	}
 
 	name := strings.ToLower(strings.ReplaceAll(core, "_", "-"))
+
 	compactName := strings.ReplaceAll(name, "-", "")
 	if !sensitiveName(name, compactName) {
 		return "", false
@@ -2450,6 +2542,7 @@ func sanitizeKubectlFields(fields []string) []string {
 	out := append([]string(nil), fields...)
 	tailStart := kubectlCommandTailStart(out)
 	verb := ""
+
 	for i := 1; i < len(out); i++ {
 		if tailStart >= 0 && i >= tailStart {
 			break
@@ -2464,12 +2557,14 @@ func sanitizeKubectlFields(fields []string) []string {
 			if replacement := kubectlFlagAssignmentReplacementForVerb(verb, name, value); replacement != "" {
 				out = replaceShellAssignmentValue(out, i, replacement)
 			}
+
 			continue
 		}
 
 		if kubectlOutputValueNeedsPlaceholder(field, nextShellValue(out, i)) {
 			out = replaceShellQuotedValue(out, i+1, "{{"+kubernetesFilterPlaceholder+"}}")
 			i++
+
 			continue
 		}
 
@@ -2479,11 +2574,13 @@ func sanitizeKubectlFields(fields []string) []string {
 				out[i] = field + "={{" + placeholder + "}}"
 				end := shellQuotedValueEnd(out, i+1)
 				out = append(out[:i+1], out[end:]...)
+
 				continue
 			}
 
 			out = replaceShellQuotedValue(out, i+1, "{{"+placeholder+"}}")
 			i++
+
 			continue
 		}
 
@@ -2492,17 +2589,20 @@ func sanitizeKubectlFields(fields []string) []string {
 				out[i] = field + "={{" + placeholder + "}}"
 				end := shellQuotedValueEnd(out, i+1)
 				out = append(out[:i+1], out[end:]...)
+
 				continue
 			}
 
 			out = replaceShellQuotedValue(out, i+1, "{{"+placeholder+"}}")
 			i++
+
 			continue
 		}
 
 		if strings.HasPrefix(field, "-") && kubectlSensitiveValueFlag(field) && !strings.Contains(field, "=") && shellValueFollows(out, i) {
 			out = replaceShellQuotedValue(out, i+1, redactedPlaceholder)
 			i++
+
 			continue
 		}
 
@@ -2520,18 +2620,22 @@ func sanitizeKubectlFields(fields []string) []string {
 
 func kubectlCommandTailStart(fields []string) int {
 	verb := ""
+
 	for i := 1; i < len(fields); i++ {
 		field := fields[i]
 		if shellControlToken(field) {
 			return -1
 		}
+
 		if verb != "" && kubectlVerbHasCommandTail(verb) && tokenCoreLower(field) == "--" && i+1 < len(fields) {
 			return i + 1
 		}
+
 		if strings.HasPrefix(field, "-") {
 			if kubectlFlagConsumesValueForVerb(verb, flagNameOnly(field)) && !strings.Contains(field, "=") {
 				i++
 			}
+
 			continue
 		}
 
@@ -2539,6 +2643,7 @@ func kubectlCommandTailStart(fields []string) int {
 			if isKubectlVerb(field) {
 				verb = tokenCoreLower(field)
 			}
+
 			continue
 		}
 
@@ -2605,18 +2710,21 @@ func sanitizeFlaggedKubernetesFields(fields []string, placeholderForFlag func(st
 			if replacement := flaggedKubernetesAssignmentReplacement(name, value, placeholderForFlag); replacement != "" {
 				out = replaceShellAssignmentValue(out, i, replacement)
 			}
+
 			continue
 		}
 
 		if placeholder := placeholderForFlag(field); placeholder != "" && i+1 < len(out) {
 			out = replaceShellQuotedValue(out, i+1, "{{"+placeholder+"}}")
 			i++
+
 			continue
 		}
 
 		if strings.HasPrefix(field, "-") && genericSensitiveFlag(field) && !strings.Contains(field, "=") && shellValueFollows(out, i) {
 			out = replaceShellQuotedValue(out, i+1, redactedPlaceholder)
 			i++
+
 			continue
 		}
 
@@ -2676,6 +2784,7 @@ func sanitizeKubernetesShellSuffixSegment(fields []string) {
 		}
 
 		fields[i] = parameterizeKubernetesFilterField(fields[i])
+
 		end := shellQuotedValueEnd(fields, i)
 		for j := i + 1; j < end; j++ {
 			fields[j] = ""
@@ -2719,6 +2828,7 @@ func parameterizeKubernetesFilterField(field string) string {
 	if parameterized != field {
 		return parameterized
 	}
+
 	if shellControlToken(field) || strings.Contains(field, redactedPlaceholder) {
 		return field
 	}
@@ -2740,6 +2850,7 @@ func looksLikeKubernetesGeneratedName(value string) bool {
 
 	hasLetter := false
 	hasDigit := false
+
 	for _, r := range value {
 		switch {
 		case r >= 'a' && r <= 'z':
@@ -2785,6 +2896,7 @@ func shellQuotedValueEnd(fields []string, start int) int {
 	if start < 0 || start >= len(fields) {
 		return start
 	}
+
 	if shellControlToken(fields[start]) {
 		return start
 	}
@@ -2808,6 +2920,7 @@ func replaceShellQuotedValue(fields []string, start int, replacement string) []s
 	if start >= 0 && start < len(fields) {
 		fields[start] = replacement
 	}
+
 	if end <= start+1 || start+1 >= len(fields) {
 		return fields
 	}
@@ -2820,6 +2933,7 @@ func replaceShellAssignmentValue(fields []string, start int, replacement string)
 	if start >= 0 && start < len(fields) {
 		fields[start] = replacement
 	}
+
 	if end <= start+1 || start+1 >= len(fields) {
 		return fields
 	}
@@ -2831,6 +2945,7 @@ func shellAssignmentValueEnd(fields []string, start int) int {
 	if start < 0 || start >= len(fields) {
 		return start
 	}
+
 	if shellControlToken(fields[start]) {
 		return start
 	}
@@ -2856,6 +2971,7 @@ func shellAssignmentValueEnd(fields []string, start int) int {
 
 func unclosedShellQuote(field string) rune {
 	var quote rune
+
 	escaped := false
 
 	for _, r := range field {
@@ -2863,10 +2979,12 @@ func unclosedShellQuote(field string) rune {
 			escaped = false
 			continue
 		}
+
 		if quote != '\'' && r == '\\' {
 			escaped = true
 			continue
 		}
+
 		if r != '\'' && r != '"' {
 			continue
 		}
@@ -2875,6 +2993,7 @@ func unclosedShellQuote(field string) rune {
 			quote = r
 			continue
 		}
+
 		if quote == r {
 			quote = 0
 		}
@@ -2894,10 +3013,12 @@ func shellQuoteClosesInField(field string, quote rune) bool {
 			escaped = false
 			continue
 		}
+
 		if quote != '\'' && r == '\\' {
 			escaped = true
 			continue
 		}
+
 		if r == quote {
 			return true
 		}
@@ -2913,11 +3034,13 @@ func sanitizeSingleValueKubernetesCommand(fields []string, placeholder string) [
 		if strings.HasPrefix(field, "-") {
 			continue
 		}
+
 		if field == "" || field == "-" {
 			return sanitizeShellSuffixFields(out)
 		}
 
 		out = replaceShellQuotedValue(out, i, "{{"+placeholder+"}}")
+
 		return sanitizeShellSuffixFields(out)
 	}
 
@@ -2929,6 +3052,7 @@ func rewriteGcloudClusterName(fields []string) {
 		if shellControlToken(fields[i]) {
 			return
 		}
+
 		if tokenCoreLower(fields[i]) != kubectlContainerPlaceholder ||
 			tokenCoreLower(fields[i+1]) != "clusters" ||
 			tokenCoreLower(fields[i+2]) != "get-credentials" {
@@ -2960,14 +3084,17 @@ func sanitizeGcloudLoggingQuery(fields []string) {
 		if shellControlToken(field) {
 			return
 		}
+
 		if strings.HasPrefix(tokenCoreLower(field), "-") {
 			if !strings.Contains(field, "=") && (gcloudFlagPlaceholder(flagNameOnly(field)) != "" || genericSensitiveFlag(field)) {
 				i++
 			}
+
 			continue
 		}
 
 		fields[i] = parameterizeGcloudLoggingQueryField(field)
+
 		end := shellQuotedValueEnd(fields, i)
 		for j := i + 1; j < end; j++ {
 			fields[j] = ""
@@ -2998,10 +3125,12 @@ func gcloudCommandIndex(fields []string) int {
 		if shellControlToken(field) {
 			return -1
 		}
+
 		if strings.HasPrefix(field, "-") {
 			if !strings.Contains(field, "=") && (gcloudFlagPlaceholder(flagNameOnly(field)) != "" || genericSensitiveFlag(field)) {
 				i++
 			}
+
 			continue
 		}
 
@@ -3017,10 +3146,12 @@ func nextGcloudPositional(fields []string, start int) int {
 		if shellControlToken(field) {
 			return -1
 		}
+
 		if strings.HasPrefix(field, "-") {
 			if !strings.Contains(field, "=") && (gcloudFlagPlaceholder(flagNameOnly(field)) != "" || genericSensitiveFlag(field)) {
 				i++
 			}
+
 			continue
 		}
 
@@ -3035,6 +3166,7 @@ func rewriteHelmReleaseName(fields []string) {
 	if verbIndex < 0 {
 		return
 	}
+
 	verb := tokenCoreLower(fields[verbIndex])
 
 	releaseOffset := 1
@@ -3086,10 +3218,12 @@ func helmCommandIndex(fields []string) int {
 		if shellControlToken(field) {
 			return -1
 		}
+
 		if strings.HasPrefix(field, "-") {
 			if !strings.Contains(field, "=") && (helmFlagPlaceholder(flagNameOnly(field)) != "" || genericSensitiveFlag(field)) {
 				i++
 			}
+
 			continue
 		}
 
@@ -3105,10 +3239,12 @@ func nextHelmPositional(fields []string, start int) int {
 		if shellControlToken(field) {
 			return -1
 		}
+
 		if strings.HasPrefix(field, "-") {
 			if !strings.Contains(field, "=") && (helmFlagPlaceholder(flagNameOnly(field)) != "" || genericSensitiveFlag(field)) {
 				i++
 			}
+
 			continue
 		}
 
@@ -3124,10 +3260,12 @@ func nextKubernetesPositional(fields []string, start int, placeholderForFlag fun
 		if shellControlToken(field) {
 			return -1
 		}
+
 		if strings.HasPrefix(field, "-") {
 			if placeholderForFlag(flagNameOnly(field)) != "" && !strings.Contains(field, "=") {
 				i++
 			}
+
 			continue
 		}
 
@@ -3143,12 +3281,15 @@ func cliSubcommandIndex(fields []string, start int, placeholderForFlag func(stri
 		if shellControlToken(field) {
 			return -1
 		}
+
 		if strings.HasPrefix(field, "-") {
 			if !strings.Contains(field, "=") && (placeholderForFlag(flagNameOnly(field)) != "" || genericSensitiveFlag(field)) {
 				i++
 			}
+
 			continue
 		}
+
 		if _, _, ok := strings.Cut(field, "="); ok {
 			continue
 		}
@@ -3173,15 +3314,19 @@ func kubectlFlagAssignmentReplacement(name, value string) string {
 	if kubectlOutputValueNeedsPlaceholder(name, value) {
 		return name + "={{" + kubernetesFilterPlaceholder + "}}"
 	}
+
 	if placeholder := kubectlOptionalFlagPlaceholder(name); placeholder != "" && value != "" {
 		return name + "={{" + placeholder + "}}"
 	}
+
 	if placeholder := kubectlFlagPlaceholder(name); placeholder != "" && value != "" {
 		return name + "={{" + placeholder + "}}"
 	}
+
 	if genericSensitiveFlag(name) || kubectlSensitiveValueFlag(name) {
 		return name + "=" + redactedPlaceholder
 	}
+
 	if placeholder := genericAssignmentPlaceholder(name, value); placeholder != "" {
 		return name + "={{" + placeholder + "}}"
 	}
@@ -3193,6 +3338,7 @@ func kubectlFlagAssignmentReplacementForVerb(verb, name, value string) string {
 	if kubectlFlagIsBooleanForVerb(verb, name) {
 		return ""
 	}
+
 	if verb == kubernetesVerbProxy && strings.ToLower(flagNameOnly(name)) == "-p" {
 		return ""
 	}
@@ -3204,9 +3350,11 @@ func flaggedKubernetesAssignmentReplacement(name, value string, placeholderForFl
 	if placeholder := placeholderForFlag(name); placeholder != "" && value != "" {
 		return name + "={{" + placeholder + "}}"
 	}
+
 	if genericSensitiveFlag(name) {
 		return name + "=" + redactedPlaceholder
 	}
+
 	if placeholder := genericAssignmentPlaceholder(name, value); placeholder != "" {
 		return name + "={{" + placeholder + "}}"
 	}
@@ -3395,6 +3543,7 @@ func kubectlFlagPlaceholderForVerb(verb, flag string) string {
 	if kubectlFlagIsBooleanForVerb(verb, flag) {
 		return ""
 	}
+
 	if verb == kubernetesVerbProxy && strings.ToLower(flagNameOnly(flag)) == "-p" {
 		return ""
 	}
@@ -3448,6 +3597,7 @@ func kubectlFlagConsumesValue(flag string) bool {
 	if kubectlFlagPlaceholder(flag) != "" {
 		return true
 	}
+
 	if kubectlSensitiveValueFlag(flag) {
 		return true
 	}
@@ -3486,15 +3636,18 @@ func kubectlFlagIsBooleanForVerb(verb, flag string) bool {
 
 func rewriteKubectlResourceNames(fields []string) {
 	verb := ""
+
 	for i := 1; i < len(fields); i++ {
 		field := fields[i]
 		if shellControlToken(field) {
 			return
 		}
+
 		if strings.HasPrefix(field, "-") {
 			if kubectlFlagConsumesValueForVerb(verb, flagNameOnly(field)) && !strings.Contains(field, "=") {
 				i++
 			}
+
 			continue
 		}
 
@@ -3502,6 +3655,7 @@ func rewriteKubectlResourceNames(fields []string) {
 			if isKubectlVerb(field) {
 				verb = field
 			}
+
 			continue
 		}
 
@@ -3527,6 +3681,7 @@ func rewriteKubectlResourceNames(fields []string) {
 			if !strings.HasPrefix(field, "-") {
 				fields[i] = replaceSlashName(field, kubectlResourcePlaceholder(field, kubectlPodPlaceholder))
 				sanitizeKubectlExecTail(fields, i+1)
+
 				return
 			}
 		case "cp":
@@ -3543,10 +3698,12 @@ func rewriteKubectlResourceNames(fields []string) {
 		case kubernetesVerbDebug:
 			rewriteKubectlResourceOrFallbackOperand(fields, i, kubectlPodPlaceholder, false)
 			sanitizeKubectlDebugTail(fields, i+1)
+
 			return
 		case kubernetesVerbRun:
 			fields[i] = replaceSlashName(field, kubectlPodPlaceholder)
 			sanitizeKubectlRunTail(fields, i+1)
+
 			return
 		case kubernetesVerbCordon, kubernetesVerbDrain, kubernetesVerbUncordon:
 			fields[i] = replaceSlashName(field, kubectlNodePlaceholder)
@@ -3576,12 +3733,15 @@ func rewriteKubectlAuth(fields []string, index int) bool {
 		if shellControlToken(field) {
 			return true
 		}
+
 		if strings.HasPrefix(field, "-") {
 			if kubectlFlagConsumesValue(flagNameOnly(field)) && !strings.Contains(field, "=") {
 				i++
 			}
+
 			continue
 		}
+
 		if kubectlAuthActionToken(field) {
 			continue
 		}
@@ -3607,11 +3767,13 @@ func rewriteKubectlResourceOperand(fields []string, index int, sanitizeTail bool
 	if resource == "" {
 		return false
 	}
+
 	if _, name, ok := strings.Cut(fields[index], "/"); ok && name != "" {
 		fields[index] = replaceSlashName(fields[index], resource)
 		if sanitizeTail {
 			sanitizeKubectlMetadataTail(fields, index+1)
 		}
+
 		return true
 	}
 
@@ -3622,6 +3784,7 @@ func rewriteKubectlResourceOperand(fields []string, index int, sanitizeTail bool
 			sanitizeKubectlMetadataTail(fields, next+1)
 		}
 	}
+
 	return true
 }
 
@@ -3675,6 +3838,7 @@ func customKubectlResourceToken(value string) bool {
 	}
 
 	hasLetter := false
+
 	for _, r := range value {
 		switch {
 		case r >= 'a' && r <= 'z':
@@ -3718,6 +3882,7 @@ func sanitizeKubectlMetadataTail(fields []string, start int) {
 	for i := range tail {
 		tail[i] = parameterizeKubectlMetadataTailField(tail[i])
 	}
+
 	copy(fields[start:end], tail)
 }
 
@@ -3725,6 +3890,7 @@ func parameterizeKubectlMetadataTailField(field string) string {
 	if shellControlToken(field) {
 		return field
 	}
+
 	if strings.HasPrefix(field, "{{") && strings.HasSuffix(field, "}}") {
 		return field
 	}
@@ -3733,9 +3899,11 @@ func parameterizeKubectlMetadataTailField(field string) string {
 	if strings.HasPrefix(core, "-") {
 		return field
 	}
+
 	if core == "" {
 		return field
 	}
+
 	if _, _, ok := strings.Cut(core, "="); ok {
 		if strings.Contains(field, redactedPlaceholder) {
 			return prefix + "{{" + kubernetesFilterPlaceholder + "}}=" + redactedPlaceholder
@@ -3801,6 +3969,7 @@ func sanitizeKubectlSetTail(fields []string, start int) {
 	for i := range tail {
 		tail[i] = parameterizeKubectlSetTailField(tail[i])
 	}
+
 	replaceFieldSpan(fields, start, end, tail)
 }
 
@@ -3808,11 +3977,13 @@ func parameterizeKubectlSetTailField(field string) string {
 	if shellControlToken(field) || strings.Contains(field, redactedPlaceholder) {
 		return field
 	}
+
 	if strings.Contains(field, "={{") && strings.Contains(field, "}}") {
 		return field
 	}
 
 	prefix, core, suffix := splitToken(field)
+
 	name, value, ok := strings.Cut(core, "=")
 	if !ok || strings.TrimSpace(name) == "" || strings.TrimSpace(value) == "" {
 		return parameterizeKubernetesShellSuffixField(field)
@@ -3863,15 +4034,18 @@ func sanitizeKubectlDebugTail(fields []string, start int) {
 
 func sanitizeKubectlCommandTail(fields []string, start int) {
 	delimiter := -1
+
 	for i := start; i < len(fields); i++ {
 		if shellControlToken(fields[i]) {
 			return
 		}
+
 		if tokenCoreLower(fields[i]) == "--" {
 			delimiter = i
 			break
 		}
 	}
+
 	if delimiter < 0 || delimiter+1 >= len(fields) {
 		return
 	}
@@ -3888,6 +4062,7 @@ func sanitizeKubectlCommandTail(fields []string, start int) {
 	for i := range tail {
 		tail[i] = parameterizeKubernetesShellSuffixField(tail[i])
 	}
+
 	replaceFieldSpan(fields, delimiter+1, end, tail)
 }
 
@@ -3895,6 +4070,7 @@ func replaceFieldSpan(fields []string, start, end int, replacement []string) {
 	if start < 0 || end < start || start > len(fields) {
 		return
 	}
+
 	if end > len(fields) {
 		end = len(fields)
 	}
@@ -3902,6 +4078,7 @@ func replaceFieldSpan(fields []string, start, end int, replacement []string) {
 	for i := start; i < end; i++ {
 		fields[i] = ""
 	}
+
 	copy(fields[start:end], replacement)
 }
 
@@ -3911,10 +4088,12 @@ func rewriteKubectlCopyOperands(fields []string, start int) {
 		if shellControlToken(field) {
 			return
 		}
+
 		if strings.HasPrefix(field, "-") {
 			if kubectlFlagConsumesValue(flagNameOnly(field)) && !strings.Contains(field, "=") {
 				i++
 			}
+
 			continue
 		}
 
@@ -3932,6 +4111,7 @@ func parameterizeKubectlCopyOperand(field string) string {
 		if namespace, pod, hasNamespace := strings.Cut(target, "/"); hasNamespace && strings.TrimSpace(namespace) != "" && strings.TrimSpace(pod) != "" {
 			return prefix + "{{" + kubectlNamespacePlaceholder + "}}/{{" + kubectlPodPlaceholder + "}}:{{" + parameterPath + "}}" + suffix
 		}
+
 		if looksLikeKubernetesGeneratedName(target) {
 			return prefix + "{{" + kubectlPodPlaceholder + "}}:{{" + parameterPath + "}}" + suffix
 		}
@@ -3948,6 +4128,7 @@ func rewriteKubectlConfigName(fields []string, index int) bool {
 	}
 
 	subcommand := fields[index]
+
 	placeholder := kubectlConfigSubcommandPlaceholder(subcommand)
 	if placeholder == "" {
 		return false
@@ -3958,14 +4139,17 @@ func rewriteKubectlConfigName(fields []string, index int) bool {
 		if shellControlToken(field) {
 			return false
 		}
+
 		if strings.HasPrefix(field, "-") {
 			if kubectlFlagConsumesValue(flagNameOnly(field)) && !strings.Contains(field, "=") {
 				i++
 			}
+
 			continue
 		}
 
 		fields[i] = "{{" + placeholder + "}}"
+
 		return true
 	}
 
@@ -4011,6 +4195,7 @@ func isKubectlVerb(value string) bool {
 
 func singularResource(value string) string {
 	_, core, _ := splitToken(value)
+
 	value = strings.Trim(strings.ToLower(core), " ,:;")
 	if value == "" || strings.HasPrefix(value, "-") {
 		return ""
@@ -4021,6 +4206,7 @@ func singularResource(value string) string {
 		if resource == "" || name == "" {
 			return ""
 		}
+
 		return resource
 	}
 
@@ -4060,10 +4246,12 @@ func nextPositional(fields []string, start int) int {
 		if shellControlToken(field) {
 			return -1
 		}
+
 		if strings.HasPrefix(field, "-") {
 			if kubectlFlagConsumesValue(flagNameOnly(field)) && !strings.Contains(field, "=") {
 				i++
 			}
+
 			continue
 		}
 
@@ -4115,9 +4303,11 @@ func isVerificationCommand(command string) bool {
 
 	for i, field := range fields {
 		name := commandName(field)
+
 		if !commandStartsShellSegment(fields, i) {
 			continue
 		}
+
 		if verificationCommandSegment(fields[i:], name) {
 			return true
 		}
@@ -4138,6 +4328,7 @@ func verificationCommandSegment(fields []string, name string) bool {
 			break
 		}
 	}
+
 	fields = fields[:segmentEnd]
 
 	switch name {

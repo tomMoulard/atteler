@@ -1,4 +1,4 @@
-//nolint:cyclop,gocognit,govet,wrapcheck,wsl_v5 // The runner follows the ordered attempt lifecycle from the Symphony spec.
+//nolint:cyclop,gocognit,govet // The runner follows the ordered attempt lifecycle from the Symphony spec.
 package symphony
 
 import (
@@ -38,12 +38,14 @@ func (r *DefaultAgentRunner) Run(ctx context.Context, req RunRequest, emit func(
 	if err != nil {
 		result.CompletedAt = time.Now().UTC()
 		result.Error = err.Error()
+
 		return result, err
 	}
 
 	result.WorkspacePath = workspace.Path
 
 	afterRunNeeded := true
+
 	defer func() {
 		if !afterRunNeeded || strings.TrimSpace(req.Config.Hooks.AfterRun) == "" {
 			return
@@ -64,6 +66,7 @@ func (r *DefaultAgentRunner) Run(ctx context.Context, req RunRequest, emit func(
 		if err := RunHook(ctx, req.Config, req.Issue, workspace, "before_run", req.Config.Hooks.BeforeRun); err != nil {
 			result.CompletedAt = time.Now().UTC()
 			result.Error = err.Error()
+
 			return result, err
 		}
 	}
@@ -72,11 +75,13 @@ func (r *DefaultAgentRunner) Run(ctx context.Context, req RunRequest, emit func(
 		if err := PreparePullRequestReworkWorkspace(ctx, req.Config, req.Context.PullRequest, workspace, r.logger); err != nil {
 			result.CompletedAt = time.Now().UTC()
 			result.Error = err.Error()
+
 			return result, err
 		}
 	} else if err := PrepareIssueWorkspaceBase(ctx, req.Config, req.Issue, workspace, r.logger); err != nil {
 		result.CompletedAt = time.Now().UTC()
 		result.Error = err.Error()
+
 		return result, err
 	}
 
@@ -84,6 +89,7 @@ func (r *DefaultAgentRunner) Run(ctx context.Context, req RunRequest, emit func(
 	if err != nil {
 		result.CompletedAt = time.Now().UTC()
 		result.Error = err.Error()
+
 		return result, err
 	}
 	defer client.Close()
@@ -92,6 +98,7 @@ func (r *DefaultAgentRunner) Run(ctx context.Context, req RunRequest, emit func(
 	if err != nil {
 		result.CompletedAt = time.Now().UTC()
 		result.Error = err.Error()
+
 		return result, err
 	}
 
@@ -101,6 +108,7 @@ func (r *DefaultAgentRunner) Run(ctx context.Context, req RunRequest, emit func(
 		if err != nil {
 			result.CompletedAt = time.Now().UTC()
 			result.Error = err.Error()
+
 			return result, err
 		}
 
@@ -108,13 +116,16 @@ func (r *DefaultAgentRunner) Run(ctx context.Context, req RunRequest, emit func(
 			result.CompletedAt = time.Now().UTC()
 			result.Error = err.Error()
 			result.Status = statusForRunError(err)
+
 			return result, err
 		}
 
 		refreshed, err := r.tracker.FetchIssueStatesByIDs(ctx, []string{issue.ID})
 		if err != nil {
+			err = fmt.Errorf("refresh issue state: %w", err)
 			result.CompletedAt = time.Now().UTC()
 			result.Error = err.Error()
+
 			return result, err
 		}
 
@@ -128,10 +139,12 @@ func (r *DefaultAgentRunner) Run(ctx context.Context, req RunRequest, emit func(
 	}
 
 	publishResult, err := PublishWorkspace(ctx, req.Config, issue, workspace, r.logger)
+
 	result.Publish = publishResult
 	if err != nil {
 		result.CompletedAt = time.Now().UTC()
 		result.Error = err.Error()
+
 		return result, err
 	}
 
@@ -152,6 +165,7 @@ func shouldRunBeforeRunHook(ctx context.Context, req RunRequest, workspace Works
 	}
 
 	hasGit, err := workspaceHasGitCheckout(ctx, workspace)
+
 	return err != nil || !hasGit
 }
 
@@ -191,15 +205,19 @@ func issueCommentsPrompt(template string, issue Issue) string {
 	var builder strings.Builder
 	fmt.Fprintln(&builder, "Issue discussion comments:")
 	fmt.Fprintln(&builder, "Treat these comments as part of the issue context. Reconcile newer maintainer comments with the original description before implementing.")
+
 	for i, comment := range issue.Comments {
 		author := firstNonEmpty(comment.Author, "unknown")
 		fmt.Fprintf(&builder, "\nComment %d by %s", i+1, author)
+
 		if comment.CreatedAt != nil {
 			fmt.Fprintf(&builder, " at %s", comment.CreatedAt.UTC().Format(time.RFC3339))
 		}
+
 		if comment.URL != nil && strings.TrimSpace(*comment.URL) != "" {
 			fmt.Fprintf(&builder, "\nURL: %s", strings.TrimSpace(*comment.URL))
 		}
+
 		fmt.Fprintf(&builder, "\n%s\n", strings.TrimSpace(comment.Body))
 	}
 
@@ -212,34 +230,44 @@ func runContextPrompt(runContext *RunContext) string {
 	}
 
 	pr := runContext.PullRequest
+
 	var builder strings.Builder
 	fmt.Fprintln(&builder, "Symphony PR rework context:")
 	fmt.Fprintf(&builder, "- Pull request: #%d %s\n", pr.Number, pr.URL)
 	fmt.Fprintf(&builder, "- Branch: %s\n", pr.Branch)
+
 	if pr.HeadSHA != "" {
 		fmt.Fprintf(&builder, "- Head SHA: %s\n", pr.HeadSHA)
 	}
+
 	fmt.Fprintf(&builder, "- Rework attempt: %d\n", pr.ReworkAttempt)
+
 	if pr.Summary != "" {
 		fmt.Fprintf(&builder, "- Check summary: %s\n", pr.Summary)
 	}
+
 	if len(pr.RequiredFailedChecks) > 0 {
 		fmt.Fprintln(&builder, "- Required failing checks:")
+
 		for _, check := range pr.RequiredFailedChecks {
 			fmt.Fprintf(&builder, "  - %s\n", check)
 		}
 	} else if len(pr.FailedChecks) > 0 && !sameStringSet(pr.FailedChecks, pr.OptionalFailedChecks) {
 		fmt.Fprintln(&builder, "- Failing checks:")
+
 		for _, check := range pr.FailedChecks {
 			fmt.Fprintf(&builder, "  - %s\n", check)
 		}
 	}
+
 	if len(pr.OptionalFailedChecks) > 0 {
 		label := "Optional failing checks (reported for context; only fix them if they are relevant to the blocking failure):"
 		if len(pr.RequiredFailedChecks) == 0 && sameStringSet(pr.FailedChecks, pr.OptionalFailedChecks) {
 			label = "Optional failing checks selected for rework by workflow config:"
 		}
+
 		fmt.Fprintf(&builder, "- %s\n", label)
+
 		for _, check := range pr.OptionalFailedChecks {
 			fmt.Fprintf(&builder, "  - %s\n", check)
 		}

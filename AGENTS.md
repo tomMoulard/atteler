@@ -29,6 +29,8 @@ Use `make test TESTFLAGS='-run TestName -count=1' TESTPACKAGE=./pkg/llm` to forw
 
 Use standard Go formatting. Use "make lint" to check for style issues.
 
+The `wrapcheck` and `wsl_v5` linters are on. Wrap errors from other packages with `fmt.Errorf("context: %w", err)`. If `wsl_v5` reports blank-line issues, run `golangci-lint run --enable-only wsl_v5 --fix ./...` to fix them. Do not add file-wide `//nolint:wsl_v5` or `//nolint:wrapcheck` directives. Put a suppression on the one line or function that needs it, with a reason.
+
 Prefer small, focused packages and explicit error wrapping with context. Public exported identifiers need useful comments. Test helpers should call `t.Helper()` when appropriate. Keep provider names lowercase strings such as `"anthropic"` or `"openai"` and test names in the `TestType_Behavior` style already used in `pkg/llm`.
 
 Remember the KISS principles: keep it simple, and avoid over-engineering. Favor readability and maintainability over cleverness or premature abstraction. When in doubt, add a comment explaining the rationale for non-obvious code.

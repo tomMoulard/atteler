@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Redaction rule setup is clearer with compact guard clauses.
 package memory
 
 import (
@@ -59,6 +58,7 @@ func DefaultRedactionRules() []RedactionRule {
 // NewRedactor returns a redactor with the built-in rules plus custom RE2 regexps.
 func NewRedactor(customPatterns ...string) (*Redactor, error) {
 	defaultRules := DefaultRedactionRules()
+
 	compiled := make([]compiledRedactionRule, 0, len(defaultRules)+len(customPatterns))
 	for _, rule := range defaultRules {
 		compiledRule, err := compileRedactionRule(rule)
@@ -70,17 +70,20 @@ func NewRedactor(customPatterns ...string) (*Redactor, error) {
 	}
 
 	customRuleNumber := 0
+
 	for _, pattern := range customPatterns {
 		pattern = strings.TrimSpace(pattern)
 		if pattern == "" {
 			continue
 		}
+
 		customRuleNumber++
 
 		rule := RedactionRule{
 			Name:    fmt.Sprintf("custom_%d", customRuleNumber),
 			Pattern: pattern,
 		}
+
 		compiledRule, err := compileRedactionRule(rule)
 		if err != nil {
 			return nil, redactRedactionCompileError(rule.Name, err, compiled)
@@ -107,6 +110,7 @@ func redactRedactionCompileError(name string, err error, compiled []compiledReda
 	}
 
 	message := "invalid regexp"
+
 	if len(compiled) > 0 {
 		if redacted, decision := (&Redactor{rules: compiled}).Redact(err.Error()); decision.Redacted {
 			message = redacted
@@ -127,6 +131,7 @@ func (r *Redactor) Redact(text string) (string, RedactionDecision) {
 
 	out := text
 	applied := make(map[string]struct{})
+
 	for _, rule := range r.rules {
 		if !rule.re.MatchString(out) {
 			continue
@@ -145,6 +150,7 @@ func (r *Redactor) Redact(text string) (string, RedactionDecision) {
 	for name := range applied {
 		rules = append(rules, name)
 	}
+
 	sort.Strings(rules)
 
 	return out, RedactionDecision{Redacted: true, Rules: rules}

@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Small explanation helpers keep closely related branches together.
 package githistory
 
 import (
@@ -18,12 +17,15 @@ func changedFilesMetadata(changes []ChangedFile) string {
 		if change.Status != "" {
 			parts = append(parts, "status="+change.Status)
 		}
+
 		if change.Renamed {
 			parts = append(parts, "renamed=true")
 		}
+
 		if change.OldPath != "" {
 			parts = append(parts, "old_path="+change.OldPath)
 		}
+
 		if change.Binary {
 			parts = append(parts, "binary=true")
 		} else {
@@ -41,15 +43,19 @@ func relationsText(relations CommitRelations) string {
 	if relations.Fixup {
 		parts = append(parts, "fixup")
 	}
+
 	if relations.Squash {
 		parts = append(parts, "squash")
 	}
+
 	if len(relations.Reverts) > 0 {
 		parts = append(parts, "reverts "+strings.Join(relations.Reverts, " "))
 	}
+
 	if len(relations.IssueRefs) > 0 {
 		parts = append(parts, "issues "+strings.Join(relations.IssueRefs, " "))
 	}
+
 	if len(relations.PRRefs) > 0 {
 		parts = append(parts, "prs "+strings.Join(relations.PRRefs, " "))
 	}
@@ -60,16 +66,20 @@ func relationsText(relations CommitRelations) string {
 func matchedFields(matches []MatchEvidence) string {
 	seen := make(map[string]struct{})
 	fields := make([]string, 0)
+
 	for _, match := range matches {
 		if match.Field == "" {
 			continue
 		}
+
 		if _, ok := seen[match.Field]; ok {
 			continue
 		}
+
 		seen[match.Field] = struct{}{}
 		fields = append(fields, match.Field)
 	}
+
 	sort.Strings(fields)
 
 	return strings.Join(fields, ",")
@@ -80,12 +90,15 @@ func rangeContext(commit Commit) string {
 	if len(commit.Refs) > 0 {
 		parts = append(parts, "refs="+strings.Join(commit.Refs, ","))
 	}
+
 	if !commit.Date.IsZero() {
 		parts = append(parts, "date="+commit.Date.Format("2006-01-02"))
 	}
+
 	if len(commit.Files) > 0 {
 		parts = append(parts, fmt.Sprintf("files=%d", len(commit.Files)))
 	}
+
 	if len(commit.Changes) > 0 {
 		parts = append(parts, fmt.Sprintf("changes=%d", len(commit.Changes)))
 	}
@@ -118,9 +131,11 @@ func rankingExplanation(result Result) []string {
 	if fields := matchedFields(result.Matches); fields != "" {
 		explanations = append(explanations, "matched fields: "+fields)
 	}
+
 	if result.RangeContext != "" {
 		explanations = append(explanations, "range context: "+result.RangeContext)
 	}
+
 	if result.Confidence > 0 {
 		explanations = append(explanations, fmt.Sprintf("confidence: %.2f", result.Confidence))
 	}

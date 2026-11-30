@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Search normalization keeps related policy/safety checks compact.
 package retrieval
 
 import (
@@ -44,6 +43,7 @@ func Search(ctx context.Context, query Query, searchers ...Searcher) ([]Result, 
 	}
 
 	merged = Deduplicate(merged)
+
 	merged = filterDeniedSourceResults(merged)
 	if !query.IncludeUnsafe {
 		merged = filterUnsafeResults(merged)
@@ -74,6 +74,7 @@ func sourcePolicyMayFilter(policy sourcepolicy.Policy) bool {
 	if len(policy.DeniedDomains) > 0 {
 		return true
 	}
+
 	return policy.AllowLowTrustSources != nil && !*policy.AllowLowTrustSources
 }
 
@@ -140,10 +141,12 @@ func NormalizeResultWithSourcePolicy(result Result, policy sourcepolicy.Policy) 
 
 	evaluation := sourceEvaluationForResult(result, policy)
 	result.Quality = evaluation.Quality
+
 	result.Metadata = MergeSourceQualityMetadata(result.Metadata, result.Quality)
 	if len(evaluation.Warnings) > 0 {
 		result.Metadata[MetadataSourceQualityWarnings] = strings.Join(evaluation.Warnings, ";")
 	}
+
 	result.Score = ClampScore(result.Score)
 
 	return result
@@ -158,15 +161,19 @@ func MergeSourceQualityMetadata(metadata map[string]string, quality SourceQualit
 	if quality.Domain != "" {
 		metadata[MetadataSourceQualityDomain] = quality.Domain
 	}
+
 	if quality.SourceType != "" {
 		metadata[MetadataSourceQualityType] = quality.SourceType
 	}
+
 	if quality.TrustLevel != "" {
 		metadata[MetadataSourceQualityTrustLevel] = quality.TrustLevel
 	}
+
 	if quality.TrustScore != 0 {
 		metadata[MetadataSourceQualityTrustScore] = strconv.FormatFloat(quality.TrustScore, 'f', 3, 64)
 	}
+
 	if quality.PolicyMatch != "" {
 		metadata[MetadataSourceQualityPolicyMatch] = quality.PolicyMatch
 	}
@@ -183,6 +190,7 @@ func sourceEvaluationForResult(result Result, policy sourcepolicy.Policy) source
 	if strings.HasPrefix(result.Source.URI, "http://") || strings.HasPrefix(result.Source.URI, "https://") {
 		sourceURI = result.Source.URI
 	}
+
 	if sourceURI == "" && result.Quality.Domain != "" {
 		sourceURI = "https://" + sourcepolicy.NormalizeDomain(result.Quality.Domain)
 	}
@@ -196,6 +204,7 @@ func sourceEvaluationForResult(result Result, policy sourcepolicy.Policy) source
 	if result.Quality.SourceType != "" {
 		source.SourceType = result.Quality.SourceType
 	}
+
 	evaluation := sourcepolicy.Evaluate(source, policy)
 
 	return evaluation
@@ -296,9 +305,11 @@ func filterDeniedSourceResults(results []Result) []Result {
 		if result.Quality.TrustLevel == sourcepolicy.TrustLevelDenied {
 			continue
 		}
+
 		if result.Quality.PolicyMatch == sourcepolicy.PolicyMatchLowTrustDisallowed {
 			continue
 		}
+
 		filtered = append(filtered, result)
 	}
 
@@ -359,6 +370,7 @@ func mergeDuplicate(existing, candidate Result) Result {
 	if !IsDefaultSafety(winner.Safety) {
 		winner.Metadata = MergeSafetyMetadata(winner.Metadata, winner.Safety)
 	}
+
 	winner.Metadata = MergeSourceQualityMetadata(winner.Metadata, winner.Quality)
 
 	return winner
@@ -368,6 +380,7 @@ func stricterSourceQuality(left, right SourceQuality) SourceQuality {
 	if sourceTrustRank(right.TrustLevel) > sourceTrustRank(left.TrustLevel) {
 		return right
 	}
+
 	if sourceTrustRank(right.TrustLevel) == sourceTrustRank(left.TrustLevel) && right.TrustScore < left.TrustScore {
 		return right
 	}

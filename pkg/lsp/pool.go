@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // LSP lifecycle code uses compact protocol state-machine branches.
 package lsp
 
 import (
@@ -303,6 +302,7 @@ func (p *ServerPool) ServerLogs() []ServerLog {
 	}
 
 	p.mu.Lock()
+
 	sessions := make([]*serverSession, 0, len(p.servers))
 	for _, session := range p.servers {
 		sessions = append(sessions, session)
@@ -322,24 +322,29 @@ func (p *ServerPool) Shutdown(ctx context.Context) error {
 	if ctx == nil {
 		return errors.New("lsp shutdown: nil context")
 	}
+
 	if p == nil {
 		return errors.New("lsp server pool is nil")
 	}
 
 	p.mu.Lock()
+
 	sessions := make([]*serverSession, 0, len(p.servers))
 	for _, session := range p.servers {
 		sessions = append(sessions, session)
 	}
+
 	p.servers = make(map[serverKey]*serverSession)
 	p.mu.Unlock()
 
 	var errs []error
+
 	for _, session := range sessions {
 		shutdownCtx, cancel := p.shutdownContext(ctx)
 		if err := session.shutdown(shutdownCtx); err != nil {
 			errs = append(errs, err)
 		}
+
 		cancel()
 	}
 
@@ -436,6 +441,7 @@ func (p *ServerPool) getSession(ctx context.Context, opts Options, rootPath, lan
 		}
 
 		delete(p.servers, key)
+
 		go session.forceClose()
 	}
 	p.mu.Unlock()
@@ -455,6 +461,7 @@ func (p *ServerPool) getSession(ctx context.Context, opts Options, rootPath, lan
 		}
 
 		delete(p.servers, key)
+
 		go existing.forceClose()
 	}
 
@@ -754,6 +761,7 @@ func (s *serverSession) references(ctx context.Context, req documentRequest, pos
 		Position:     pos,
 		Context:      referenceContext{IncludeDeclaration: includeDeclaration},
 	}
+
 	raw, err := s.client.request(ctx, referencesCapability, params)
 	if err != nil {
 		return nil, fmt.Errorf("request references: %w", err)
@@ -793,6 +801,7 @@ func (s *serverSession) openOrUpdateDocumentLocked(ctx context.Context, req docu
 	}
 
 	state.version++
+
 	switch s.capabilities.textDocumentSyncKind() {
 	case textDocumentSyncFull:
 		params := didChangeParams{
@@ -804,6 +813,7 @@ func (s *serverSession) openOrUpdateDocumentLocked(ctx context.Context, req docu
 		}
 	case textDocumentSyncIncremental:
 		oldRange := fullDocumentRange(state.text)
+
 		params := didChangeParams{
 			TextDocument:   versionedTextDocumentIdentifier{URI: req.URI, Version: state.version},
 			ContentChanges: []textDocumentContentChangeEvent{{Range: &oldRange, Text: req.Content}},
@@ -832,11 +842,13 @@ func (s *serverSession) openOrUpdateDocumentLocked(ctx context.Context, req docu
 func fullDocumentRange(text string) Range {
 	line := 0
 	character := 0
+
 	normalized := strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n")
 	for _, r := range normalized {
 		if r == '\n' {
 			line++
 			character = 0
+
 			continue
 		}
 
@@ -916,11 +928,13 @@ func (s *serverSession) shutdown(ctx context.Context) error {
 	}
 
 	var errs []error
+
 	for uri := range s.openDocs {
 		if err := s.client.notify(ctx, "textDocument/didClose", didCloseParams{TextDocument: textDocumentIdentifier{URI: uri}}); err != nil && !isStoppedPipeError(err) {
 			errs = append(errs, fmt.Errorf("close document %s: %w", uri, err))
 		}
 	}
+
 	s.openDocs = make(map[string]openDocumentState)
 
 	if _, err := s.client.request(ctx, "shutdown", nil); err != nil && !isStoppedPipeError(err) {

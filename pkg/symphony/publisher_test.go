@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // The table-like HTTP and git fixtures are clearer kept compact.
 package symphony
 
 import (
@@ -71,6 +70,7 @@ func successfulPublishGitRunner(t *testing.T, remoteURL string, commands *[]stri
 	t.Helper()
 
 	var statusCalls int
+
 	return func(_ context.Context, _ string, env []string, _ shell.AuditContext, args ...string) ([]byte, error) {
 		joined := strings.Join(args, " ")
 		if commands != nil {
@@ -108,6 +108,7 @@ func successfulPublishGitRunner(t *testing.T, remoteURL string, commands *[]stri
 		case joined == gitPushBranch:
 			assert.Contains(t, env, "GIT_TERMINAL_PROMPT=0")
 			assert.Contains(t, env, "GITHUB_TOKEN=token")
+
 			return nil, nil
 		default:
 			t.Fatalf("unexpected git command: %s", joined)
@@ -269,6 +270,7 @@ func TestPublishPRBodyRedactsVerificationEvidence(t *testing.T) {
 		assert.NotContains(t, body, secret)
 		assert.NotContains(t, publishPRTitle(issue), secret)
 	}
+
 	assert.Contains(t, body, "[REDACTED]")
 }
 
@@ -360,6 +362,7 @@ func TestPublishFailurePRBodyRedactsEvidence(t *testing.T) {
 	for _, secret := range []string{"title-secret", "url-secret", "label-secret", "worker-secret", "file-secret"} {
 		assert.NotContains(t, body, secret)
 	}
+
 	assert.Contains(t, body, "[REDACTED]")
 }
 
@@ -404,10 +407,14 @@ func TestPublishValidationFailureIssueCommentDocumentsDraftGateFailure(t *testin
 func TestGitHubPublisher_CommitsPushesCreatesPRAndFinalizesIssue(t *testing.T) {
 	t.Parallel()
 
-	var requestMu sync.Mutex
-	var requests []string
+	var (
+		requestMu sync.Mutex
+		requests  []string
+	)
+
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requestMu.Lock()
+
 		requests = append(requests, r.Method+" "+r.URL.Path+"?"+r.URL.RawQuery)
 		requestMu.Unlock()
 		assert.Equal(t, "Bearer token", r.Header.Get("Authorization"))
@@ -422,8 +429,10 @@ func TestGitHubPublisher_CommitsPushesCreatesPRAndFinalizesIssue(t *testing.T) {
 			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 				t.Errorf("decode pull request body: %v", err)
 				http.Error(w, err.Error(), http.StatusBadRequest)
+
 				return
 			}
+
 			assert.Equal(t, "GH-12: Make the CLI smaller", body["title"])
 			assert.Equal(t, "symphony/GH-12", body["head"])
 			assert.Equal(t, "main", body["base"])
@@ -438,8 +447,10 @@ func TestGitHubPublisher_CommitsPushesCreatesPRAndFinalizesIssue(t *testing.T) {
 			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 				t.Errorf("decode issue comment body: %v", err)
 				http.Error(w, err.Error(), http.StatusBadRequest)
+
 				return
 			}
+
 			assert.Contains(t, body["body"], "Symphony published pull request #7")
 			assert.NotContains(t, body["body"], "worker failed before verification")
 			w.WriteHeader(http.StatusCreated)
@@ -451,14 +462,18 @@ func TestGitHubPublisher_CommitsPushesCreatesPRAndFinalizesIssue(t *testing.T) {
 	}))
 	defer server.Close()
 
-	var commands []string
-	var pushEnv []string
-	var audits []shell.AuditContext
-	var statusCalls int
+	var (
+		commands    []string
+		pushEnv     []string
+		audits      []shell.AuditContext
+		statusCalls int
+	)
+
 	runner := func(_ context.Context, _ string, env []string, audit shell.AuditContext, args ...string) ([]byte, error) {
 		joined := strings.Join(args, " ")
 		commands = append(commands, joined)
 		audits = append(audits, audit)
+
 		switch {
 		case joined == gitCheckoutBranch:
 			return nil, nil
@@ -542,14 +557,17 @@ func TestGitHubPublisher_CommitsPushesCreatesPRAndFinalizesIssue(t *testing.T) {
 	assert.Contains(t, pushEnv, "GIT_TERMINAL_PROMPT=0")
 	assert.Contains(t, pushEnv, "GITHUB_TOKEN=token")
 	require.NotEmpty(t, audits)
+
 	for _, audit := range audits {
 		assert.Equal(t, "symphony.git", audit.Caller)
 		assert.Equal(t, "node", audit.IssueID)
 		assert.Equal(t, "GH-12", audit.IssueIdentifier)
 		assert.Equal(t, "high", audit.Autonomy)
 	}
+
 	requestMu.Lock()
 	defer requestMu.Unlock()
+
 	assert.Contains(t, requests, "DELETE "+githubIssueLabelPath+"?")
 }
 
@@ -711,6 +729,7 @@ func TestGitHubPublisher_UpdatesExistingPullRequestWithCommittedChangedFiles(t *
 	defer server.Close()
 
 	var commands []string
+
 	runner := func(_ context.Context, _ string, env []string, _ shell.AuditContext, args ...string) ([]byte, error) {
 		joined := strings.Join(args, " ")
 		commands = append(commands, joined)
@@ -792,6 +811,7 @@ func TestGitHubPublisher_ReportsCommittedDiffAfterCommittingWorkspace(t *testing
 	defer server.Close()
 
 	var statusCalls int
+
 	runner := func(_ context.Context, _ string, env []string, _ shell.AuditContext, args ...string) ([]byte, error) {
 		joined := strings.Join(args, " ")
 
@@ -855,6 +875,7 @@ func TestGitHubPublisher_UpdatesPullRequestWhenCreateDiscoversRace(t *testing.T)
 	t.Parallel()
 
 	var pullListRequests int
+
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == githubPullsPath:
@@ -926,6 +947,7 @@ func TestGitHubPublisher_OpensDraftPullRequestWhenRequiredVerificationFails(t *t
 	t.Parallel()
 
 	var converted atomic.Bool
+
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == githubPullsPath:
@@ -1070,6 +1092,7 @@ func TestGitHubPublisher_DraftsWhenVerificationLeavesWorkspaceDirty(t *testing.T
 	defer server.Close()
 
 	var statusCalls int
+
 	runner := func(_ context.Context, _ string, env []string, _ shell.AuditContext, args ...string) ([]byte, error) {
 		joined := strings.Join(args, " ")
 
@@ -1142,6 +1165,7 @@ func TestGitHubPublisher_ConvertsExistingPullRequestToDraftWhenRequiredVerificat
 	t.Parallel()
 
 	var converted atomic.Bool
+
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == githubPullsPath:
@@ -1218,6 +1242,7 @@ func TestGitHubPublisher_MarksExistingDraftPullRequestReadyWhenVerificationPasse
 	t.Parallel()
 
 	var markedReady atomic.Bool
+
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == githubPullsPath:
@@ -1345,6 +1370,7 @@ func TestGitHubPublisher_BlocksPublishWhenRequiredVerificationFailsWithoutDraftF
 		if r.Method != http.MethodGet || r.URL.Path != githubPullsPath {
 			t.Errorf("unexpected GitHub request after failed gate: %s %s", r.Method, r.URL.String())
 			http.NotFound(w, r)
+
 			return
 		}
 
@@ -1353,6 +1379,7 @@ func TestGitHubPublisher_BlocksPublishWhenRequiredVerificationFailsWithoutDraftF
 	defer server.Close()
 
 	var commands []string
+
 	cfg := publisherTestConfig(server.URL)
 	cfg.Publish.DraftOnFailedValidation = false
 	publisher := &githubPublisher{
@@ -1385,6 +1412,7 @@ func TestGitHubPublisher_ReturnsPartialResultWhenVerificationRunnerErrors(t *tes
 		if r.Method != http.MethodGet || r.URL.Path != githubPullsPath {
 			t.Errorf("unexpected GitHub request after verification error: %s %s", r.Method, r.URL.String())
 			http.NotFound(w, r)
+
 			return
 		}
 
@@ -1393,6 +1421,7 @@ func TestGitHubPublisher_ReturnsPartialResultWhenVerificationRunnerErrors(t *tes
 	defer server.Close()
 
 	var commands []string
+
 	cfg := publisherTestConfig(server.URL)
 	report := failingVerificationReport()
 	publisher := &githubPublisher{
@@ -1435,6 +1464,7 @@ func TestGitHubPublisher_ReturnsPartialResultWhenPullRequestCreateFails(t *testi
 	defer server.Close()
 
 	var commands []string
+
 	cfg := publisherTestConfig(server.URL)
 	publisher := &githubPublisher{
 		cfg:             cfg,
@@ -1475,6 +1505,7 @@ func TestGitHubPublisher_ReturnsPartialFailureDraftResultWhenPullRequestCreateFa
 	defer server.Close()
 
 	var commands []string
+
 	runner := func(_ context.Context, _ string, env []string, _ shell.AuditContext, args ...string) ([]byte, error) {
 		joined := strings.Join(args, " ")
 		commands = append(commands, joined)
@@ -1576,6 +1607,7 @@ func TestGitHubPublisher_OpensFailureDraftPullRequestWithEmptyCommit(t *testing.
 	defer server.Close()
 
 	var commands []string
+
 	runner := func(_ context.Context, _ string, env []string, _ shell.AuditContext, args ...string) ([]byte, error) {
 		joined := strings.Join(args, " ")
 		commands = append(commands, joined)
@@ -1640,6 +1672,7 @@ func TestGitHubPublisher_UpdatesExistingFailureDraftWithoutEmptyCommit(t *testin
 	t.Parallel()
 
 	var converted atomic.Bool
+
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == githubPullsPath:
@@ -1697,6 +1730,7 @@ func TestGitHubPublisher_UpdatesExistingFailureDraftWithoutEmptyCommit(t *testin
 	defer server.Close()
 
 	var commands []string
+
 	runner := func(_ context.Context, _ string, _ []string, _ shell.AuditContext, args ...string) ([]byte, error) {
 		joined := strings.Join(args, " ")
 		commands = append(commands, joined)
@@ -1772,10 +1806,14 @@ func TestPublishWorkspaceFullAutonomyRequiresCheckMonitoring(t *testing.T) {
 func TestGitHubPublisher_PrepareIssueWorkspaceBaseFetchesLatestBase(t *testing.T) {
 	t.Parallel()
 
-	var commands []string
-	var fetchEnv []string
+	var (
+		commands []string
+		fetchEnv []string
+	)
+
 	runner := func(_ context.Context, _ string, env []string, _ shell.AuditContext, args ...string) ([]byte, error) {
 		joined := strings.Join(args, " ")
+
 		commands = append(commands, joined)
 		switch joined {
 		case gitRevParseRebaseMerge:
@@ -1835,8 +1873,10 @@ func TestGitHubPublisher_PrepareIssueWorkspaceBasePreservesLocalCommits(t *testi
 	t.Parallel()
 
 	var commands []string
+
 	runner := func(_ context.Context, _ string, _ []string, _ shell.AuditContext, args ...string) ([]byte, error) {
 		joined := strings.Join(args, " ")
+
 		commands = append(commands, joined)
 		switch joined {
 		case gitRevParseRebaseMerge:
@@ -1889,11 +1929,15 @@ func TestGitHubPublisher_PrepareIssueWorkspaceBasePreservesLocalCommits(t *testi
 func TestGitHubPublisher_RebasesAndForcePushesPullRequestBranch(t *testing.T) {
 	t.Parallel()
 
-	var commands []string
-	var fetchEnv []string
-	var pushEnv []string
+	var (
+		commands []string
+		fetchEnv []string
+		pushEnv  []string
+	)
+
 	runner := func(_ context.Context, _ string, env []string, _ shell.AuditContext, args ...string) ([]byte, error) {
 		joined := strings.Join(args, " ")
+
 		commands = append(commands, joined)
 		switch joined {
 		case gitRemoteGetOrigin:
@@ -1967,6 +2011,7 @@ func TestGitHubPublisher_GitWithAuthPermissionPolicyDeniesAskPassWriteBeforeGit(
 	t.Parallel()
 
 	var ranGit bool
+
 	publisher := &githubPublisher{
 		cfg: Config{
 			Tracker: TrackerConfig{APIKey: "token"},
@@ -2002,6 +2047,7 @@ func TestGitHubPublisher_GitWithAuthPermissionPolicyDeniesNetworkBeforeAskPassWr
 	t.Parallel()
 
 	var ranGit bool
+
 	publisher := &githubPublisher{
 		cfg: Config{
 			Tracker: TrackerConfig{APIKey: "token"},
@@ -2037,6 +2083,7 @@ func TestGitHubPublisher_GitWithAuthPermissionPolicyDeniesAskPassDeleteBeforeGit
 	t.Parallel()
 
 	var ranGit bool
+
 	publisher := &githubPublisher{
 		cfg: Config{
 			Tracker: TrackerConfig{APIKey: "token"},
@@ -2071,8 +2118,11 @@ func TestGitHubPublisher_GitWithAuthPermissionPolicyDeniesAskPassDeleteBeforeGit
 func TestGitHubPublisher_CommitPermissionPolicyDeniesTempMessageWrite(t *testing.T) {
 	t.Parallel()
 
-	var commands []string
-	var ranCommit bool
+	var (
+		commands  []string
+		ranCommit bool
+	)
+
 	publisher := &githubPublisher{
 		cfg: Config{Publish: PublishConfig{
 			GitUserName:  "Atteler Symphony",
@@ -2080,6 +2130,7 @@ func TestGitHubPublisher_CommitPermissionPolicyDeniesTempMessageWrite(t *testing
 		}},
 		runGit: func(_ context.Context, _ string, _ []string, _ shell.AuditContext, args ...string) ([]byte, error) {
 			joined := strings.Join(args, " ")
+
 			commands = append(commands, joined)
 			if strings.HasPrefix(joined, "commit -F ") {
 				ranCommit = true
@@ -2117,8 +2168,11 @@ func TestGitHubPublisher_CommitPermissionPolicyDeniesTempMessageWrite(t *testing
 func TestGitHubPublisher_CommitPermissionPolicyDeniesTempMessageDelete(t *testing.T) {
 	t.Parallel()
 
-	var commands []string
-	var ranCommit bool
+	var (
+		commands  []string
+		ranCommit bool
+	)
+
 	publisher := &githubPublisher{
 		cfg: Config{Publish: PublishConfig{
 			GitUserName:  "Atteler Symphony",
@@ -2126,6 +2180,7 @@ func TestGitHubPublisher_CommitPermissionPolicyDeniesTempMessageDelete(t *testin
 		}},
 		runGit: func(_ context.Context, _ string, _ []string, _ shell.AuditContext, args ...string) ([]byte, error) {
 			joined := strings.Join(args, " ")
+
 			commands = append(commands, joined)
 			if strings.HasPrefix(joined, "commit -F ") {
 				ranCommit = true
@@ -2194,8 +2249,10 @@ func TestGitHubPublisher_PreparesReworkWorkspaceAndLeavesRebaseConflict(t *testi
 	t.Parallel()
 
 	var commands []string
+
 	runner := func(_ context.Context, _ string, _ []string, _ shell.AuditContext, args ...string) ([]byte, error) {
 		joined := strings.Join(args, " ")
+
 		commands = append(commands, joined)
 		switch joined {
 		case gitRevParseRebaseMerge:
@@ -2256,15 +2313,19 @@ func TestGitHubPublisher_SkipsCleanWorkspaceWithoutPullRequest(t *testing.T) {
 		if r.Method != http.MethodGet || r.URL.Path != githubPullsPath {
 			t.Errorf("unexpected GitHub request: %s %s", r.Method, r.URL.String())
 			http.NotFound(w, r)
+
 			return
 		}
+
 		writeTestResponse(t, w, `[]`)
 	}))
 	defer server.Close()
 
 	var commands []string
+
 	runner := func(_ context.Context, _ string, _ []string, _ shell.AuditContext, args ...string) ([]byte, error) {
 		joined := strings.Join(args, " ")
+
 		commands = append(commands, joined)
 		switch joined {
 		case gitCheckoutBranch:
@@ -2322,6 +2383,7 @@ func TestGitHubPublisher_SkipsCleanWorkspaceWithExistingPullRequest(t *testing.T
 		if r.Method != http.MethodGet || r.URL.Path != githubPullsPath {
 			t.Errorf("unexpected GitHub request: %s %s", r.Method, r.URL.String())
 			http.NotFound(w, r)
+
 			return
 		}
 
@@ -2330,6 +2392,7 @@ func TestGitHubPublisher_SkipsCleanWorkspaceWithExistingPullRequest(t *testing.T
 	defer server.Close()
 
 	var commands []string
+
 	runner := func(_ context.Context, _ string, _ []string, _ shell.AuditContext, args ...string) ([]byte, error) {
 		joined := strings.Join(args, " ")
 		commands = append(commands, joined)
@@ -2484,6 +2547,7 @@ func runTestGit(t *testing.T, dir string, args ...string) string {
 
 	cmd := exec.CommandContext(t.Context(), "git", args...)
 	cmd.Dir = dir
+
 	cmd.Env = append(os.Environ(),
 		"GIT_CONFIG_GLOBAL=/dev/null",
 		"GIT_CONFIG_SYSTEM=/dev/null",

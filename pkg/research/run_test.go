@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Tests keep setup/assertion blocks compact for artifact readability.
 package research
 
 import (
@@ -163,15 +162,18 @@ func readSources(t *testing.T, path string) []Source {
 
 	file, err := os.Open(path)
 	require.NoError(t, err)
+
 	defer file.Close()
 
 	var out []Source
+
 	scanner := bufio.NewScanner(file)
 	for scanner.Scan() {
 		var source Source
 		require.NoError(t, json.Unmarshal(scanner.Bytes(), &source))
 		out = append(out, source)
 	}
+
 	require.NoError(t, scanner.Err())
 
 	return out
@@ -182,15 +184,18 @@ func readClaims(t *testing.T, path string) []Claim {
 
 	file, err := os.Open(path)
 	require.NoError(t, err)
+
 	defer file.Close()
 
 	var out []Claim
+
 	scanner := bufio.NewScanner(file)
 	for scanner.Scan() {
 		var claim Claim
 		require.NoError(t, json.Unmarshal(scanner.Bytes(), &claim))
 		out = append(out, claim)
 	}
+
 	require.NoError(t, scanner.Err())
 
 	return out
@@ -228,6 +233,7 @@ func sourceByURL(t *testing.T, sources []Source, target string) Source {
 	}
 
 	require.Fail(t, "source URL not found", target)
+
 	return Source{}
 }
 
@@ -241,6 +247,7 @@ func sourceByPath(t *testing.T, sources []Source, target string) Source {
 	}
 
 	require.Fail(t, "source path not found", target)
+
 	return Source{}
 }
 

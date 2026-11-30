@@ -395,7 +395,8 @@ func (r *Runner) Wait(ctx context.Context) error {
 	}
 
 	done := make(chan struct{})
-	go func() { //nolint:wsl_v5 // Standard bridge from WaitGroup to select.
+
+	go func() {
 		r.waitGroup().Wait()
 		close(done)
 	}()

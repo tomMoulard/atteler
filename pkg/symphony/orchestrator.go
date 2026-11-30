@@ -1,4 +1,4 @@
-//nolint:gocritic,gosec,govet,revive,wsl_v5,perfsprint,wastedassign,modernize // The orchestrator intentionally keeps the spec state machine explicit.
+//nolint:gocritic,gosec,govet,revive,perfsprint,wastedassign,modernize // The orchestrator intentionally keeps the spec state machine explicit.
 package symphony
 
 import (
@@ -216,6 +216,7 @@ func (o *Orchestrator) Run(ctx context.Context) error {
 		case <-ctx.Done():
 			o.recordEvent("shutdown", "context canceled; shutting down workers")
 			o.shutdown(ctx)
+
 			return nil
 		case <-timer.C:
 			now := time.Now().UTC()
@@ -233,6 +234,7 @@ func (o *Orchestrator) tick(ctx context.Context) {
 	snapshot, reloaded, err := o.manager.ReloadIfChanged(ctx)
 	if err != nil {
 		o.logger.Error("symphony workflow reload failed; keeping last known good config", "error", err)
+
 		if current, ok := o.manager.Current(); ok {
 			snapshot = current
 		}
@@ -249,6 +251,7 @@ func (o *Orchestrator) tick(ctx context.Context) {
 	if err := snapshot.Config.ValidatePreflight(); err != nil {
 		o.recordEvent("dispatch_validation_failed", err.Error())
 		o.logger.Error("symphony dispatch validation failed", "error", err)
+
 		return
 	}
 
@@ -259,6 +262,7 @@ func (o *Orchestrator) tick(ctx context.Context) {
 	if err != nil {
 		o.recordEvent("candidate_fetch_failed", err.Error())
 		o.logger.Error("symphony candidate fetch failed", "error", err)
+
 		return
 	}
 
@@ -269,12 +273,14 @@ func (o *Orchestrator) tick(ctx context.Context) {
 	)
 
 	sortIssuesForDispatch(issues)
+
 	for _, issue := range issues {
 		if !o.canDispatch(issue, snapshot.Config) {
 			continue
 		}
 
 		o.dispatch(ctx, snapshot, issue, nil, nil)
+
 		if o.availableSlots(snapshot.Config) == 0 {
 			break
 		}
@@ -307,7 +313,9 @@ func (o *Orchestrator) startupCleanup(ctx context.Context, cfg Config) {
 
 func (o *Orchestrator) reconcile(ctx context.Context, cfg Config) {
 	now := time.Now().UTC()
+
 	var ids []string
+
 	for issueID, entry := range o.state.Running {
 		if cfg.Codex.StallTimeout > 0 {
 			since := entry.StartedAt
@@ -324,6 +332,7 @@ func (o *Orchestrator) reconcile(ctx context.Context, cfg Config) {
 					"issue_identifier", entry.Issue.Identifier,
 					"elapsed_ms", now.Sub(since).Milliseconds(),
 				)
+
 				continue
 			}
 		}
@@ -353,6 +362,7 @@ func (o *Orchestrator) reconcile(ctx context.Context, cfg Config) {
 		}
 
 		entry.Issue = issue
+
 		entry.State = issue.State
 		switch {
 		case isTerminalState(issue.State, cfg):
@@ -376,6 +386,7 @@ func (o *Orchestrator) discoverPullRequestMonitors(ctx context.Context, cfg Conf
 	if !cfg.Publish.Enabled || !cfg.Publish.MonitorChecks || normalizeState(cfg.Tracker.Kind) != trackerKindGitHub {
 		return
 	}
+
 	o.ensurePullRequestState()
 
 	prClient, ok := o.tracker.(interface {
@@ -389,6 +400,7 @@ func (o *Orchestrator) discoverPullRequestMonitors(ctx context.Context, cfg Conf
 	if err != nil {
 		o.recordEvent("pr_discovery_failed", "pull request monitor discovery failed", "error", err.Error())
 		o.logger.Warn("symphony pull request monitor discovery failed", "error", err)
+
 		return
 	}
 
@@ -397,6 +409,7 @@ func (o *Orchestrator) discoverPullRequestMonitors(ctx context.Context, cfg Conf
 		if number <= 0 {
 			continue
 		}
+
 		if _, completed := o.state.CompletedPullRequests[number]; completed {
 			continue
 		}
@@ -415,11 +428,13 @@ func (o *Orchestrator) discoverPullRequestMonitors(ctx context.Context, cfg Conf
 				"pull_request_url", pr.PullRequest.HTMLURL,
 				"branch", monitor.Branch,
 			)
+
 			continue
 		}
 
 		monitor.Issue = pr.Issue
 		monitor.Branch = firstNonEmpty(pr.Branch, pr.PullRequest.Head.Ref, monitor.Branch)
+
 		monitor.PullRequestURL = firstNonEmpty(pr.PullRequest.HTMLURL, monitor.PullRequestURL)
 		if monitor.Timer == nil && !monitor.InRework && !monitor.Exhausted && monitor.NextCheckAt.IsZero() {
 			o.reschedulePullRequestCheck(monitor, cfg.Publish.CheckInterval, "")
@@ -433,7 +448,9 @@ func (o *Orchestrator) recoverPullRequestMonitorTimers(cfg Config) {
 	}
 
 	o.ensurePullRequestState()
+
 	now := time.Now().UTC()
+
 	for _, monitor := range o.state.PullRequests {
 		if monitor == nil || monitor.Number <= 0 || monitor.Timer != nil || monitor.InRework || monitor.Exhausted {
 			continue
@@ -488,13 +505,16 @@ func (o *Orchestrator) canDispatch(issue Issue, cfg Config) bool {
 
 func (o *Orchestrator) dispatch(ctx context.Context, snapshot WorkflowSnapshot, issue Issue, attempt *int, runContext *RunContext) {
 	runCtx, cancel := context.WithCancel(ctx)
+
 	attemptValue := 0
 	if attempt != nil {
 		attemptValue = *attempt
 	}
 
 	runKind := RunKindIssue
+
 	var pullRequest *PullRequestReworkContext
+
 	if runContext != nil && runContext.Kind != "" {
 		runKind = runContext.Kind
 		pullRequest = runContext.PullRequest
@@ -537,8 +557,10 @@ func (o *Orchestrator) dispatch(ctx context.Context, snapshot WorkflowSnapshot, 
 	}
 
 	o.wg.Add(1)
+
 	go func() {
 		defer o.wg.Done()
+
 		result, err := o.runner.Run(runCtx, req, func(event CodexEvent) {
 			o.enqueueEvent(ctx, codexUpdateEvent{issueID: issue.ID, event: event})
 		})
@@ -622,25 +644,32 @@ func (o *Orchestrator) handleCodexUpdate(event codexUpdateEvent) {
 	if update.CommandID != "" {
 		fields = append(fields, "command_id", update.CommandID)
 	}
+
 	if update.Autonomy != "" {
 		fields = append(fields, "autonomy", update.Autonomy)
 	}
+
 	if update.ProcessID != "" {
 		fields = append(fields, "process_id", update.ProcessID)
 	}
+
 	if update.Command != "" {
 		fields = append(fields, "command", update.Command)
 	}
+
 	if update.OutputStream != "" {
 		fields = append(fields, "stream", update.OutputStream)
 	}
+
 	if update.OutputChunk != "" {
 		outputPreview := commandOutputPreview(update.OutputChunk)
+
 		fields = append(fields, "output", outputPreview, "output_bytes", len(update.OutputChunk))
 		if outputPreview != update.OutputChunk {
 			fields = append(fields, "output_truncated", true)
 		}
 	}
+
 	if update.ExitCodeSet {
 		fields = append(fields, "exit_code", update.ExitCode)
 	}
@@ -683,6 +712,7 @@ func codexUpdateLogAttrs(entry *runningEntry, update CodexEvent) []any {
 	if update.Message != "" {
 		attrs = append(attrs, "message", update.Message)
 	}
+
 	if update.Autonomy != "" {
 		attrs = append(attrs, "autonomy", update.Autonomy)
 	}
@@ -755,6 +785,7 @@ func (o *Orchestrator) completePendingWorkspaceRemoval(ctx context.Context, issu
 	}
 
 	delete(o.state.PendingWorkspaceRemovals, issueID)
+
 	if err := o.workspaces.Remove(ctx, pending.Config, pending.Issue); err != nil {
 		o.logger.Warn(
 			"symphony terminal workspace cleanup failed",
@@ -776,6 +807,7 @@ func (o *Orchestrator) handleWorkerExit(ctx context.Context, event workerExitEve
 
 	delete(o.state.Running, event.issueID)
 	o.completePendingWorkspaceRemoval(ctx, event.issueID)
+
 	o.state.CodexTotals.RuntimeSeconds += int64(time.Since(entry.StartedAt).Seconds())
 	if entry.PullRequest != nil {
 		o.markPullRequestReworkFinished(entry.PullRequest.Number)
@@ -793,17 +825,20 @@ func (o *Orchestrator) handleWorkerExit(ctx context.Context, event workerExitEve
 				"pull_request_number", pullRequestNumber(entry),
 			)
 			o.schedulePullRequestCheckRetry(entry.PullRequest, "rework stalled")
+
 			return
 		}
 
 		o.recordIssueEvent("worker_stalled", entry.Issue, "worker stalled; retry scheduled")
 		o.scheduleRetry(event.issueID, entry.Issue.Identifier, nextAttempt(entry.Attempt), "stalled", o.currentRetryBackoffCap())
+
 		return
 	}
 
 	if event.err == nil && event.result.Status == AttemptSucceeded {
 		o.state.Completed[event.issueID] = struct{}{}
 		delete(o.state.Claimed, event.issueID)
+
 		if event.result.Publish != nil && event.result.Publish.Published {
 			o.schedulePullRequestMonitor(entry.Issue, event.result.Publish, pullRequestReworkAttempt(entry), "worker published pull request")
 			o.recordIssueEvent(
@@ -819,6 +854,7 @@ func (o *Orchestrator) handleWorkerExit(ctx context.Context, event workerExitEve
 				"branch", event.result.Publish.Branch,
 				"pull_request_url", event.result.Publish.PullRequestURL,
 			)
+
 			return
 		}
 
@@ -834,6 +870,7 @@ func (o *Orchestrator) handleWorkerExit(ctx context.Context, event workerExitEve
 			"issue_id", entry.Issue.ID,
 			"issue_identifier", entry.Issue.Identifier,
 		)
+
 		return
 	}
 
@@ -859,6 +896,7 @@ func (o *Orchestrator) handleWorkerExit(ctx context.Context, event workerExitEve
 			"error", errText,
 		)
 		o.schedulePullRequestCheckRetry(entry.PullRequest, errText)
+
 		return
 	}
 
@@ -881,6 +919,7 @@ func (o *Orchestrator) releaseCanceledWorker(issueID string, entry *runningEntry
 	}
 
 	delete(o.state.Claimed, issueID)
+
 	if entry.RunKind == RunKindPullRequestRework && entry.CancelReason != cancelShutdown {
 		o.schedulePullRequestCheckRetry(entry.PullRequest, "rework canceled because issue became "+string(entry.CancelReason))
 	}
@@ -921,6 +960,7 @@ func (o *Orchestrator) handleRetryDue(ctx context.Context, issueID string) {
 			"issue_id", issueID,
 			"issue_identifier", retry.Identifier,
 		)
+
 		return
 	}
 
@@ -933,10 +973,12 @@ func (o *Orchestrator) handleRetryDue(ctx context.Context, issueID string) {
 			"issue_identifier", retry.Identifier,
 			"error", err.Error(),
 		)
+
 		return
 	}
 
 	var found *Issue
+
 	for i := range issues {
 		if issues[i].ID == issueID {
 			found = &issues[i]
@@ -951,10 +993,12 @@ func (o *Orchestrator) handleRetryDue(ctx context.Context, issueID string) {
 			"issue_id", issueID,
 			"issue_identifier", retry.Identifier,
 		)
+
 		return
 	}
 
 	delete(o.state.Claimed, issueID)
+
 	if !o.canDispatch(*found, snapshot.Config) {
 		o.state.Claimed[issueID] = struct{}{}
 		o.scheduleRetry(issueID, found.Identifier, retry.Attempt, "no available orchestrator slots", snapshot.Config.Agent.MaxRetryBackoff)
@@ -962,6 +1006,7 @@ func (o *Orchestrator) handleRetryDue(ctx context.Context, issueID string) {
 			"retry_deferred", *found, "retry deferred; no available orchestrator slots",
 			"attempt", retry.Attempt,
 		)
+
 		return
 	}
 
@@ -992,6 +1037,7 @@ func (o *Orchestrator) handlePullRequestCheckDue(ctx context.Context, number int
 			"pr_monitor_disabled", monitor.Issue, "pull request monitor disabled",
 			"pull_request_number", number,
 		)
+
 		return
 	}
 
@@ -1003,8 +1049,10 @@ func (o *Orchestrator) handlePullRequestCheckDue(ctx context.Context, number int
 			"pr_monitor_failed", monitor.Issue, monitor.LastError,
 			"pull_request_number", number,
 		)
+
 		return
 	}
+
 	if err != nil {
 		o.reschedulePullRequestCheck(monitor, cfg.Publish.CheckInterval, err.Error())
 		o.recordIssueEvent(
@@ -1012,6 +1060,7 @@ func (o *Orchestrator) handlePullRequestCheckDue(ctx context.Context, number int
 			"pull_request_number", number,
 			"error", err.Error(),
 		)
+
 		return
 	}
 
@@ -1131,6 +1180,7 @@ func (o *Orchestrator) handlePullRequestBranchUpdate(ctx context.Context, snapsh
 			"pull_request_number", monitor.Number,
 			"branch", branch,
 		)
+
 		return
 	}
 
@@ -1142,6 +1192,7 @@ func (o *Orchestrator) handlePullRequestBranchUpdate(ctx context.Context, snapsh
 			"reason", monitor.PendingRework.Summary,
 		)
 		o.handleFailedPullRequestChecks(ctx, snapshot, monitor, *monitor.PendingRework)
+
 		return
 	}
 
@@ -1185,8 +1236,10 @@ func (o *Orchestrator) handlePullRequestBranchUpdate(ctx context.Context, snapsh
 			"branch", branch,
 			"reason", err.Error(),
 		)
+
 		return
 	}
+
 	if err != nil {
 		failed := checks
 		failed.State = PullRequestChecksFailed
@@ -1209,6 +1262,7 @@ func (o *Orchestrator) handlePullRequestBranchUpdate(ctx context.Context, snapsh
 			"error", err,
 		)
 		o.handleFailedPullRequestChecks(ctx, snapshot, monitor, failed)
+
 		return
 	}
 
@@ -1265,6 +1319,7 @@ func clonePullRequestCheckSnapshot(snapshot PullRequestCheckSnapshot) *PullReque
 	clone.PendingOptionalCheckNames = append([]string(nil), snapshot.PendingOptionalCheckNames...)
 	clone.CheckRuns = append([]PullRequestCheckRun(nil), snapshot.CheckRuns...)
 	clone.StatusContexts = append([]PullRequestStatus(nil), snapshot.StatusContexts...)
+
 	return &clone
 }
 
@@ -1287,6 +1342,7 @@ func (o *Orchestrator) handleFailedPullRequestChecks(ctx context.Context, snapsh
 			"rework_attempts", monitor.ReworkAttempts,
 			"summary", checks.Summary,
 		)
+
 		return
 	}
 
@@ -1301,6 +1357,7 @@ func (o *Orchestrator) handleFailedPullRequestChecks(ctx context.Context, snapsh
 			"pr_rework_deferred", monitor.Issue, "pull request rework deferred; no available slots",
 			"pull_request_number", monitor.Number,
 		)
+
 		return
 	}
 
@@ -1349,6 +1406,7 @@ func (o *Orchestrator) schedulePullRequestMonitor(issue Issue, result *PublishRe
 	if result == nil || result.PullRequestNumber <= 0 {
 		return
 	}
+
 	o.ensurePullRequestState()
 
 	snapshot, ok := o.manager.Current()
@@ -1361,6 +1419,7 @@ func (o *Orchestrator) schedulePullRequestMonitor(issue Issue, result *PublishRe
 		monitor = &pullRequestMonitorEntry{Number: result.PullRequestNumber}
 		o.state.PullRequests[result.PullRequestNumber] = monitor
 	}
+
 	delete(o.state.CompletedPullRequests, result.PullRequestNumber)
 
 	if monitor.Timer != nil {
@@ -1439,6 +1498,7 @@ func (o *Orchestrator) ensurePullRequestState() {
 	if o.state.PullRequests == nil {
 		o.state.PullRequests = map[int]*pullRequestMonitorEntry{}
 	}
+
 	if o.state.CompletedPullRequests == nil {
 		o.state.CompletedPullRequests = map[int]struct{}{}
 	}
@@ -1500,6 +1560,7 @@ func (o *Orchestrator) availableSlots(cfg Config) int {
 
 func (o *Orchestrator) hasStateSlot(state string, cfg Config) bool {
 	key := normalizeState(state)
+
 	limit := cfg.Agent.MaxConcurrentAgents
 	if cfg.Agent.MaxConcurrentAgentsByState != nil {
 		if stateLimit, ok := cfg.Agent.MaxConcurrentAgentsByState[key]; ok {
@@ -1508,6 +1569,7 @@ func (o *Orchestrator) hasStateSlot(state string, cfg Config) bool {
 	}
 
 	count := 0
+
 	for _, entry := range o.state.Running {
 		if normalizeState(entry.State) == key {
 			count++

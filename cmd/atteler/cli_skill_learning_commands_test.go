@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Sequential state assertions are clearer grouped by operation.
 package main
 
 import (
@@ -50,6 +49,7 @@ type panickingThenRecordingLearningObserver struct {
 func (o *panickingThenRecordingLearningObserver) ObserveEvent(_ context.Context, event events.Event) error {
 	if len(o.events) == 0 {
 		o.events = append(o.events, event)
+
 		panic("learning observer failed")
 	}
 
@@ -228,26 +228,31 @@ func TestRunSkillLearningCommandManagesState(t *testing.T) {
 	}}}))
 
 	require.NoError(t, runSkillLearningCommand(t.Context(), skillLearningCommandInput{Dir: storeDir, Disable: "plan-code"}))
+
 	state, err := store.Load()
 	require.NoError(t, err)
 	require.Equal(t, attskill.LearningSkillStatusDisabled, state.Skills[0].Status)
 
 	require.NoError(t, runSkillLearningCommand(t.Context(), skillLearningCommandInput{Dir: storeDir, Enable: "plan-code"}))
+
 	state, err = store.Load()
 	require.NoError(t, err)
 	require.Equal(t, attskill.LearningSkillStatusActive, state.Skills[0].Status)
 
 	require.NoError(t, runSkillLearningCommand(t.Context(), skillLearningCommandInput{Dir: storeDir, DisableAll: true}))
+
 	state, err = store.Load()
 	require.NoError(t, err)
 	require.True(t, state.Disabled)
 
 	require.NoError(t, runSkillLearningCommand(t.Context(), skillLearningCommandInput{Dir: storeDir, EnableAll: true}))
+
 	state, err = store.Load()
 	require.NoError(t, err)
 	require.False(t, state.Disabled)
 
 	require.NoError(t, runSkillLearningCommand(t.Context(), skillLearningCommandInput{Dir: storeDir, SkillDir: skillDir, Delete: "plan-code"}))
+
 	state, err = store.Load()
 	require.NoError(t, err)
 	require.Empty(t, state.Skills)
@@ -478,6 +483,7 @@ func TestRunSkillLearningCommandEditLaunchesEditorWithoutAcceptingBaseline(t *te
 	skillPath := filepath.Join(skillRoot, "SKILL.md")
 	require.NoError(t, os.MkdirAll(skillRoot, 0o750))
 	require.NoError(t, os.WriteFile(skillPath, []byte("# Plan Code Skill\n"), 0o600))
+
 	auditDir := filepath.Join(root, "audit")
 	t.Setenv(attshell.EnvAuditDir, auditDir)
 
@@ -664,6 +670,7 @@ func TestRunSkillLearningCommandRefusesToShowOutsideGeneratedSkillDir(t *testing
 		SkillDir: filepath.Join(root, "skills"),
 		Delete:   "plan-code",
 	}))
+
 	state, loadErr := store.Load()
 	require.NoError(t, loadErr)
 	require.Empty(t, state.Skills)
@@ -888,6 +895,7 @@ func TestBackgroundObserverDoesNotBlockEventEmissionAndFlushes(t *testing.T) {
 	observer := newBackgroundObserver(t.Context(), inner, 1)
 
 	errCh := make(chan error, 1)
+
 	go func() {
 		errCh <- observer.ObserveEvent(t.Context(), events.Event{
 			Type:     events.CommandExecute,
@@ -942,6 +950,7 @@ func TestBackgroundObserverDecouplesQueuedWorkFromCallerCancellation(t *testing.
 	case <-time.After(time.Second):
 		require.Fail(t, "background observer did not process queued work")
 	}
+
 	require.NoError(t, inner.ctxErr)
 }
 
@@ -960,6 +969,7 @@ func TestBackgroundObserverClonesQueuedEvent(t *testing.T) {
 	}))
 
 	metadata["command"] = "kubectl get secret production-token"
+
 	close(inner.release)
 
 	flushCtx, cancel := context.WithTimeout(t.Context(), time.Second)
@@ -1102,6 +1112,7 @@ func TestRunWithStateInjectsMatchingGeneratedSkillContext(t *testing.T) {
 
 	replayPath := filepath.Join(root, "response.json")
 	recordPath := filepath.Join(root, "request.json")
+
 	require.NoError(t, saveRecordedResponse(t.Context(),
 		replayPath,
 		llm.CompleteParams{Model: "gpt-test", Messages: []llm.Message{{Role: llm.RoleUser, Content: "replay"}}},
@@ -1143,6 +1154,7 @@ func TestRunWithStateInjectsMatchingGeneratedSkillContext(t *testing.T) {
 
 func systemMessageContents(messages []llm.Message) []string {
 	var out []string
+
 	for i := range messages {
 		if messages[i].Role == llm.RoleSystem {
 			out = append(out, messages[i].Content)
@@ -1168,6 +1180,7 @@ func captureStdout(t *testing.T, fn func()) string {
 	fn()
 
 	require.NoError(t, writer.Close())
+
 	os.Stdout = oldStdout
 
 	data, err := io.ReadAll(reader)
@@ -1184,6 +1197,7 @@ func TestSkillLearningEditorHelper(_ *testing.T) {
 	}
 
 	path := os.Args[len(os.Args)-1]
+
 	handle, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0) //nolint:gosec // Test helper edits the path passed by the parent test.
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -1192,6 +1206,7 @@ func TestSkillLearningEditorHelper(_ *testing.T) {
 
 	if _, err := handle.WriteString("\n# edited by helper\n"); err != nil {
 		_ = handle.Close()
+
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(3)
 	}

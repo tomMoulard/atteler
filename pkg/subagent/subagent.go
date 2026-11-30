@@ -1,6 +1,6 @@
 // Package subagent provides bounded concurrent spawning primitives for child agent work.
 //
-//nolint:wsl_v5,modernize // Spawn orchestration keeps related cancellation and persistence steps together.
+//nolint:modernize // Spawn orchestration keeps related cancellation and persistence steps together.
 package subagent
 
 import (
@@ -268,6 +268,7 @@ func SpawnAllDetailed(ctx context.Context, requests []Request, run DetailedRunne
 	if err != nil {
 		return nil, err
 	}
+
 	if err := ctx.Err(); err != nil && ledger == nil {
 		return nil, fmt.Errorf("subagent: context canceled before spawning: %w", err)
 	}
@@ -275,15 +276,18 @@ func SpawnAllDetailed(ctx context.Context, requests []Request, run DetailedRunne
 	results := make([]Result, len(requests))
 	skipped := seedResumedResults(results, requests, ledger, opts)
 	budget := newBudgetTracker(opts.Budget, ledger)
+
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 
 	errs := make([]error, len(requests))
 	jobs := make(chan int)
+
 	var wg sync.WaitGroup
 
 	for range opts.MaxConcurrency {
 		wg.Add(1)
+
 		go func() {
 			defer wg.Done()
 
@@ -294,9 +298,11 @@ func SpawnAllDetailed(ctx context.Context, requests []Request, run DetailedRunne
 				}
 
 				result, err := runRequest(ctx, requests[index], run, opts, budget, ledger)
+
 				results[index] = result
 				if err != nil {
 					errs[index] = err
+
 					if opts.CancelOnFailure || result.Status == StatusBudgetExhausted || result.Status == StatusDenied {
 						cancel(requestSiblingCancelCause(result))
 					}
@@ -416,10 +422,14 @@ func AttelerCommandDetailedWithOptions(opts CommandOptions) DetailedRunner {
 
 		maxOutputBytes := commandOutputByteLimit(ctx, opts.MaxOutputBytes)
 
-		var stdout, stderr bytes.Buffer
-		var limiter *commandOutputLimiter
+		var (
+			stdout, stderr bytes.Buffer
+			limiter        *commandOutputLimiter
+		)
+
 		stdoutWriter := io.Writer(&stdout)
 		stderrWriter := io.Writer(&stderr)
+
 		if maxOutputBytes > 0 {
 			limiter = &commandOutputLimiter{remaining: maxOutputBytes, cancel: cancel}
 			stdoutWriter = commandOutputWriter{dst: &stdout, limiter: limiter}
@@ -444,6 +454,7 @@ func AttelerCommandDetailedWithOptions(opts CommandOptions) DetailedRunner {
 		if err != nil {
 			return RunOutput{}, fmt.Errorf("subagent: authorize atteler command: %w", err)
 		}
+
 		cmd.WaitDelay = commandCancelWaitDelay
 
 		err = cmd.Run()
@@ -462,10 +473,12 @@ func AttelerCommandDetailedWithOptions(opts CommandOptions) DetailedRunner {
 
 		if limiter != nil && limiter.exceededLimit() {
 			out.BudgetExhausted = true
+
 			limitErr := fmt.Errorf("subagent: atteler command output exceeded %d byte limit", maxOutputBytes)
 			if err != nil {
 				limitErr = fmt.Errorf("subagent: atteler command output exceeded %d byte limit: %w", maxOutputBytes, err)
 			}
+
 			if finishErr != nil {
 				return out, errors.Join(limitErr, fmt.Errorf("subagent: audit atteler command: %w", finishErr))
 			}
@@ -628,8 +641,11 @@ func runRequest(
 	ledger *ledgerStore,
 ) (Result, error) {
 	maxAttempts := opts.RetryPolicy.MaxAttempts
-	var last Result
-	var lastErr error
+
+	var (
+		last    Result
+		lastErr error
+	)
 
 	for attempt := 1; attempt <= maxAttempts; attempt++ {
 		if err := ctx.Err(); err != nil {
@@ -665,6 +681,7 @@ func runRequest(
 		}
 
 		admission := admissionForRequest(request, attempt, true, nil, ledger, opts)
+
 		admitErr := ledger.recordAdmission(admission)
 		if admitErr != nil {
 			admissionErr := fmt.Errorf("subagent: request %q admission failed: %w", request.ID, admitErr)
@@ -676,10 +693,12 @@ func runRequest(
 		}
 
 		attemptCtx := ctx
+
 		var cancel context.CancelFunc = func() {}
 		if opts.Timeout > 0 {
 			attemptCtx, cancel = context.WithTimeout(ctx, opts.Timeout)
 		}
+
 		attemptCtx = withRemainingOutputBudget(attemptCtx, budget)
 
 		startedClock := time.Now()
@@ -703,21 +722,28 @@ func runRequest(
 
 		status := statusForAttempt(attemptErr, parentErr, err, timeoutExceeded)
 		err = errorForStatus(attemptCtx, ctx, status, err)
+
 		cancel()
+
 		reserved := usage
+
 		usage = mergeUsage(usage, out)
 		if budgetErr := budget.recordActual(reserved, usage); budgetErr != nil {
 			status = StatusBudgetExhausted
 			err = errors.Join(err, budgetErr)
 		}
+
 		status, err = statusAfterRunnerBudgetExhaustion(status, err, out)
 		stopID := ""
+
 		if statusNeedsStopReceipt(status) {
 			receipt := stopReceiptForRequest(request, attempt, admission.AdmissionID, status, err, ledger)
 			stopID = receipt.StopID
 			ignoreLedgerError(ledger.recordStopReceipt(receipt))
 		}
+
 		transcriptPath := ledger.writeTranscript(request.ID, attempt, out, err)
+
 		ledgerAttempt := Attempt{
 			StartedAt:      started,
 			FinishedAt:     finished,
@@ -737,6 +763,7 @@ func runRequest(
 		if err != nil {
 			ledgerAttempt.Error = err.Error()
 		}
+
 		ignoreLedgerError(ledger.finishAttempt(attemptIndex, ledgerAttempt))
 
 		last = Result{
@@ -775,6 +802,7 @@ func runRequest(
 			last = resultFromError(request, ledger, StatusCanceled, attempt, err)
 			last.AdmissionID = admission.AdmissionID
 			lastErr = err
+
 			break
 		}
 	}
@@ -952,6 +980,7 @@ func admissionForRequest(
 	opts Options,
 ) Admission {
 	now := time.Now().UTC()
+
 	admission := Admission{
 		RecordedAt:        now,
 		AdmissionID:       "admission-" + newRunID(now),
@@ -988,6 +1017,7 @@ func stopReceiptForRequest(
 	ledger *ledgerStore,
 ) StopReceipt {
 	now := time.Now().UTC()
+
 	receipt := StopReceipt{
 		RecordedAt:  now,
 		StopID:      "stop-" + newRunID(now),
@@ -1008,6 +1038,7 @@ func validateRequests(requests []Request) error {
 	seen := make(map[string]struct{}, len(requests))
 	for i := range requests {
 		request := requests[i]
+
 		id := strings.TrimSpace(request.ID)
 		if id == "" {
 			return fmt.Errorf("subagent: request %d ID is required", i)
@@ -1110,6 +1141,7 @@ func seedResumedResults(results []Result, requests []Request, ledger *ledgerStor
 		result.LedgerPath = ledger.path()
 		results[i] = result
 		skipped[i] = true
+
 		ignoreLedgerError(ledger.recordResult(result))
 	}
 
@@ -1118,6 +1150,7 @@ func seedResumedResults(results []Result, requests []Request, ledger *ledgerStor
 
 func requestWorkspaceID(parentWorkspaceID, requestID string) string {
 	parentWorkspaceID = strings.TrimSpace(parentWorkspaceID)
+
 	requestID = strings.TrimSpace(requestID)
 	if parentWorkspaceID == "" {
 		return requestID
@@ -1132,6 +1165,7 @@ func requestWorkspaceID(parentWorkspaceID, requestID string) string {
 
 func validateAllowedWriteScope(childScope, parentScope string) error {
 	childScope = strings.TrimSpace(childScope)
+
 	parentScope = strings.TrimSpace(parentScope)
 	if childScope == "" || parentScope == "" {
 		return nil
@@ -1166,6 +1200,7 @@ func resolveAllowedWriteScopePath(path string) (string, error) {
 	}
 
 	clean := filepath.Clean(abs)
+
 	resolved, err := filepath.EvalSymlinks(clean)
 	if err == nil {
 		return filepath.Clean(resolved), nil
@@ -1216,6 +1251,7 @@ func estimatePromptTokens(prompt string) int {
 
 	fields := strings.Fields(prompt)
 	byWords := len(fields)
+
 	byBytes := (len(prompt) + 3) / 4
 	if byBytes > byWords {
 		return byBytes
@@ -1254,6 +1290,7 @@ func commandExitStatus(err error) int {
 
 func childEnv(extra map[string]string, request Request, autonomy string) []string {
 	envValues := map[string]string{}
+
 	for key, value := range extra {
 		key = strings.TrimSpace(key)
 		if key != "" {
@@ -1275,10 +1312,12 @@ func childEnv(extra map[string]string, request Request, autonomy string) []strin
 	}
 
 	env := os.Environ()
+
 	keys := make([]string, 0, len(envValues))
 	for key := range envValues {
 		keys = append(keys, key)
 	}
+
 	sort.Strings(keys)
 
 	for _, key := range keys {
@@ -1295,6 +1334,7 @@ func childEnv(extra map[string]string, request Request, autonomy string) []strin
 
 func withoutEnvKey(env []string, key string) []string {
 	prefix := key + "="
+
 	filtered := env[:0]
 	for _, entry := range env {
 		if !strings.HasPrefix(entry, prefix) {
@@ -1447,6 +1487,7 @@ func openLedger(opts Options, requests []Request) (*ledgerStore, error) {
 	}
 
 	ledger := Ledger{}
+
 	if opts.Resume {
 		loaded, err := loadLedger(path)
 		if err != nil {
@@ -1471,6 +1512,7 @@ func openLedger(opts Options, requests []Request) (*ledgerStore, error) {
 
 	ledger.UpdatedAt = now
 	ledger.Options = opts
+
 	ledger.Requests = append([]Request(nil), requests...)
 
 	store := &ledgerStore{pathTo: path, ledger: ledger}
@@ -1510,6 +1552,7 @@ func recoverRunningAttempts(ledger *Ledger, now time.Time) {
 		}
 
 		ledger.Attempts[i].Status = StatusCanceled
+
 		ledger.Attempts[i].FinishedAt = now
 		if !ledger.Attempts[i].StartedAt.IsZero() {
 			ledger.Attempts[i].Duration = now.Sub(ledger.Attempts[i].StartedAt)
@@ -1582,12 +1625,15 @@ func (s *ledgerStore) succeeded(request Request) (Result, bool) {
 	}
 
 	var latest Result
+
 	found := false
+
 	for i := len(s.ledger.Results) - 1; i >= 0; i-- {
 		result := s.ledger.Results[i]
 		if sameRequestForResume(result.Request, request) {
 			latest = result
 			found = true
+
 			break
 		}
 	}
@@ -1656,6 +1702,7 @@ func sameWorkspaceForResume(previous, current, childID string) bool {
 	previous = strings.TrimSpace(previous)
 	current = strings.TrimSpace(current)
 	childID = strings.TrimSpace(childID)
+
 	if previous == current {
 		return true
 	}
@@ -1766,6 +1813,7 @@ func (s *ledgerStore) writeTranscript(id string, attempt int, out RunOutput, err
 	}
 
 	path := filepath.Join(dir, safeFileName(id)+fmt.Sprintf("-attempt-%d-%s.txt", attempt, newRunID(time.Now().UTC())))
+
 	var b strings.Builder
 	if out.Stdout != "" {
 		fmt.Fprintf(&b, "# stdout\n%s\n", out.Stdout)
@@ -1834,6 +1882,7 @@ func (s *ledgerStore) saveLocked() error {
 	}
 
 	data = append(data, '\n')
+
 	tmp, err := os.CreateTemp(filepath.Dir(s.pathTo), ".ledger-*.json")
 	if err != nil {
 		return s.rememberLocked(fmt.Errorf("subagent: create ledger temp: %w", err))
@@ -1874,6 +1923,7 @@ func safeFileName(value string) string {
 	}
 
 	var b strings.Builder
+
 	for _, r := range value {
 		switch {
 		case r >= 'a' && r <= 'z':

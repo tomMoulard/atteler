@@ -1,4 +1,4 @@
-//nolint:goconst,misspell,wsl_v5 // MCP protocol method names are literal and the session lifecycle is branch-heavy.
+//nolint:goconst,misspell // MCP protocol method names are literal and the session lifecycle is branch-heavy.
 package mcp
 
 import (
@@ -370,6 +370,7 @@ func (s *Session) Start(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+
 		return nil
 	}
 
@@ -382,6 +383,7 @@ func (s *Session) Start(ctx context.Context) error {
 	// and initialize/discovery deadlines; if those fail, Close tears the process
 	// down while procCtx preserves caller values for command setup.
 	procCtx, cancel := newSessionProcessContext(ctx)
+
 	cmd, invocation, err := shell.CommandContext(procCtx, shell.CommandOptions{
 		Program:              strings.TrimSpace(s.server.Command),
 		Args:                 s.server.Args,
@@ -562,6 +564,7 @@ func (s *Session) ListTools(ctx context.Context) ([]Tool, error) {
 	}
 
 	var all []Tool
+
 	cursor := ""
 	pageCount := 0
 	seen := make(map[string]struct{})
@@ -611,6 +614,7 @@ func (s *Session) ListTools(ctx context.Context) ([]Tool, error) {
 	}
 
 	s.initMu.Lock()
+
 	s.tools = append([]Tool(nil), all...)
 	s.toolIndex = index
 	s.initMu.Unlock()
@@ -635,6 +639,7 @@ func appendListToolsPage(all []Tool, page ListToolsResult, seen map[string]struc
 		}
 
 		seen[name] = struct{}{}
+
 		all = append(all, tool)
 	}
 
@@ -675,6 +680,7 @@ func (s *Session) ListResources(ctx context.Context) ([]Resource, error) {
 	}
 
 	var all []Resource
+
 	cursor := ""
 	pageCount := 0
 	seen := make(map[string]struct{})
@@ -719,6 +725,7 @@ func (s *Session) ListResources(ctx context.Context) ([]Resource, error) {
 	}
 
 	s.initMu.Lock()
+
 	s.resources = append([]Resource(nil), all...)
 	s.initMu.Unlock()
 
@@ -743,6 +750,7 @@ func appendListResourcesPage(all []Resource, page ListResourcesResult, seen map[
 		resource.URI = uri
 		resource.Name = strings.TrimSpace(resource.Name)
 		seen[uri] = struct{}{}
+
 		all = append(all, resource)
 	}
 
@@ -760,6 +768,7 @@ func (s *Session) ListPrompts(ctx context.Context) ([]Prompt, error) {
 	}
 
 	var all []Prompt
+
 	cursor := ""
 	pageCount := 0
 	seen := make(map[string]struct{})
@@ -804,6 +813,7 @@ func (s *Session) ListPrompts(ctx context.Context) ([]Prompt, error) {
 	}
 
 	s.initMu.Lock()
+
 	s.prompts = append([]Prompt(nil), all...)
 	s.initMu.Unlock()
 
@@ -832,6 +842,7 @@ func appendListPromptsPage(all []Prompt, page ListPromptsResult, seen map[string
 
 		prompt.Name = name
 		seen[name] = struct{}{}
+
 		all = append(all, prompt)
 	}
 
@@ -899,6 +910,7 @@ func (s *Session) Health(ctx context.Context) HealthStatus {
 	}
 
 	status := HealthStatus{Server: strings.TrimSpace(s.server.Name)}
+
 	status.Stderr = s.Stderr()
 	if ctx == nil {
 		status.Error = "invoke mcp server: context is required"
@@ -906,6 +918,7 @@ func (s *Session) Health(ctx context.Context) HealthStatus {
 	}
 
 	status.Running = s.running()
+
 	status.Initialized = s.isInitialized()
 	if !status.Running {
 		status.Error = "server process is not running"
@@ -920,6 +933,7 @@ func (s *Session) Health(ctx context.Context) HealthStatus {
 	if err := s.requireTransportOpen(); err != nil {
 		status.Error = err.Error()
 		status.Stderr = s.Stderr()
+
 		return status
 	}
 
@@ -929,11 +943,13 @@ func (s *Session) Health(ctx context.Context) HealthStatus {
 	if err := s.Ping(healthCtx); err != nil {
 		status.Error = err.Error()
 		status.Stderr = s.Stderr()
+
 		return status
 	}
 
 	status.Healthy = true
 	status.Stderr = s.Stderr()
+
 	return status
 }
 
@@ -977,6 +993,7 @@ func (s *Session) close(ctx context.Context) error {
 	if !s.started && s.cmd == nil && s.invocation == nil {
 		s.closed = true
 		s.stateMu.Unlock()
+
 		return nil
 	}
 
@@ -989,9 +1006,11 @@ func (s *Session) close(ctx context.Context) error {
 	s.stateMu.Unlock()
 
 	var closeErr error
+
 	if stdin != nil {
 		s.writeMu.Lock()
 		closeErr = stdin.Close()
+
 		s.stateMu.Lock()
 		if s.stdin == stdin {
 			s.stdin = nil
@@ -1017,6 +1036,7 @@ func (s *Session) close(ctx context.Context) error {
 	s.stateMu.Unlock()
 
 	stderrText := s.Stderr()
+
 	var finishErr error
 	if invocation != nil {
 		finishErr = invocation.Finish(shell.FinishOptions{
@@ -1059,6 +1079,7 @@ func InvokeWithOptions(ctx context.Context, server Server, request Request, time
 	}
 
 	closeCtx := newShutdownContext(ctx)
+
 	if err := server.Validate(); err != nil {
 		return nil, fmt.Errorf("invoke mcp server: %w", err)
 	}
@@ -1081,6 +1102,7 @@ func InvokeWithOptions(ctx context.Context, server Server, request Request, time
 
 	response, err := session.Invoke(ctx, request)
 	closeErr := session.Close(closeCtx)
+
 	if err != nil {
 		return response, err
 	}
@@ -1117,6 +1139,7 @@ func CallToolWithOptions(
 	}
 
 	closeCtx := newShutdownContext(ctx)
+
 	if err := server.Validate(); err != nil {
 		return nil, fmt.Errorf("call mcp tool: %w", err)
 	}
@@ -1135,6 +1158,7 @@ func CallToolWithOptions(
 
 	response, err := session.CallTool(ctx, toolName, arguments)
 	closeErr := session.Close(closeCtx)
+
 	if err != nil {
 		return response, err
 	}
@@ -1205,6 +1229,7 @@ func (s *Session) invoke(ctx context.Context, request Request, validate bool) (*
 		return response, nil
 	case <-ctx.Done():
 		s.retirePending(key)
+
 		if request.Method != "initialize" {
 			if err := s.sendCancelled(request.ID, ctx.Err()); err != nil {
 				// The caller's context is already done; cancellation notification
@@ -1346,6 +1371,7 @@ func (s *Session) validateToolCall(params CallToolParams) error {
 	s.initMu.RLock()
 	tool, ok := s.toolIndex[name]
 	s.initMu.RUnlock()
+
 	if !ok {
 		return fmt.Errorf("call mcp tool %q: tool was not discovered by tools/list", name)
 	}
@@ -1359,6 +1385,7 @@ func (s *Session) validateToolCall(params CallToolParams) error {
 
 func (s *Session) authorizeToolCall(ctx context.Context, params CallToolParams) error {
 	toolName := strings.TrimSpace(params.Name)
+
 	decision := permission.Evaluate(ctx, s.opts.Permission, permission.Request{
 		Operations: []permission.Operation{mcpToolPermissionOperation(s.server, toolName)},
 		Action:     mcpToolPermissionAction(s.server.Name, toolName),
@@ -1442,6 +1469,7 @@ func (s *Session) running() bool {
 	s.stateMu.Lock()
 	started := s.started && !s.closed
 	s.stateMu.Unlock()
+
 	if !started {
 		return false
 	}
@@ -1590,6 +1618,7 @@ func mcpServerPermissionOperation(server Server) permission.Operation {
 func mcpToolPermissionOperation(server Server, toolName string) permission.Operation {
 	serverName := strings.TrimSpace(server.Name)
 	toolName = strings.TrimSpace(toolName)
+
 	metadata := map[string]string{"server": serverName, "tool": toolName}
 	for key, value := range metadata {
 		if value == "" {
@@ -1617,6 +1646,7 @@ func mcpServerPermissionAction(serverName string) string {
 
 func mcpToolPermissionAction(serverName, toolName string) string {
 	serverName = strings.TrimSpace(serverName)
+
 	toolName = strings.TrimSpace(toolName)
 	switch {
 	case serverName != "" && toolName != "":
@@ -1662,6 +1692,7 @@ func (s *Session) registerPending(key string, ch chan responseResult) error {
 	}
 
 	s.pending[key] = ch
+
 	return nil
 }
 
@@ -1706,6 +1737,7 @@ func (s *Session) deliverResponse(response *Response) {
 	}
 
 	s.pendingMu.Lock()
+
 	ch, ok := s.pending[key]
 	if ok {
 		delete(s.pending, key)
@@ -1865,6 +1897,7 @@ func (s *Session) handleIncomingLine(line []byte) error {
 		}
 
 		s.handleServerMessage(message)
+
 		return nil
 	}
 
@@ -1915,6 +1948,7 @@ func (s *Session) handleServerMessage(message incomingMessage) {
 	}
 
 	method := strings.TrimSpace(message.Method)
+
 	response := Response{JSONRPC: "2.0", ID: message.ID}
 	if method == "ping" {
 		response.Result = json.RawMessage(`{}`)
@@ -1988,7 +2022,9 @@ func (s *Session) waitForShutdown(ctx context.Context, cmd *exec.Cmd, timeout ti
 	}
 
 	forced := true
+
 	var stopErr error
+
 	if cmd.Process != nil {
 		if err := terminateProcess(cmd.Process); err != nil && !errors.Is(err, os.ErrProcessDone) {
 			stopErr = errors.Join(stopErr, fmt.Errorf("terminate mcp server process: %w", err))
@@ -2223,6 +2259,7 @@ func jsonValueIsArray(raw json.RawMessage) bool {
 	}
 
 	_, ok := value.([]any)
+
 	return ok
 }
 
@@ -2233,6 +2270,7 @@ func jsonValueIsObject(raw json.RawMessage) bool {
 	}
 
 	_, ok := value.(map[string]any)
+
 	return ok
 }
 
@@ -2270,6 +2308,7 @@ func validateClientCapabilities(caps ClientCapabilities) error {
 
 func formatNegotiatedCapabilities(caps ServerCapabilities) string {
 	var names []string
+
 	for _, name := range []string{"tools", "resources", "prompts", "logging", "completions", "tasks", "experimental"} {
 		if caps.Has(name) {
 			names = append(names, name)
@@ -2450,9 +2489,11 @@ func toolInputSchemaRequired(schema map[string]any) ([]string, error) {
 	}
 
 	required := make([]string, 0, len(items))
+
 	seen := make(map[string]struct{}, len(items))
 	for i, item := range items {
 		name, ok := item.(string)
+
 		name = strings.TrimSpace(name)
 		if !ok || name == "" {
 			return nil, fmt.Errorf("input schema required item %d must be a non-empty string", i)
@@ -2717,6 +2758,7 @@ func decodeIncomingMessage(line []byte) (incomingMessage, error) {
 func decodeJSONUseNumber(data []byte, target any) error {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.UseNumber()
+
 	if err := decoder.Decode(target); err != nil {
 		return fmt.Errorf("decode JSON: %w", err)
 	}

@@ -1,4 +1,4 @@
-//nolint:wsl_v5,modernize // Tests intentionally group setup/assertions and legacy atomic checks for clarity.
+//nolint:modernize // Tests intentionally group setup/assertions and legacy atomic checks for clarity.
 package subagent
 
 import (
@@ -99,10 +99,14 @@ func TestSpawnAll_UsesDefaultBoundedConcurrency(t *testing.T) {
 		requests[i] = Request{ID: id, Agent: "executor", Prompt: id}
 	}
 
-	var current atomic.Int32
-	var maxSeen atomic.Int32
+	var (
+		current atomic.Int32
+		maxSeen atomic.Int32
+	)
+
 	results, err := SpawnAll(t.Context(), requests, func(context.Context, Request) (string, error) {
 		active := current.Add(1)
+
 		for {
 			seen := maxSeen.Load()
 			if active <= seen || maxSeen.CompareAndSwap(seen, active) {
@@ -495,6 +499,7 @@ func resultOutputs(results []Result) []string {
 func envValuesForKey(env []string, key string) []string {
 	prefix := key + "="
 	values := make([]string, 0)
+
 	for _, entry := range env {
 		value, ok := strings.CutPrefix(entry, prefix)
 		if ok {
@@ -538,11 +543,14 @@ func TestSpawnAllWithOptions_LimitsConcurrencyAndWritesLedger(t *testing.T) {
 	}
 	ledgerPath := filepath.Join(t.TempDir(), "spawn-ledger.json")
 
-	var current int32
-	var maxSeen int32
+	var (
+		current int32
+		maxSeen int32
+	)
 
 	results, err := SpawnAllDetailed(t.Context(), requests, func(_ context.Context, request Request) (RunOutput, error) {
 		active := atomic.AddInt32(&current, 1)
+
 		for {
 			seen := atomic.LoadInt32(&maxSeen)
 			if active <= seen || atomic.CompareAndSwapInt32(&maxSeen, seen, active) {
@@ -559,6 +567,7 @@ func TestSpawnAllWithOptions_LimitsConcurrencyAndWritesLedger(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, results, len(requests))
 	assert.LessOrEqual(t, atomic.LoadInt32(&maxSeen), int32(2))
+
 	for _, result := range results {
 		assert.Equal(t, StatusSucceeded, result.Status)
 		assert.Equal(t, 7, result.ExitStatus)
@@ -571,6 +580,7 @@ func TestSpawnAllWithOptions_LimitsConcurrencyAndWritesLedger(t *testing.T) {
 	}
 
 	var ledger Ledger
+
 	data, err := os.ReadFile(ledgerPath)
 	require.NoError(t, err)
 	require.NoError(t, json.Unmarshal(data, &ledger))
@@ -597,6 +607,7 @@ func TestSpawnAllWithOptions_RetriesAndResumesLedger(t *testing.T) {
 	ledgerPath := filepath.Join(t.TempDir(), "spawn-ledger.json")
 
 	var mu sync.Mutex
+
 	calls := map[string]int{}
 	runner := func(_ context.Context, request Request) (string, error) {
 		mu.Lock()
@@ -662,6 +673,7 @@ func TestSpawnAllWithOptions_RetriesAndResumesLedger(t *testing.T) {
 
 	mu.Lock()
 	defer mu.Unlock()
+
 	assert.Equal(t, 1, calls["ok"])
 	assert.Zero(t, calls["flaky"])
 }
@@ -674,9 +686,12 @@ func TestSpawnAllWithOptions_ResumesAfterFailedRun(t *testing.T) {
 		{ID: failingID, Agent: "executor", Prompt: failingID},
 	}
 	ledgerPath := filepath.Join(t.TempDir(), "spawn-ledger.json")
+
 	var failing atomic.Bool
 	failing.Store(true)
+
 	var mu sync.Mutex
+
 	calls := map[string]int{}
 	runner := func(_ context.Context, request Request) (string, error) {
 		mu.Lock()
@@ -711,6 +726,7 @@ func TestSpawnAllWithOptions_ResumesAfterFailedRun(t *testing.T) {
 
 	mu.Lock()
 	defer mu.Unlock()
+
 	assert.Zero(t, calls["ok"])
 	assert.Equal(t, 1, calls[failingID])
 }
@@ -720,14 +736,19 @@ func TestSpawnAllWithOptions_RecordsAdmissionDenialWhenRetryBackoffCanceled(t *t
 
 	requests := []Request{{ID: "flaky", Agent: "executor", Prompt: "flaky"}}
 	ledgerPath := filepath.Join(t.TempDir(), "spawn-ledger.json")
+
 	parentCtx, stopTimeout := context.WithTimeout(t.Context(), 2*time.Second)
 	defer stopTimeout()
+
 	ctx, cancel := context.WithCancelCause(parentCtx)
 	defer cancel(nil)
+
 	cancelCause := errors.New("operator stopped spawn retry")
+
 	go cancelAfterFailedAttempt(ctx, func() { cancel(cancelCause) }, ledgerPath)
 
 	var calls atomic.Int32
+
 	results, err := SpawnAllWithOptions(ctx, requests, func(context.Context, Request) (string, error) {
 		if calls.Add(1) == 1 {
 			return partialOutput, errors.New("try again")
@@ -750,6 +771,7 @@ func TestSpawnAllWithOptions_RecordsAdmissionDenialWhenRetryBackoffCanceled(t *t
 	assert.Equal(t, int32(1), calls.Load())
 
 	var ledger Ledger
+
 	data, readErr := os.ReadFile(ledgerPath)
 	require.NoError(t, readErr)
 	require.NoError(t, json.Unmarshal(data, &ledger))
@@ -818,6 +840,7 @@ func TestSpawnAllWithOptions_ResumeRerunsAfterLatestMatchingFailure(t *testing.T
 	assert.Equal(t, StatusFailed, results[0].Status)
 
 	var calls atomic.Int32
+
 	resumed, err := SpawnAllWithOptions(t.Context(), requests, func(context.Context, Request) (string, error) {
 		calls.Add(1)
 		return recoveredOutput, nil
@@ -856,6 +879,7 @@ func TestSpawnAllWithOptions_ResumeRerunsAfterCanceledResultWithoutAttempt(t *te
 	assert.Zero(t, results[1].Attempts)
 
 	var calls atomic.Int32
+
 	resumed, err := SpawnAllWithOptions(t.Context(), initial, func(context.Context, Request) (string, error) {
 		calls.Add(1)
 		return recoveredOutput, nil
@@ -875,6 +899,7 @@ func TestSpawnAllWithOptions_ResumesFromSuccessfulAttemptWhenResultMissing(t *te
 	ledgerPath := filepath.Join(t.TempDir(), "spawn-ledger.json")
 
 	var calls atomic.Int32
+
 	results, err := SpawnAllWithOptions(t.Context(), requests, func(context.Context, Request) (string, error) {
 		calls.Add(1)
 		return "ok-done", nil
@@ -883,6 +908,7 @@ func TestSpawnAllWithOptions_ResumesFromSuccessfulAttemptWhenResultMissing(t *te
 	require.Len(t, results, 1)
 
 	var ledger Ledger
+
 	data, err := os.ReadFile(ledgerPath)
 	require.NoError(t, err)
 	require.NoError(t, json.Unmarshal(data, &ledger))
@@ -893,6 +919,7 @@ func TestSpawnAllWithOptions_ResumesFromSuccessfulAttemptWhenResultMissing(t *te
 	require.NoError(t, os.WriteFile(ledgerPath, append(data, '\n'), 0o600))
 
 	calls.Store(0)
+
 	resumed, err := SpawnAllWithOptions(t.Context(), requests, func(context.Context, Request) (string, error) {
 		calls.Add(1)
 		return "rerun", nil
@@ -926,6 +953,7 @@ func TestSpawnAllWithOptions_ResumePreservesResultOnlySuccessForChangedRequestID
 	assert.Equal(t, StatusSucceeded, results[0].Status)
 
 	var ledger Ledger
+
 	data, err := os.ReadFile(ledgerPath)
 	require.NoError(t, err)
 	require.NoError(t, json.Unmarshal(data, &ledger))
@@ -947,6 +975,7 @@ func TestSpawnAllWithOptions_ResumePreservesResultOnlySuccessForChangedRequestID
 	assert.Zero(t, results[1].Attempts)
 
 	var calls atomic.Int32
+
 	resumed, err := SpawnAllWithOptions(t.Context(), original, func(context.Context, Request) (string, error) {
 		calls.Add(1)
 		return recoveredOutput, nil
@@ -968,7 +997,9 @@ func TestSpawnAllWithOptions_ResumeRequiresExistingLedger(t *testing.T) {
 	t.Parallel()
 
 	requests := []Request{{ID: "ok", Agent: "executor", Prompt: "ok"}}
+
 	var calls atomic.Int32
+
 	runner := func(context.Context, Request) (string, error) {
 		calls.Add(1)
 		return shouldNotRunOutput, nil
@@ -1020,6 +1051,7 @@ func TestSpawnAllWithOptions_ResumeRecoversRunningAttempt(t *testing.T) {
 	require.NoError(t, os.WriteFile(ledgerPath, append(data, '\n'), 0o600))
 
 	var calls atomic.Int32
+
 	results, err := SpawnAllWithOptions(t.Context(), []Request{request}, func(context.Context, Request) (string, error) {
 		calls.Add(1)
 		return recoveredOutput, nil
@@ -1033,6 +1065,7 @@ func TestSpawnAllWithOptions_ResumeRecoversRunningAttempt(t *testing.T) {
 	assert.Equal(t, int32(1), calls.Load())
 
 	var ledger Ledger
+
 	data, err = os.ReadFile(ledgerPath)
 	require.NoError(t, err)
 	require.NoError(t, json.Unmarshal(data, &ledger))
@@ -1064,11 +1097,13 @@ func TestSpawnAllWithOptions_CancelOnFailureCancelsSibling(t *testing.T) {
 		case failingID:
 			<-slowStarted
 			close(releaseFailure)
+
 			return partialOutput, errors.New("boom")
 		case slowID:
 			close(slowStarted)
 			<-releaseFailure
 			<-ctx.Done()
+
 			return "", ctx.Err()
 		default:
 			return "", nil
@@ -1097,11 +1132,13 @@ func TestSpawnAllWithOptions_CancelOnFailureMarksSiblingCanceledWhenRunnerIgnore
 		case failingID:
 			<-slowStarted
 			close(releaseFailure)
+
 			return partialOutput, errors.New("boom")
 		case slowID:
 			close(slowStarted)
 			<-releaseFailure
 			<-ctx.Done()
+
 			return lateSuccessOutput, nil
 		default:
 			return "", nil
@@ -1131,11 +1168,13 @@ func TestSpawnAllWithOptions_CancelOnFailureBeatsTimeoutWhenSiblingIgnoresContex
 		case failingID:
 			<-slowStarted
 			close(releaseFailure)
+
 			return partialOutput, errors.New("boom")
 		case slowID:
 			close(slowStarted)
 			<-releaseFailure
 			time.Sleep(75 * time.Millisecond)
+
 			return lateSuccessOutput, nil
 		default:
 			return "", nil
@@ -1185,6 +1224,7 @@ func TestSpawnAllWithOptions_TimeoutAndBudgetExhaustion(t *testing.T) {
 		assert.NotEmpty(t, results[0].StopID)
 
 		var ledger Ledger
+
 		data, readErr := os.ReadFile(ledgerPath)
 		require.NoError(t, readErr)
 		require.NoError(t, json.Unmarshal(data, &ledger))
@@ -1225,6 +1265,7 @@ func TestSpawnAllWithOptions_TimeoutAndBudgetExhaustion(t *testing.T) {
 		assert.Contains(t, results[0].Error, context.DeadlineExceeded.Error())
 
 		var ledger Ledger
+
 		data, readErr := os.ReadFile(ledgerPath)
 		require.NoError(t, readErr)
 		require.NoError(t, json.Unmarshal(data, &ledger))
@@ -1240,6 +1281,7 @@ func TestSpawnAllWithOptions_TimeoutAndBudgetExhaustion(t *testing.T) {
 		t.Parallel()
 
 		var called atomic.Bool
+
 		results, err := SpawnAllWithOptions(t.Context(), []Request{{ID: "expensive", Agent: "executor", Prompt: "expensive", EstimatedPromptTokens: 10}}, func(context.Context, Request) (string, error) {
 			called.Store(true)
 			return "", nil
@@ -1260,6 +1302,7 @@ func TestSpawnAllWithOptions_TimeoutAndBudgetExhaustion(t *testing.T) {
 		}
 
 		var calls atomic.Int32
+
 		results, err := SpawnAllWithOptions(t.Context(), requests, func(context.Context, Request) (string, error) {
 			calls.Add(1)
 			return "too much output", nil
@@ -1282,10 +1325,14 @@ func TestSpawnAllWithOptions_TimeoutAndBudgetExhaustion(t *testing.T) {
 			{ID: "second", Agent: "executor", Prompt: "second"},
 		}
 
-		var current atomic.Int32
-		var maxSeen atomic.Int32
+		var (
+			current atomic.Int32
+			maxSeen atomic.Int32
+		)
+
 		results, err := SpawnAllWithOptions(t.Context(), requests, func(context.Context, Request) (string, error) {
 			active := current.Add(1)
+
 			for {
 				seen := maxSeen.Load()
 				if active <= seen || maxSeen.CompareAndSwap(seen, active) {
@@ -1310,6 +1357,7 @@ func TestSpawnAllWithOptions_TimeoutAndBudgetExhaustion(t *testing.T) {
 		dir := t.TempDir()
 		fake := filepath.Join(dir, "fake-atteler")
 		runLog := filepath.Join(dir, "children.log")
+
 		writeFakeCommand(t, fake, `#!/bin/sh
 printf '%s\n' "$ATTELER_CHILD_ID" >> "$RUN_LOG"
 printf abcdef
@@ -1340,14 +1388,17 @@ printf abcdef
 		assert.Equal(t, "chatty\n", string(logContents))
 
 		var ledger Ledger
+
 		data, readErr := os.ReadFile(ledgerPath)
 		require.NoError(t, readErr)
 		require.NoError(t, json.Unmarshal(data, &ledger))
 		require.Len(t, ledger.Admissions, 2)
+
 		admissions := map[string]Admission{}
 		for _, admission := range ledger.Admissions {
 			admissions[admission.ChildID] = admission
 		}
+
 		assert.True(t, admissions["chatty"].Admitted)
 		assert.False(t, admissions["queued"].Admitted)
 		assert.Contains(t, admissions["queued"].DenyReason, context.Canceled.Error())
@@ -1368,6 +1419,7 @@ printf abcdef
 		dir := t.TempDir()
 		fake := filepath.Join(dir, "fake-atteler")
 		runLog := filepath.Join(dir, "children.log")
+
 		writeFakeCommand(t, fake, `#!/bin/sh
 printf '%s\n' "$ATTELER_CHILD_ID" >> "$RUN_LOG"
 printf abcdef
@@ -1404,6 +1456,7 @@ printf abcdef
 		ledgerPath := filepath.Join(t.TempDir(), "spawn-ledger.json")
 
 		var calls atomic.Int32
+
 		results, err := SpawnAllWithOptions(t.Context(), requests, func(context.Context, Request) (string, error) {
 			calls.Add(1)
 			return "too much output", nil
@@ -1415,6 +1468,7 @@ printf abcdef
 		assert.Equal(t, int32(1), calls.Load())
 
 		calls.Store(0)
+
 		resumed, err := SpawnAllWithOptions(t.Context(), requests, func(context.Context, Request) (string, error) {
 			calls.Add(1)
 			return shouldNotRunOutput, nil
@@ -1432,7 +1486,9 @@ printf abcdef
 
 		requests := []Request{{ID: "actual", Agent: "executor", Prompt: "actual", EstimatedPromptTokens: 1, EstimatedCostMicros: 1}}
 		ledgerPath := filepath.Join(t.TempDir(), "spawn-ledger.json")
+
 		var calls atomic.Int32
+
 		results, err := SpawnAllDetailed(t.Context(), requests, func(context.Context, Request) (RunOutput, error) {
 			calls.Add(1)
 
@@ -1445,6 +1501,7 @@ printf abcdef
 		assert.Equal(t, int32(1), calls.Load())
 
 		calls.Store(0)
+
 		resumed, err := SpawnAllDetailed(t.Context(), requests, func(context.Context, Request) (RunOutput, error) {
 			calls.Add(1)
 
@@ -1484,6 +1541,7 @@ func TestSpawnAllWithOptions_PersistsAdmissionDenialBeforeSpawn(t *testing.T) {
 	ledgerPath := filepath.Join(t.TempDir(), "spawn-ledger.json")
 
 	var called atomic.Bool
+
 	results, err := SpawnAllWithOptions(t.Context(), requests, func(context.Context, Request) (string, error) {
 		called.Store(true)
 
@@ -1505,6 +1563,7 @@ func TestSpawnAllWithOptions_PersistsAdmissionDenialBeforeSpawn(t *testing.T) {
 	assert.False(t, called.Load())
 
 	var ledger Ledger
+
 	data, readErr := os.ReadFile(ledgerPath)
 	require.NoError(t, readErr)
 	require.NoError(t, json.Unmarshal(data, &ledger))
@@ -1590,6 +1649,7 @@ func TestSpawnAllWithOptions_DeniesScopeViolationBeforeSpawn(t *testing.T) {
 	ledgerPath := filepath.Join(t.TempDir(), "spawn-ledger.json")
 
 	var called atomic.Bool
+
 	results, err := SpawnAllWithOptions(t.Context(), requests, func(context.Context, Request) (string, error) {
 		called.Store(true)
 
@@ -1603,6 +1663,7 @@ func TestSpawnAllWithOptions_DeniesScopeViolationBeforeSpawn(t *testing.T) {
 	assert.False(t, called.Load())
 
 	var ledger Ledger
+
 	data, readErr := os.ReadFile(ledgerPath)
 	require.NoError(t, readErr)
 	require.NoError(t, json.Unmarshal(data, &ledger))
@@ -1635,6 +1696,7 @@ func TestSpawnAllWithOptions_DeniesSymlinkScopeEscapeBeforeSpawn(t *testing.T) {
 	ledgerPath := filepath.Join(t.TempDir(), "spawn-ledger.json")
 
 	var called atomic.Bool
+
 	results, err := SpawnAllWithOptions(t.Context(), requests, func(context.Context, Request) (string, error) {
 		called.Store(true)
 
@@ -1648,6 +1710,7 @@ func TestSpawnAllWithOptions_DeniesSymlinkScopeEscapeBeforeSpawn(t *testing.T) {
 	assert.False(t, called.Load())
 
 	var ledger Ledger
+
 	data, readErr := os.ReadFile(ledgerPath)
 	require.NoError(t, readErr)
 	require.NoError(t, json.Unmarshal(data, &ledger))
@@ -1695,14 +1758,17 @@ func TestSpawnAllWithOptions_PersistsAdmissionForHaltedSibling(t *testing.T) {
 	assert.Equal(t, StatusCanceled, results[1].Status)
 
 	var ledger Ledger
+
 	data, readErr := os.ReadFile(ledgerPath)
 	require.NoError(t, readErr)
 	require.NoError(t, json.Unmarshal(data, &ledger))
 	require.Len(t, ledger.Admissions, 2)
+
 	admissions := map[string]Admission{}
 	for _, admission := range ledger.Admissions {
 		admissions[admission.ChildID] = admission
 	}
+
 	require.Contains(t, admissions, failingID)
 	require.Contains(t, admissions, slowID)
 	assert.NotEmpty(t, admissions[failingID].AdmissionID)
@@ -1712,26 +1778,31 @@ func TestSpawnAllWithOptions_PersistsAdmissionForHaltedSibling(t *testing.T) {
 	assert.True(t, admissions[slowID].Admitted)
 	assert.Empty(t, admissions[slowID].DenyReason)
 	assert.Equal(t, ledger.RunID, admissions[slowID].ParentRunID)
+
 	resultStatuses := map[string]string{}
 	resultAdmissions := map[string]string{}
 	resultStops := map[string]string{}
 	resultErrors := map[string]string{}
+
 	for _, result := range ledger.Results {
 		resultStatuses[result.Request.ID] = result.Status
 		resultAdmissions[result.Request.ID] = result.AdmissionID
 		resultStops[result.Request.ID] = result.StopID
 		resultErrors[result.Request.ID] = result.Error
 	}
+
 	attemptStatuses := map[string]string{}
 	attemptAdmissions := map[string]string{}
 	attemptStops := map[string]string{}
 	attemptErrors := map[string]string{}
+
 	for _, attempt := range ledger.Attempts {
 		attemptStatuses[attempt.Request.ID] = attempt.Status
 		attemptAdmissions[attempt.Request.ID] = attempt.AdmissionID
 		attemptStops[attempt.Request.ID] = attempt.StopID
 		attemptErrors[attempt.Request.ID] = attempt.Error
 	}
+
 	require.Len(t, ledger.StopReceipts, 1)
 	stopReceipt := ledger.StopReceipts[0]
 	assert.NotEmpty(t, stopReceipt.StopID)
@@ -1760,7 +1831,9 @@ func TestSpawnAllWithOptions_PreCanceledContextPersistsAdmissionDenials(t *testi
 	cancel()
 
 	ledgerPath := filepath.Join(t.TempDir(), "spawn-ledger.json")
+
 	var ran atomic.Bool
+
 	results, err := SpawnAllWithOptions(ctx, requests, func(context.Context, Request) (string, error) {
 		ran.Store(true)
 
@@ -1776,12 +1849,14 @@ func TestSpawnAllWithOptions_PreCanceledContextPersistsAdmissionDenials(t *testi
 	assert.NotEmpty(t, results[1].AdmissionID)
 
 	var ledger Ledger
+
 	data, readErr := os.ReadFile(ledgerPath)
 	require.NoError(t, readErr)
 	require.NoError(t, json.Unmarshal(data, &ledger))
 	require.Len(t, ledger.Admissions, 2)
 	require.Len(t, ledger.Results, 2)
 	assert.Empty(t, ledger.Attempts)
+
 	for _, admission := range ledger.Admissions {
 		assert.False(t, admission.Admitted)
 		assert.Contains(t, admission.DenyReason, context.Canceled.Error())

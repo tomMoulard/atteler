@@ -1,4 +1,4 @@
-//nolint:gocritic,wsl_v5 // Table-style git history tests keep setup and assertions compact.
+//nolint:gocritic // Table-style git history tests keep setup and assertions compact.
 package githistory
 
 import (
@@ -475,6 +475,7 @@ func runTestGit(t *testing.T, dir string, env []string, args ...string) {
 
 	cmd := exec.CommandContext(t.Context(), "git", args...)
 	cmd.Dir = dir
+
 	cmd.Env = append(os.Environ(), env...)
 	out, err := cmd.CombinedOutput()
 	require.NoErrorf(t, err, "git %s failed:\n%s", strings.Join(args, " "), string(out))

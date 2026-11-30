@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Session provenance helpers keep optional metadata mapping compact.
 package memory
 
 import (
@@ -235,6 +234,7 @@ func sessionDocument(saved session.Session, kind string, index int, text string,
 
 	agent := documentAgent(saved, extra)
 	path := firstNonEmpty(extra["artifact_path"], saved.ID)
+
 	provenance := &Provenance{
 		SourceType: sessionSourceType,
 		SourceID:   saved.ID,
@@ -248,9 +248,11 @@ func sessionDocument(saved session.Session, kind string, index int, text string,
 	if role := strings.TrimSpace(extra["role"]); role != "" {
 		provenance.Role = role
 	}
+
 	if !saved.CreatedAt.IsZero() {
 		provenance.CreatedAt = saved.CreatedAt.UTC().Format(time.RFC3339)
 	}
+
 	if !saved.UpdatedAt.IsZero() {
 		provenance.UpdatedAt = saved.UpdatedAt.UTC().Format(time.RFC3339)
 	}
@@ -304,15 +306,19 @@ func (s *Store) updateSessionCorpus(saved session.Session, opts SessionIndexOpti
 	if opts.Scope == ScopeGlobal {
 		s.Corpus.Global = true
 	}
+
 	if strings.TrimSpace(saved.WorktreePath) != "" {
 		s.Corpus.RepoPath = saved.WorktreePath
 	}
+
 	if strings.TrimSpace(opts.Agent) != "" {
 		s.Corpus.Agent = strings.TrimSpace(opts.Agent)
 	}
+
 	if strings.TrimSpace(opts.Retention) != "" {
 		s.Corpus.Retention = strings.TrimSpace(opts.Retention)
 	}
+
 	s.recountCorpus()
 	s.normalizeCorpusMetadata()
 }

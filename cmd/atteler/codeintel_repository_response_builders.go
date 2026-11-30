@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Category builders keep related schema-field assignments compact and auditable.
 package main
 
 import (
@@ -12,6 +11,7 @@ func buildCodeIntelRepositoryResponse(root string, idx codeintel.Index, input co
 	case "code-summary":
 		graph := importGraphFromIndex(root, idx)
 		layers, layerErr := graph.TopologicalLayers()
+
 		summary := codeIntelSummary{
 			Files:    len(idx.Files),
 			Packages: countPackages(idx.Files),
@@ -24,6 +24,7 @@ func buildCodeIntelRepositoryResponse(root string, idx codeintel.Index, input co
 		if layerErr == nil {
 			summary.Layers = len(layers)
 		}
+
 		response.Summary = &summary
 	case "list-code-files":
 		response.Files = codeIntelFilesFromPackageFiles(summarizeCodeFiles(root, idx))
@@ -65,6 +66,7 @@ func buildCodeIntelGraphResponse(root string, idx codeintel.Index, input codeInt
 		if err != nil {
 			return response, true, fmt.Errorf("code layers: %w", err)
 		}
+
 		response.Layers = codeIntelLayersFromGraph(layers)
 	default:
 		return response, false, nil

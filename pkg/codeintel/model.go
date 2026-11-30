@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Public code-intelligence model structs prioritize stable/readable field order.
 package codeintel
 
 import (
@@ -126,10 +125,12 @@ func modelFromGoIndex(index Index) Model {
 
 	for i := range index.Declarations {
 		declaration := index.Declarations[i]
+
 		containerName := declaration.PackagePath
 		if containerName == "" {
 			containerName = declaration.PackageName
 		}
+
 		if declaration.Receiver != "" {
 			containerName = declaration.Receiver
 		}
@@ -207,6 +208,7 @@ func diagnosticRange(position string) SourceRange {
 	}
 
 	line, lineOK := parseTrailingInt(parts[len(parts)-2])
+
 	column, columnOK := parseTrailingInt(parts[len(parts)-1])
 	if lineOK && columnOK {
 		file := strings.Join(parts[:len(parts)-2], ":")
@@ -219,6 +221,7 @@ func diagnosticRange(position string) SourceRange {
 	}
 
 	file := strings.Join(parts[:len(parts)-1], ":")
+
 	return SourceRange{File: cleanPath(file), StartLine: line, EndLine: line}
 }
 
@@ -237,12 +240,14 @@ func relationshipsFromGraph(graph *codegraph.EvidenceGraph, language string) []C
 	}
 
 	relationships := graph.Relationships()
+
 	out := make([]CodeRelationship, 0, len(relationships))
 	for i := range relationships {
 		relationship := relationships[i]
 		provenance := provenanceFromGraph(relationship.Provenance)
 		rangeInfo := SourceRange{}
 		file := ""
+
 		if len(provenance) > 0 {
 			rangeInfo = provenance[0].Range
 			file = rangeInfo.File
@@ -291,6 +296,7 @@ func mergeModels(models ...Model) Model {
 		merged.Diagnostics = append(merged.Diagnostics, models[i].Diagnostics...)
 		merged.Relationships = append(merged.Relationships, models[i].Relationships...)
 	}
+
 	merged.sort()
 
 	return merged
@@ -362,12 +368,15 @@ func codeSymbolLess(left, right CodeSymbol) bool {
 	if left.Name != right.Name {
 		return left.Name < right.Name
 	}
+
 	if left.Language != right.Language {
 		return left.Language < right.Language
 	}
+
 	if left.File != right.File {
 		return left.File < right.File
 	}
+
 	if left.Range.StartLine != right.Range.StartLine {
 		return left.Range.StartLine < right.Range.StartLine
 	}
@@ -379,12 +388,15 @@ func codeDefinitionLess(left, right CodeDefinition) bool {
 	if left.Name != right.Name {
 		return left.Name < right.Name
 	}
+
 	if left.Language != right.Language {
 		return left.Language < right.Language
 	}
+
 	if left.File != right.File {
 		return left.File < right.File
 	}
+
 	if left.Range.StartLine != right.Range.StartLine {
 		return left.Range.StartLine < right.Range.StartLine
 	}
@@ -396,15 +408,19 @@ func codeReferenceLess(left, right CodeReference) bool {
 	if left.Name != right.Name {
 		return left.Name < right.Name
 	}
+
 	if left.Language != right.Language {
 		return left.Language < right.Language
 	}
+
 	if left.File != right.File {
 		return left.File < right.File
 	}
+
 	if left.Range.StartLine != right.Range.StartLine {
 		return left.Range.StartLine < right.Range.StartLine
 	}
+
 	if left.Range.StartColumn != right.Range.StartColumn {
 		return left.Range.StartColumn < right.Range.StartColumn
 	}
@@ -416,9 +432,11 @@ func codeDiagnosticLess(left, right CodeDiagnostic) bool {
 	if left.File != right.File {
 		return left.File < right.File
 	}
+
 	if left.Range.StartLine != right.Range.StartLine {
 		return left.Range.StartLine < right.Range.StartLine
 	}
+
 	if left.Source != right.Source {
 		return left.Source < right.Source
 	}
@@ -430,9 +448,11 @@ func codeRelationshipLess(left, right CodeRelationship) bool {
 	if left.FromID != right.FromID {
 		return left.FromID < right.FromID
 	}
+
 	if left.ToID != right.ToID {
 		return left.ToID < right.ToID
 	}
+
 	if left.Kind != right.Kind {
 		return left.Kind < right.Kind
 	}

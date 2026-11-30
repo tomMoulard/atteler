@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // JSON-RPC framing code uses compact protocol state-machine branches.
 package lsp
 
 import (
@@ -105,6 +104,7 @@ func startClient(
 	secrets := secretValuesFromEnv(env)
 	stderr := newDiagnosticBuffer(maxDiagnosticBytes, secrets)
 	stdout := newDiagnosticBuffer(maxDiagnosticBytes, secrets)
+
 	if strings.TrimSpace(audit.Caller) == "" {
 		audit.Caller = "atteler.lsp"
 	}
@@ -198,6 +198,7 @@ func (c *rpcClient) request(ctx context.Context, method string, params any) (jso
 		return response.result()
 	case <-c.done:
 		c.unregisterRequest(id)
+
 		select {
 		case response := <-ch:
 			return response.result()
@@ -212,6 +213,7 @@ func (c *rpcClient) request(ctx context.Context, method string, params any) (jso
 		return nil, fmt.Errorf("%w before %s response: %w", errLanguageServerStopped, method, err)
 	case <-ctx.Done():
 		c.unregisterRequest(id)
+
 		select {
 		case response := <-ch:
 			return response.result()
@@ -294,6 +296,7 @@ func (c *rpcClient) readLoop(reader io.Reader) {
 		if err != nil {
 			c.stdout.WriteString(err.Error())
 			c.finish(err)
+
 			return
 		}
 
@@ -301,6 +304,7 @@ func (c *rpcClient) readLoop(reader io.Reader) {
 		if err := json.Unmarshal(payload, &message); err != nil {
 			c.stdout.WriteString(string(payload))
 			c.finish(fmt.Errorf("decode json-rpc response: %w", err))
+
 			return
 		}
 
@@ -358,6 +362,7 @@ func (c *rpcClient) writeServerResponse(message rpcMessage) error {
 	}
 
 	framed := fmt.Appendf(nil, "Content-Length: %d\r\n\r\n%s", len(payload), payload)
+
 	c.writeMu.Lock()
 	defer c.writeMu.Unlock()
 
@@ -370,11 +375,13 @@ func (c *rpcClient) writeServerResponse(message rpcMessage) error {
 
 func (c *rpcClient) handleNotification(message rpcMessage) {
 	var params json.RawMessage
+
 	if message.Params != nil {
 		raw, err := json.Marshal(message.Params)
 		if err != nil {
 			return
 		}
+
 		params = raw
 	}
 

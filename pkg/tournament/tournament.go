@@ -1,7 +1,5 @@
 // Package tournament provides dependency-free primitives for comparing
 // independent candidate ideas, roadmaps, hypotheses, or proposals.
-//
-//nolint:wsl_v5 // Scoring and ranking logic keeps related statements adjacent for auditability.
 package tournament
 
 import (
@@ -88,6 +86,7 @@ func Merge(variants []Variant, opts Options) (Result, error) {
 		if len(variant.Candidates) == 0 {
 			return Result{}, fmt.Errorf("tournament: variant %q has no candidates", variant.ID)
 		}
+
 		working[variantIndex] = variant
 
 		for candidateIndex := range variant.Candidates {
@@ -95,9 +94,11 @@ func Merge(variants []Variant, opts Options) (Result, error) {
 			if candidate.Title == "" {
 				return Result{}, fmt.Errorf("tournament: variant %q candidate %d has empty title", variant.ID, candidateIndex+1)
 			}
+
 			variant.Candidates[candidateIndex] = candidate
 
 			key := candidateKey(candidate.Title)
+
 			current, exists := merged[key]
 			if !exists {
 				current = RankedCandidate{
@@ -116,12 +117,15 @@ func Merge(variants []Variant, opts Options) (Result, error) {
 			current.Feasibility = max(current.Feasibility, candidate.Feasibility)
 			current.Evidence += candidate.Evidence
 			current.RiskPenalty = minPositive(current.RiskPenalty, candidate.RiskPenalty)
+
 			current.SourceVariants = appendUnique(current.SourceVariants, variant.ID)
 			if len(candidate.Summary) > len(current.Summary) {
 				current.Summary = candidate.Summary
 			}
+
 			merged[key] = current
 		}
+
 		working[variantIndex] = variant
 	}
 
@@ -143,6 +147,7 @@ func Merge(variants []Variant, opts Options) (Result, error) {
 		}
 
 		left := order[candidateKey(ranked[i].Title)]
+
 		right := order[candidateKey(ranked[j].Title)]
 		if left != right {
 			return left < right
@@ -157,12 +162,14 @@ func Merge(variants []Variant, opts Options) (Result, error) {
 	}
 
 	kept := make([]RankedCandidate, 0, keepTop)
+
 	discarded := make([]RankedCandidate, 0, max(len(ranked)-keepTop, 0))
 	for i := range ranked {
 		ranked[i].Rank = i + 1
 		if i < keepTop {
 			ranked[i].Decision = "kept"
 			kept = append(kept, ranked[i])
+
 			continue
 		}
 
@@ -214,15 +221,19 @@ func normalizeCandidate(candidate Candidate, variant Variant, index int) Candida
 
 func candidateKey(title string) string {
 	var b strings.Builder
+
 	lastDash := false
+
 	for _, r := range strings.ToLower(strings.TrimSpace(title)) {
 		switch {
 		case unicode.IsLetter(r), unicode.IsDigit(r):
 			b.WriteRune(r)
+
 			lastDash = false
 		default:
 			if !lastDash {
 				b.WriteByte('-')
+
 				lastDash = true
 			}
 		}
@@ -259,6 +270,7 @@ func rationaleFor(candidate RankedCandidate) string {
 	if candidate.Evidence > 0 {
 		signals = append(signals, fmt.Sprintf("evidence=%d", candidate.Evidence))
 	}
+
 	if len(candidate.SourceVariants) > 1 {
 		signals = append(signals, fmt.Sprintf("supported_by=%d_variants", len(candidate.SourceVariants)))
 	}

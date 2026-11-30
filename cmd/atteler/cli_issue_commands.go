@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // The command summary printer is intentionally linear and compact.
 package main
 
 import (
@@ -59,6 +58,7 @@ func runIssueImplementCommand(ctx context.Context, opts cliOptions, _ *session.S
 	}
 
 	printIssueImplementResult(result)
+
 	return nil
 }
 
@@ -72,6 +72,7 @@ func shouldPrintIssueImplementResult(result symphony.RunResult) bool {
 
 func printIssueImplementResult(result symphony.RunResult) {
 	fmt.Printf("issue implementation: %s\n", result.Status)
+
 	if strings.TrimSpace(result.WorkspacePath) != "" {
 		fmt.Printf("workspace: %s\n", result.WorkspacePath)
 	}
@@ -88,18 +89,23 @@ func printIssueImplementResult(result symphony.RunResult) {
 	if result.Publish.Branch != "" {
 		fmt.Printf("branch: %s\n", result.Publish.Branch)
 	}
+
 	if result.Publish.CommitSHA != "" {
 		fmt.Printf("commit: %s\n", result.Publish.CommitSHA)
 	}
+
 	if result.Publish.PullRequestURL != "" {
 		fmt.Printf("pull_request: %s\n", result.Publish.PullRequestURL)
 	}
+
 	for _, line := range issueImplementValidationSummary(result.Publish.Verification) {
 		fmt.Println(line)
 	}
+
 	if result.Publish.DraftDueToFailedVerification {
 		fmt.Println("draft_reason: required verification gate failed")
 	}
+
 	if result.Publish.DraftDueToRunFailure {
 		fmt.Println("draft_reason: implementation incomplete")
 	}
@@ -120,10 +126,12 @@ func issueImplementValidationSummary(report *symphony.VerificationReport) []stri
 	}
 
 	lines := []string{fmt.Sprintf("validation: %s (%d gate(s))", status, len(report.Gates))}
+
 	failedRequired := trimIssueImplementSummaryValues(report.FailedRequired)
 	if len(failedRequired) > 0 {
 		lines = append(lines, "failed_required_gates: "+strings.Join(failedRequired, ", "))
 	}
+
 	failedOptional := issueImplementOptionalFailureNames(report)
 	if len(failedOptional) > 0 {
 		lines = append(lines, "failed_optional_gates: "+strings.Join(failedOptional, ", "))
@@ -138,6 +146,7 @@ func issueImplementOptionalFailureNames(report *symphony.VerificationReport) []s
 	}
 
 	var failed []string
+
 	for i := range report.Gates {
 		gate := report.Gates[i]
 		if gate.Required || gate.Status != symphony.VerificationFailed {
@@ -176,6 +185,7 @@ func runIssueWatchCommand(ctx context.Context, opts cliOptions, _ *session.Store
 	for {
 		result, err := runIssueWatchIteration(ctx, cwd, opts)
 		printIssueWatchResult(result)
+
 		if err != nil {
 			return err
 		}
@@ -196,12 +206,14 @@ func runIssueWatchCommand(ctx context.Context, opts cliOptions, _ *session.Store
 
 func runIssueWatchIteration(ctx context.Context, root string, opts cliOptions) (issuewatch.Result, error) {
 	runRef := strings.TrimSpace(opts.issueWatchRunRef)
+
 	trackerConfig, err := issueWatchGitHubTrackerConfig(ctx, opts, runRef == "")
 	if err != nil {
 		return issuewatch.Result{}, err
 	}
 
 	githubTracker := symphony.NewGitHubClient(trackerConfig)
+
 	tracker := issuewatch.Tracker(githubTracker)
 	if runRef != "" {
 		tracker = issueWatchRunTracker{tracker: githubTracker, ref: runRef}
@@ -222,6 +234,7 @@ func runIssueWatchIteration(ctx context.Context, root string, opts cliOptions) (
 	if err != nil {
 		return result, fmt.Errorf("run issue-watch iteration: %w", err)
 	}
+
 	if runRef != "" && len(result.Candidates) == 0 {
 		return result, fmt.Errorf("issue watch run: no eligible issue found for %s", runRef)
 	}
@@ -251,6 +264,7 @@ func (t issueWatchRunTracker) FetchCandidateIssues(ctx context.Context) ([]symph
 	if err != nil {
 		return nil, fmt.Errorf("fetch issue %s for issue watch run: %w", t.ref, err)
 	}
+
 	if len(issues) == 0 {
 		return nil, fmt.Errorf("issue watch run: no issue found for %s", t.ref)
 	}
@@ -340,7 +354,9 @@ func printIssueWatchResult(result issuewatch.Result) {
 	if result.DryRun {
 		mode = issueWatchDryRunModeName
 	}
+
 	fmt.Printf("issue watch: %s candidates=%d runs=%d\n", mode, len(result.Candidates), len(result.Runs))
+
 	if strings.TrimSpace(result.StatePath) != "" && !result.DryRun {
 		fmt.Printf("state: %s\n", result.StatePath)
 	}
@@ -359,9 +375,11 @@ func printIssueWatchResult(result issuewatch.Result) {
 		fmt.Printf("run: %s\t%s\t%s\n", firstNonEmpty(run.IssueIdentifier, run.IssueID), run.RunID, run.Status)
 		fmt.Printf("worktree: %s\n", run.WorktreePath)
 		fmt.Printf("artifacts: %s\n", run.Artifacts.Dir)
+
 		if run.Workflow.Run {
 			fmt.Printf("workflow: %s\n", run.Workflow.Summary)
 		}
+
 		fmt.Printf("validation: %s\n", run.Validation.Summary)
 		fmt.Println("publish: skipped (local-only issue watch)")
 	}

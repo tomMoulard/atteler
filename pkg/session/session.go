@@ -2058,7 +2058,6 @@ func skipSummaryJSONValue(decoder *json.Decoder) error {
 	return skipSummaryJSONValueAfterToken(decoder, token)
 }
 
-//nolint:wsl_v5 // Recursive token skipping is intentionally compact.
 func skipSummaryJSONValueAfterToken(decoder *json.Decoder, token json.Token) error {
 	delim, ok := token.(json.Delim)
 	if !ok {
@@ -2071,6 +2070,7 @@ func skipSummaryJSONValueAfterToken(decoder *json.Decoder, token json.Token) err
 			if _, err := decoder.Token(); err != nil {
 				return fmt.Errorf("skip message key: %w", err)
 			}
+
 			if err := skipSummaryJSONValue(decoder); err != nil {
 				return err
 			}

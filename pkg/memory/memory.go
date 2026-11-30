@@ -1,7 +1,5 @@
 // Package memory provides dependency-free local text indexing and lexical search
 // primitives for small retrieval-augmented workflows.
-//
-//nolint:wsl_v5 // Memory privacy helpers use compact guard clauses around indexing policy.
 package memory
 
 import (
@@ -244,16 +242,19 @@ func (s *Store) Add(doc Document) error {
 	doc.ExpiresAt = cloneTimePtr(doc.ExpiresAt)
 
 	now := time.Now().UTC()
+
 	hasCreatedAt := !doc.CreatedAt.IsZero()
 	if doc.CreatedAt.IsZero() {
 		doc.CreatedAt = now
 	}
+
 	doc.UpdatedAt = now
 	doc.SourceHash = sourceHash(doc.Text)
 
 	if s.CreatedAt.IsZero() {
 		s.CreatedAt = now
 	}
+
 	s.UpdatedAt = now
 
 	for i := range s.Documents {
@@ -264,6 +265,7 @@ func (s *Store) Add(doc Document) error {
 		if !hasCreatedAt {
 			doc.CreatedAt = s.Documents[i].CreatedAt
 		}
+
 		s.Documents[i] = doc
 		s.recountCorpus()
 		s.normalizeCorpusMetadata()
@@ -290,6 +292,7 @@ func (s *Store) Search(query string, limit int) ([]Result, error) {
 	if len(queryTerms) == 0 {
 		return nil, ErrEmptyQuery
 	}
+
 	redactor := s.currentRedactor()
 
 	querySet := make(map[string]struct{}, len(queryTerms))
@@ -299,6 +302,7 @@ func (s *Store) Search(query string, limit int) ([]Result, error) {
 
 	results := make([]Result, 0, len(s.Documents))
 	now := time.Now().UTC()
+
 	for i := range s.Documents {
 		doc := s.Documents[i]
 		if isExpired(doc, now) {
@@ -306,6 +310,7 @@ func (s *Store) Search(query string, limit int) ([]Result, error) {
 		}
 
 		safeDoc := redactedSearchDocument(doc, redactor, s.Corpus.Scope)
+
 		tokens := tokenize(stripRedactionMarkers(safeDoc.Text))
 		if len(tokens) == 0 {
 			continue
@@ -377,10 +382,12 @@ func (s *Store) SearchRetrieval(ctx context.Context, query retrieval.Query) ([]r
 // Save writes the store as pretty-printed JSON.
 func (s *Store) Save(path string) error {
 	s.ensureDefaults()
+
 	now := time.Now().UTC()
 	if s.CreatedAt.IsZero() {
 		s.CreatedAt = now
 	}
+
 	s.UpdatedAt = now
 	s.SchemaVersion = SchemaVersion
 	s.Normalization = StoreTextNormalization
@@ -403,6 +410,7 @@ func (s *Store) Save(path string) error {
 	if err := os.WriteFile(path, data, 0o600); err != nil {
 		return fmt.Errorf("write memory store %q: %w", path, err)
 	}
+
 	if err := os.Chmod(path, 0o600); err != nil {
 		return fmt.Errorf("chmod memory store %q: %w", path, err)
 	}
@@ -421,6 +429,7 @@ func LoadWithOptions(path string, _ LoadOptions) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read memory store %q: %w", path, err)
 	}
+
 	if strings.TrimSpace(string(data)) == "" {
 		return NewStore(), nil
 	}
@@ -442,15 +451,18 @@ func LoadWithOptions(path string, _ LoadOptions) (*Store, error) {
 // Compact removes expired documents and returns the number of purged entries.
 func (s *Store) Compact(now time.Time) int {
 	s.ensureDefaults()
+
 	now = now.UTC()
 
 	kept := s.Documents[:0]
 	removed := 0
+
 	for i := range s.Documents {
 		if isExpired(s.Documents[i], now) {
 			removed++
 			continue
 		}
+
 		kept = append(kept, s.Documents[i])
 	}
 
@@ -524,6 +536,7 @@ func (s *Store) Purge(filter PurgeFilter) int {
 
 	kept := s.Documents[:0]
 	removed := 0
+
 	for i := range s.Documents {
 		doc := s.Documents[i]
 		if purgeMatches(doc, filter) {
@@ -538,6 +551,7 @@ func (s *Store) Purge(filter PurgeFilter) int {
 	if len(s.Documents) == 0 {
 		s.Corpus = CorpusMetadata{Scope: ScopeManual}
 	}
+
 	s.recountCorpus()
 	s.normalizeCorpusMetadata()
 
@@ -549,14 +563,17 @@ func (s *Store) Purge(filter PurgeFilter) int {
 // established safely.
 func (s *Store) ApplyRetention(cutoff time.Time) int {
 	s.ensureDefaults()
+
 	if cutoff.IsZero() {
 		return 0
 	}
 
 	kept := s.Documents[:0]
 	removed := 0
+
 	for i := range s.Documents {
 		doc := s.Documents[i]
+
 		activity, ok := documentActivity(doc)
 		if ok && activity.Before(cutoff) {
 			removed++
@@ -573,6 +590,7 @@ func (s *Store) ApplyRetention(cutoff time.Time) int {
 			Retention: strings.TrimSpace(s.Corpus.Retention),
 		}
 	}
+
 	s.recountCorpus()
 	s.normalizeCorpusMetadata()
 
@@ -585,6 +603,7 @@ func (s *Store) ApplyPolicy(scope, retention string) {
 	s.ensureDefaults()
 
 	scope = strings.TrimSpace(scope)
+
 	retention = strings.TrimSpace(retention)
 	if scope == "" && retention == "" {
 		return
@@ -594,9 +613,11 @@ func (s *Store) ApplyPolicy(scope, retention string) {
 		if s.Documents[i].Policy == nil {
 			s.Documents[i].Policy = &PolicyDecision{}
 		}
+
 		if scope != "" {
 			s.Documents[i].Policy.Scope = scope
 		}
+
 		if retention != "" {
 			s.Documents[i].Policy.Retention = retention
 		}
@@ -608,9 +629,11 @@ func (s *Store) redactedPurgeFilter(filter PurgeFilter) PurgeFilter {
 	if strings.TrimSpace(filter.SessionID) != "" {
 		filter.SessionID, _ = redactIdentifier(redactor, filter.SessionID, nil)
 	}
+
 	if strings.TrimSpace(filter.Tag) != "" {
 		filter.Tag, _ = redactIdentifier(redactor, filter.Tag, nil)
 	}
+
 	if strings.TrimSpace(filter.RepoPath) != "" {
 		filter.RepoPath, _ = redactIdentifier(redactor, filter.RepoPath, nil)
 	}
@@ -631,6 +654,7 @@ func (s *Store) ensureDefaults() {
 	if s.SchemaVersion == 0 {
 		s.SchemaVersion = SchemaVersion
 	}
+
 	if strings.TrimSpace(s.Normalization) == "" {
 		s.Normalization = StoreTextNormalization
 	}
@@ -643,6 +667,7 @@ func (s *Store) ensureDefaults() {
 	if s.CreatedAt.IsZero() {
 		s.CreatedAt = now
 	}
+
 	if s.UpdatedAt.IsZero() {
 		s.UpdatedAt = s.CreatedAt
 	}
@@ -675,15 +700,19 @@ func (s *Store) recountCorpus() {
 		if documentIsFile(doc) {
 			fileCount++
 		}
+
 		for _, tag := range documentTags(doc) {
 			key := strings.ToLower(strings.TrimSpace(tag))
 			if key == "" {
 				continue
 			}
+
 			if _, ok := tagSeen[key]; ok {
 				continue
 			}
+
 			tagSeen[key] = struct{}{}
+
 			tags = append(tags, strings.TrimSpace(tag))
 		}
 
@@ -691,6 +720,7 @@ func (s *Store) recountCorpus() {
 		if sessionID == "" {
 			continue
 		}
+
 		if _, ok := sessionSeen[sessionID]; ok {
 			continue
 		}
@@ -703,16 +733,20 @@ func (s *Store) recountCorpus() {
 	sort.Slice(tags, func(i, j int) bool {
 		return strings.ToLower(tags[i]) < strings.ToLower(tags[j])
 	})
+
 	s.Corpus.DocumentCount = len(s.Documents)
 	s.Corpus.FileCount = fileCount
 	s.Corpus.SessionCount = len(sessionIDs)
 	s.refreshCorpusScope(fileCount)
+
 	if len(sessionIDs) > 0 || len(s.Corpus.SessionIDs) > 0 {
 		s.Corpus.SessionIDs = sessionIDs
 	}
+
 	if len(tags) > 0 || len(s.Corpus.Tags) > 0 {
 		s.Corpus.Tags = tags
 	}
+
 	s.Corpus.CreatedFrom = corpusSources(s.Corpus.SessionCount, s.Corpus.FileCount)
 	s.Corpus.Description = corpusDescription(s.Corpus)
 }
@@ -738,21 +772,27 @@ func corpusDescription(corpus CorpusMetadata) string {
 	if strings.TrimSpace(corpus.Scope) != "" {
 		parts = append(parts, "scope="+strings.TrimSpace(corpus.Scope))
 	}
+
 	if corpus.Global {
 		parts = append(parts, "global=opt-in")
 	}
+
 	if strings.TrimSpace(corpus.RepoPath) != "" {
 		parts = append(parts, "repo="+strings.TrimSpace(corpus.RepoPath))
 	}
+
 	if strings.TrimSpace(corpus.Agent) != "" {
 		parts = append(parts, "agent="+strings.TrimSpace(corpus.Agent))
 	}
+
 	if len(corpus.Tags) > 0 {
 		parts = append(parts, "tags="+strings.Join(corpus.Tags, ","))
 	}
+
 	if strings.TrimSpace(corpus.DateStart) != "" || strings.TrimSpace(corpus.DateEnd) != "" {
 		parts = append(parts, "date_range="+descriptionValue(corpus.DateStart, "*")+".."+descriptionValue(corpus.DateEnd, "*"))
 	}
+
 	if strings.TrimSpace(corpus.Retention) != "" {
 		parts = append(parts, "retention="+strings.TrimSpace(corpus.Retention))
 	}
@@ -773,6 +813,7 @@ func corpusSources(sessionCount, fileCount int) []string {
 	if sessionCount > 0 {
 		sources = append(sources, "sessions")
 	}
+
 	if fileCount > 0 {
 		sources = append(sources, "files")
 	}
@@ -786,6 +827,7 @@ func cleanSortedUniqueStrings(values []string, fold bool) []string {
 	}
 
 	seen := make(map[string]struct{}, len(values))
+
 	out := make([]string, 0, len(values))
 	for _, value := range values {
 		value = strings.TrimSpace(value)
@@ -797,11 +839,13 @@ func cleanSortedUniqueStrings(values []string, fold bool) []string {
 		if fold {
 			key = strings.ToLower(value)
 		}
+
 		if _, ok := seen[key]; ok {
 			continue
 		}
 
 		seen[key] = struct{}{}
+
 		out = append(out, value)
 	}
 
@@ -861,6 +905,7 @@ func documentTags(doc Document) []string {
 	if doc.Provenance != nil {
 		tags = append(tags, doc.Provenance.Tags...)
 	}
+
 	tags = append(tags, splitMetadataList(doc.Metadata["tags"])...)
 
 	return tags
@@ -919,6 +964,7 @@ func emptyCorpusMetadata(corpus CorpusMetadata) CorpusMetadata {
 		empty.DateStart = strings.TrimSpace(corpus.DateStart)
 		empty.DateEnd = strings.TrimSpace(corpus.DateEnd)
 	}
+
 	empty.Description = corpusDescription(empty)
 
 	return empty
@@ -961,12 +1007,15 @@ func (s *Store) clearStaleCorpusSelectors() {
 	if s.Corpus.Scope != ScopeGlobal {
 		s.Corpus.Global = false
 	}
+
 	if strings.TrimSpace(s.Corpus.RepoPath) != "" && !s.allDocumentsMatchRepo(s.Corpus.RepoPath) {
 		s.Corpus.RepoPath = ""
 	}
+
 	if strings.TrimSpace(s.Corpus.Agent) != "" && !s.allDocumentsMatchAgent(s.Corpus.Agent) {
 		s.Corpus.Agent = ""
 	}
+
 	if s.Corpus.Retention == "" &&
 		(strings.TrimSpace(s.Corpus.DateStart) != "" || strings.TrimSpace(s.Corpus.DateEnd) != "") &&
 		!s.allDocumentsMatchDateRange(s.Corpus.DateStart, s.Corpus.DateEnd) {
@@ -980,9 +1029,11 @@ func (s *Store) normalizedCorpusScope() string {
 	if scope == "" {
 		return ScopeManual
 	}
+
 	if scope == ScopeManual || scope == ScopeFile {
 		return scope
 	}
+
 	if !knownCorpusScope(scope) || !s.corpusScopeSelectorsMatch(scope) {
 		return ScopeManual
 	}
@@ -1043,6 +1094,7 @@ func (s *Store) allDocumentsMatchRepo(repoPath string) bool {
 
 func (s *Store) allDocumentsMatchSingleSession() bool {
 	var sessionID string
+
 	for i := range s.Documents {
 		doc := s.Documents[i]
 		if !documentIsSessionLike(doc) {
@@ -1053,11 +1105,13 @@ func (s *Store) allDocumentsMatchSingleSession() bool {
 		if docSessionID == "" {
 			return false
 		}
+
 		if sessionID == "" {
 			sessionID = docSessionID
 
 			continue
 		}
+
 		if docSessionID != sessionID {
 			return false
 		}
@@ -1074,6 +1128,7 @@ func (s *Store) allDocumentsMatchAnyTag(tags []string) bool {
 			want[tag] = struct{}{}
 		}
 	}
+
 	if len(want) == 0 {
 		return false
 	}
@@ -1081,6 +1136,7 @@ func (s *Store) allDocumentsMatchAnyTag(tags []string) bool {
 	for i := range s.Documents {
 		doc := s.Documents[i]
 		matched := false
+
 		for _, tag := range documentTags(doc) {
 			if _, ok := want[strings.ToLower(strings.TrimSpace(tag))]; ok {
 				matched = true
@@ -1088,6 +1144,7 @@ func (s *Store) allDocumentsMatchAnyTag(tags []string) bool {
 				break
 			}
 		}
+
 		if !matched {
 			return false
 		}
@@ -1098,6 +1155,7 @@ func (s *Store) allDocumentsMatchAnyTag(tags []string) bool {
 
 func (s *Store) allDocumentsMatchDateRange(startRaw, endRaw string) bool {
 	start, hasStart := parseCorpusTime(startRaw)
+
 	end, hasEnd := parseCorpusTime(endRaw)
 	if !hasStart && !hasEnd {
 		return false
@@ -1105,13 +1163,16 @@ func (s *Store) allDocumentsMatchDateRange(startRaw, endRaw string) bool {
 
 	for i := range s.Documents {
 		doc := s.Documents[i]
+
 		activity, ok := documentActivity(doc)
 		if !ok {
 			return false
 		}
+
 		if hasStart && activity.Before(start) {
 			return false
 		}
+
 		if hasEnd && activity.After(end) {
 			return false
 		}
@@ -1193,11 +1254,13 @@ func (s *Store) redactedDocument(doc Document) Document {
 		policy = &PolicyDecision{}
 		doc.Policy = policy
 	}
+
 	if strings.TrimSpace(policy.Scope) == "" {
 		policy.Scope = documentPolicyScope(doc, s.Corpus.Scope)
 	}
 
 	var applied []string
+
 	doc.ID, applied = redactIdentifier(s.redactor, doc.ID, applied)
 	doc.Text, applied = s.redactString(doc.Text, applied)
 	doc.Path, applied = redactIdentifier(s.redactor, doc.Path, applied)
@@ -1209,6 +1272,7 @@ func (s *Store) redactedDocument(doc Document) Document {
 		doc.Policy.Redacted = true
 		doc.Policy.RedactionRules = mergeStrings(doc.Policy.RedactionRules, applied)
 	}
+
 	doc.SourceHash = sourceHash(doc.Text)
 
 	return doc
@@ -1256,17 +1320,21 @@ func ensureDocumentProvenance(doc Document) Document {
 	}
 
 	kind := firstNonEmpty(existing.Kind, doc.Metadata["kind"], sessionKindFromDocumentID(doc.ID), sourceType)
+
 	sessionID := firstNonEmpty(existing.SessionID, doc.Metadata["session_id"])
 	if sessionID == "" && sourceType == sessionSourceType {
 		sessionID = sessionIDFromDocumentID(doc.ID)
 	}
+
 	sourceID := firstNonEmpty(existing.SourceID, doc.Metadata["source_id"], doc.ID)
 	if sourceType == sessionSourceType {
 		sourceID = firstNonEmpty(existing.SourceID, doc.Metadata["source_id"], sessionID, doc.ID)
 	}
+
 	if sourceType == ScopeFile {
 		sourceID = firstNonEmpty(existing.SourceID, doc.Metadata["source_id"], doc.Path, doc.Metadata["path"], doc.ID)
 	}
+
 	provenancePath := firstNonEmpty(existing.Path, doc.Path, doc.Metadata["path"], doc.Metadata["artifact_path"])
 	if provenancePath == "" && sourceType == ScopeFile {
 		provenancePath = sourceID
@@ -1296,6 +1364,7 @@ func splitMetadataList(raw string) []string {
 	}
 
 	var values []string
+
 	for value := range strings.SplitSeq(raw, ",") {
 		value = strings.TrimSpace(value)
 		if value != "" {
@@ -1317,6 +1386,7 @@ func isIdentifierMetadataKey(key string) bool {
 
 func isSecretMetadataKey(key string) bool {
 	key = strings.ToLower(strings.Trim(strings.TrimSpace(key), `"'`))
+
 	key = strings.Trim(strings.ReplaceAll(key, "-", "_"), "_")
 	switch key {
 	case "api_key", "apikey", "access_token", "refresh_token", "token", "client_secret", "private_key", "auth", "authorization", "secret", "password":
@@ -1342,8 +1412,10 @@ func redactedMetadata(redactor *Redactor, metadata map[string]string, applied []
 		if strings.TrimSpace(key) == "" {
 			continue
 		}
+
 		redactedKey, keyRules := redactIdentifier(redactor, key, applied)
 		applied = keyRules
+
 		switch {
 		case isIdentifierMetadataKey(key):
 			redacted[redactedKey], applied = redactIdentifier(redactor, value, applied)
@@ -1353,6 +1425,7 @@ func redactedMetadata(redactor *Redactor, metadata map[string]string, applied []
 			redacted[redactedKey], applied = redactString(redactor, value, applied)
 		}
 	}
+
 	if len(redacted) == 0 {
 		return nil, applied
 	}
@@ -1389,6 +1462,7 @@ func redactedProvenance(redactor *Redactor, provenance *Provenance, applied []st
 	copied.RepoPath, applied = redactIdentifier(redactor, copied.RepoPath, applied)
 	copied.Path, applied = redactIdentifier(redactor, copied.Path, applied)
 	copied.CreatedAt, applied = redactString(redactor, copied.CreatedAt, applied)
+
 	copied.UpdatedAt, applied = redactString(redactor, copied.UpdatedAt, applied)
 	for i := range copied.Tags {
 		copied.Tags[i], applied = redactIdentifier(redactor, copied.Tags[i], applied)
@@ -1405,10 +1479,12 @@ func redactedPolicy(redactor *Redactor, policy *PolicyDecision, applied []string
 	copied := *policy
 	copied.RedactionRules = append([]string(nil), policy.RedactionRules...)
 	copied.Scope, applied = redactString(redactor, copied.Scope, applied)
+
 	copied.Retention, applied = redactString(redactor, copied.Retention, applied)
 	for i := range copied.RedactionRules {
 		copied.RedactionRules[i], applied = redactString(redactor, copied.RedactionRules[i], applied)
 	}
+
 	copied.RedactionRules = mergeStrings(nil, copied.RedactionRules)
 
 	return &copied, applied
@@ -1422,19 +1498,23 @@ func (s *Store) redactAllDocuments() {
 
 func (s *Store) redactCorpus() {
 	var applied []string
+
 	s.Corpus.Scope, applied = s.redactString(s.Corpus.Scope, applied)
 	s.Corpus.Description, applied = s.redactString(s.Corpus.Description, applied)
 	s.Corpus.RepoPath, applied = redactIdentifier(s.redactor, s.Corpus.RepoPath, applied)
 	s.Corpus.Agent, applied = redactIdentifier(s.redactor, s.Corpus.Agent, applied)
 	s.Corpus.DateStart, applied = s.redactString(s.Corpus.DateStart, applied)
 	s.Corpus.DateEnd, applied = s.redactString(s.Corpus.DateEnd, applied)
+
 	s.Corpus.Retention, applied = s.redactString(s.Corpus.Retention, applied)
 	for i := range s.Corpus.CreatedFrom {
 		s.Corpus.CreatedFrom[i], applied = s.redactString(s.Corpus.CreatedFrom[i], applied)
 	}
+
 	for i := range s.Corpus.SessionIDs {
 		s.Corpus.SessionIDs[i], applied = redactIdentifier(s.redactor, s.Corpus.SessionIDs[i], applied)
 	}
+
 	for i := range s.Corpus.Tags {
 		s.Corpus.Tags[i], applied = redactIdentifier(s.redactor, s.Corpus.Tags[i], applied)
 	}
@@ -1442,18 +1522,22 @@ func (s *Store) redactCorpus() {
 
 func redactedSearchDocument(doc Document, redactor *Redactor, scope string) Document {
 	policy := &PolicyDecision{Scope: scope}
+
 	if doc.Policy != nil {
 		copied := *doc.Policy
 		copied.RedactionRules = append([]string(nil), doc.Policy.RedactionRules...)
 		policy = &copied
 	}
+
 	if strings.TrimSpace(policy.Scope) == "" {
 		policy.Scope = scope
 	}
+
 	doc.Policy = policy
 	doc = ensureDocumentProvenance(doc)
 
 	var applied []string
+
 	doc.ID, applied = redactIdentifier(redactor, doc.ID, applied)
 	doc.Text, applied = redactString(redactor, doc.Text, applied)
 	doc.Path, applied = redactIdentifier(redactor, doc.Path, applied)
@@ -1500,6 +1584,7 @@ func (r *Redactor) RedactIdentifier(value string) (string, RedactionDecision) {
 
 	out := value
 	applied := make(map[string]struct{})
+
 	for _, rule := range r.rules {
 		if !rule.re.MatchString(out) {
 			continue
@@ -1519,6 +1604,7 @@ func (r *Redactor) RedactIdentifier(value string) (string, RedactionDecision) {
 	for name := range applied {
 		rules = append(rules, name)
 	}
+
 	sort.Strings(rules)
 
 	return out, RedactionDecision{Redacted: true, Rules: rules}
@@ -1541,13 +1627,16 @@ func mergeStrings(existing, added []string) []string {
 		if value == "" {
 			continue
 		}
+
 		seen[value] = struct{}{}
 	}
+
 	for _, value := range added {
 		value = strings.TrimSpace(value)
 		if value == "" {
 			continue
 		}
+
 		seen[value] = struct{}{}
 	}
 
@@ -1555,6 +1644,7 @@ func mergeStrings(existing, added []string) []string {
 	for value := range seen {
 		out = append(out, value)
 	}
+
 	sort.Strings(out)
 
 	return out
@@ -1623,6 +1713,7 @@ func documentRepoMatches(doc Document, repoPath string) bool {
 	if doc.Provenance != nil {
 		candidates = append(candidates, doc.Provenance.RepoPath)
 	}
+
 	for _, candidate := range candidates {
 		if comparablePathExact(candidate, repoPath) {
 			return true
@@ -1644,6 +1735,7 @@ func documentRepoPathCandidates(doc Document) []string {
 	}
 
 	candidates := []string{doc.Metadata["path"], doc.Path}
+
 	candidates = appendDocumentProvenanceFilePaths(candidates, doc)
 	if documentIsFile(doc) {
 		candidates = append(candidates, doc.ID, doc.Metadata["source_id"])
@@ -1683,6 +1775,7 @@ func documentIsSessionLike(doc Document) bool {
 			return true
 		}
 	}
+
 	switch doc.Metadata["source_type"] {
 	case ScopeFile:
 		return false
@@ -1698,6 +1791,7 @@ func comparablePathWithin(path, root string) bool {
 	if path == "" {
 		return false
 	}
+
 	if path == root {
 		return true
 	}
@@ -1730,7 +1824,9 @@ func evalComparableSymlinks(path string) string {
 	}
 
 	parent := path
+
 	var suffix []string
+
 	for {
 		next := filepath.Dir(parent)
 		if next == parent {
@@ -1738,6 +1834,7 @@ func evalComparableSymlinks(path string) string {
 		}
 
 		suffix = append(suffix, filepath.Base(parent))
+
 		parent = next
 		if evaluated, err := filepath.EvalSymlinks(parent); err == nil {
 			out := filepath.Clean(evaluated)
@@ -1756,6 +1853,7 @@ func stripRedactionMarkers(text string) string {
 	}
 
 	var b strings.Builder
+
 	for {
 		start := strings.Index(text, redactionReplacementPrefix)
 		if start < 0 {
@@ -1774,6 +1872,7 @@ func stripRedactionMarkers(text string) string {
 		}
 
 		b.WriteByte(' ')
+
 		text = text[start+end+1:]
 		text = stripRedactionFingerprintSuffix(text)
 	}
@@ -1790,6 +1889,7 @@ func stripRedactionFingerprintSuffix(text string) string {
 	for end < len(text) && isASCIIHex(text[end]) {
 		end++
 	}
+
 	if end == 1 {
 		return text
 	}
@@ -1805,6 +1905,7 @@ func isASCIIHex(b byte) bool {
 
 func retrievalResult(result Result, query retrieval.Query) retrieval.Result {
 	doc := result.Document
+
 	source := retrieval.Source{Type: retrieval.SourceMemory, Name: firstNonEmpty(doc.Metadata["kind"], doc.ID)}
 	if doc.Provenance != nil {
 		switch doc.Provenance.SourceType {
@@ -1816,6 +1917,7 @@ func retrievalResult(result Result, query retrieval.Query) retrieval.Result {
 	}
 
 	chunk := retrieval.BestChunkForTerms(doc.ID, doc.Text, result.Matches, retrieval.ChunkOptions{})
+
 	scorer := retrieval.Scorer{
 		Name: "lexical-token-overlap",
 		Raw:  result.Score,

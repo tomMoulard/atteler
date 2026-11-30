@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Query filtering keeps compact, deterministic switch branches.
 package codeintel
 
 import "strings"
@@ -60,6 +59,7 @@ func (model Model) Query(query Query) QueryResult {
 	query = query.normalized()
 
 	var result QueryResult
+
 	switch query.Kind {
 	case QueryFiles:
 		result.Files = query.filterFiles(model.Files)
@@ -98,11 +98,13 @@ func (query Query) normalized() Query {
 
 func (query Query) filterFiles(files []CodeFile) []CodeFile {
 	matches := make([]CodeFile, 0)
+
 	for i := range files {
 		file := files[i]
 		if !query.languageMatches(file.Language) || !query.fileMatches(file.Path) {
 			continue
 		}
+
 		matches = append(matches, file)
 	}
 
@@ -111,14 +113,17 @@ func (query Query) filterFiles(files []CodeFile) []CodeFile {
 
 func (query Query) filterSymbols(symbols []CodeSymbol) []CodeSymbol {
 	matches := make([]CodeSymbol, 0)
+
 	for i := range symbols {
 		symbol := symbols[i]
 		if query.Name != "" && symbol.Name != query.Name {
 			continue
 		}
+
 		if !query.languageMatches(symbol.Language) || !query.fileMatches(symbol.File) {
 			continue
 		}
+
 		matches = append(matches, symbol)
 	}
 
@@ -127,14 +132,17 @@ func (query Query) filterSymbols(symbols []CodeSymbol) []CodeSymbol {
 
 func (query Query) filterDefinitions(definitions []CodeDefinition) []CodeDefinition {
 	matches := make([]CodeDefinition, 0)
+
 	for i := range definitions {
 		definition := definitions[i]
 		if query.Name != "" && !codeDefinitionNameMatches(definition, query.Name) {
 			continue
 		}
+
 		if !query.languageMatches(definition.Language) || !query.fileMatches(definition.File) {
 			continue
 		}
+
 		matches = append(matches, definition)
 	}
 
@@ -143,14 +151,17 @@ func (query Query) filterDefinitions(definitions []CodeDefinition) []CodeDefinit
 
 func (query Query) filterReferences(references []CodeReference) []CodeReference {
 	matches := make([]CodeReference, 0)
+
 	for i := range references {
 		reference := references[i]
 		if query.Name != "" && reference.Name != query.Name && reference.ToID != query.Name {
 			continue
 		}
+
 		if !query.languageMatches(reference.Language) || !query.fileMatches(reference.File) {
 			continue
 		}
+
 		matches = append(matches, reference)
 	}
 
@@ -159,14 +170,17 @@ func (query Query) filterReferences(references []CodeReference) []CodeReference 
 
 func (query Query) filterDiagnostics(diagnostics []CodeDiagnostic) []CodeDiagnostic {
 	matches := make([]CodeDiagnostic, 0)
+
 	for i := range diagnostics {
 		diagnostic := diagnostics[i]
 		if query.Name != "" && !diagnosticMatches(diagnostic, query.Name) {
 			continue
 		}
+
 		if !query.languageMatches(diagnostic.Language) || !query.fileMatches(diagnostic.File) {
 			continue
 		}
+
 		matches = append(matches, diagnostic)
 	}
 
@@ -175,20 +189,25 @@ func (query Query) filterDiagnostics(diagnostics []CodeDiagnostic) []CodeDiagnos
 
 func (query Query) filterRelationships(relationships []CodeRelationship) []CodeRelationship {
 	matches := make([]CodeRelationship, 0)
+
 	for i := range relationships {
 		relationship := relationships[i]
 		if query.RelationshipKind != "" && relationship.Kind != query.RelationshipKind {
 			continue
 		}
+
 		if query.FromID != "" && relationship.FromID != query.FromID {
 			continue
 		}
+
 		if query.ToID != "" && relationship.ToID != query.ToID {
 			continue
 		}
+
 		if !query.languageMatches(relationship.Language) || !query.fileMatches(relationship.File) {
 			continue
 		}
+
 		matches = append(matches, relationship)
 	}
 
@@ -199,6 +218,7 @@ func codeDefinitionNameMatches(definition CodeDefinition, name string) bool {
 	if definition.Name == name || definition.ID == name {
 		return true
 	}
+
 	if definition.ContainerName != "" && definition.ContainerName+"."+definition.Name == name {
 		return true
 	}

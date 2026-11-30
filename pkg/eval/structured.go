@@ -1,4 +1,4 @@
-//nolint:cyclop,gocognit,goconst,gocritic,govet,modernize,nestif,perfsprint,revive,staticcheck,wrapcheck,wsl_v5 // Structured eval keeps explicit assertion, path, workflow, and schema logic.
+//nolint:cyclop,gocognit,goconst,gocritic,govet,modernize,nestif,perfsprint,revive,staticcheck // Structured eval keeps explicit assertion, path, workflow, and schema logic.
 package eval
 
 import (
@@ -286,8 +286,9 @@ func LoadSuiteFile(path string) (Suite, error) {
 func decodeSuiteJSON(data []byte, suite *Suite) error {
 	decoder := json.NewDecoder(strings.NewReader(string(data)))
 	decoder.DisallowUnknownFields()
+
 	if err := decoder.Decode(suite); err != nil {
-		return err
+		return fmt.Errorf("decode JSON suite: %w", err)
 	}
 
 	var extra any
@@ -295,6 +296,7 @@ func decodeSuiteJSON(data []byte, suite *Suite) error {
 		if err == nil {
 			return errors.New("unexpected trailing JSON value")
 		}
+
 		return fmt.Errorf("decode trailing JSON: %w", err)
 	}
 
@@ -304,8 +306,9 @@ func decodeSuiteJSON(data []byte, suite *Suite) error {
 func decodeSuiteYAML(data []byte, suite *Suite) error {
 	decoder := yaml.NewDecoder(strings.NewReader(string(data)))
 	decoder.KnownFields(true)
+
 	if err := decoder.Decode(suite); err != nil {
-		return err
+		return fmt.Errorf("decode YAML suite: %w", err)
 	}
 
 	var extra any
@@ -313,6 +316,7 @@ func decodeSuiteYAML(data []byte, suite *Suite) error {
 		if err == nil {
 			return errors.New("unexpected extra YAML document")
 		}
+
 		return fmt.Errorf("decode extra YAML document: %w", err)
 	}
 
@@ -324,22 +328,27 @@ func decodeSuiteYAML(data []byte, suite *Suite) error {
 // *.eval.yaml, *.eval.yml, or *.eval.json.
 func DiscoverSuiteFiles(dir string) ([]string, error) {
 	var paths []string
+
 	if err := filepath.WalkDir(dir, func(path string, entry os.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
+
 		if entry.IsDir() {
 			return nil
 		}
+
 		if isSuiteFileName(entry.Name()) {
 			paths = append(paths, path)
 		}
+
 		return nil
 	}); err != nil {
 		return nil, fmt.Errorf("discover eval fixtures in %s: %w", dir, err)
 	}
 
 	sort.Strings(paths)
+
 	return paths, nil
 }
 
@@ -359,6 +368,7 @@ func RunSuiteFile(path string, opts RunOptions) (Report, error) {
 	if opts.ArtifactRoot == "" {
 		opts.ArtifactRoot = filepath.Dir(path)
 	}
+
 	if opts.SuitePath == "" {
 		opts.SuitePath = path
 	}
@@ -372,6 +382,7 @@ func RunFixtureDir(dir string, opts RunOptions) (Report, error) {
 	if err != nil {
 		return Report{}, err
 	}
+
 	if len(paths) == 0 {
 		return Report{}, fmt.Errorf("eval fixtures: no suite files found in %s", dir)
 	}
@@ -383,6 +394,7 @@ func RunFixtureDir(dir string, opts RunOptions) (Report, error) {
 // results into one report for CI consumers.
 func RunSuiteFiles(paths []string, opts RunOptions) (Report, error) {
 	report := newReport(Metadata{}, opts)
+
 	runMetrics := opts.Metrics
 	for _, path := range paths {
 		suiteOpts := opts
@@ -413,6 +425,7 @@ func RunSuiteFiles(paths []string, opts RunOptions) (Report, error) {
 	report.Metadata = commonSuiteMetadata(report.Suites)
 	report.Metrics = mergeReportMetrics(report.Metrics, runMetrics)
 	finalizeReport(&report)
+
 	return report, nil
 }
 
@@ -460,17 +473,21 @@ func RunSuite(suite Suite, opts RunOptions) (Report, error) {
 			if !opts.ApproveGoldenUpdate {
 				return Report{}, errors.New("eval golden update requires explicit review approval")
 			}
+
 			if opts.AuthorizeGoldenWrite != nil {
 				if err := opts.AuthorizeGoldenWrite(goldenPath); err != nil {
 					return Report{}, fmt.Errorf("authorize golden update %s: %w", goldenPath, err)
 				}
 			}
+
 			if err := os.MkdirAll(filepath.Dir(goldenPath), 0o750); err != nil {
 				return Report{}, fmt.Errorf("prepare golden directory: %w", err)
 			}
+
 			if err := os.WriteFile(goldenPath, []byte(actual), 0o600); err != nil {
 				return Report{}, fmt.Errorf("update golden %s: %w", goldenPath, err)
 			}
+
 			report.Results = append(report.Results, passResult(Assertion{
 				ID:       "golden_update",
 				Type:     AssertionExact,
@@ -487,6 +504,7 @@ func RunSuite(suite Suite, opts RunOptions) (Report, error) {
 			if err != nil {
 				return Report{}, fmt.Errorf("read golden %s: %w", goldenPath, err)
 			}
+
 			assertions = append(assertions, Assertion{
 				ID:          "golden",
 				Type:        AssertionExact,
@@ -510,16 +528,23 @@ func RunSuite(suite Suite, opts RunOptions) (Report, error) {
 	}
 
 	finalizeReport(&report)
+
 	return report, nil
 }
 
 // JSON returns an indented JSON representation of the report.
 func (r Report) JSON() ([]byte, error) {
-	return json.MarshalIndent(r, "", "  ")
+	data, err := json.MarshalIndent(r, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("marshal eval report: %w", err)
+	}
+
+	return data, nil
 }
 
 func isSuiteFileName(name string) bool {
 	name = strings.ToLower(name)
+
 	return name == "eval.yaml" ||
 		name == "eval.yml" ||
 		name == "eval.json" ||
@@ -546,6 +571,7 @@ func newReport(metadata Metadata, opts RunOptions) Report {
 func finalizeReport(report *Report) {
 	markFlakyResults(report.Results)
 	report.Summary = ReportSummary{Total: len(report.Results)}
+
 	report.Passed = true
 	for i := range report.Results {
 		if report.Results[i].Passed {
@@ -554,13 +580,16 @@ func finalizeReport(report *Report) {
 			report.Summary.Failed++
 			report.Passed = false
 		}
+
 		if report.Results[i].Flaky || report.Results[i].Status == assertionStatusFlaky {
 			report.Summary.FlakeCount++
 		}
+
 		if report.Results[i].Severity == SeverityWarning {
 			report.Summary.Warnings++
 		}
 	}
+
 	if report.Summary.Total > 0 {
 		report.Summary.PassRate = float64(report.Summary.Passed) / float64(report.Summary.Total)
 	}
@@ -569,25 +598,31 @@ func finalizeReport(report *Report) {
 func mergeReportMetrics(suite, opts ReportMetrics) ReportMetrics {
 	merged := suite
 	tokenPartsOverridden := false
+
 	if opts.LatencyMillis != 0 {
 		merged.LatencyMillis = opts.LatencyMillis
 	}
+
 	if opts.InputTokens != 0 {
 		merged.InputTokens = opts.InputTokens
 		tokenPartsOverridden = true
 	}
+
 	if opts.OutputTokens != 0 {
 		merged.OutputTokens = opts.OutputTokens
 		tokenPartsOverridden = true
 	}
+
 	if opts.TotalTokens != 0 {
 		merged.TotalTokens = opts.TotalTokens
 	} else if tokenPartsOverridden {
 		merged.TotalTokens = merged.InputTokens + merged.OutputTokens
 	}
+
 	if opts.Cost != 0 {
 		merged.Cost = opts.Cost
 	}
+
 	if merged.TotalTokens == 0 {
 		merged.TotalTokens = merged.InputTokens + merged.OutputTokens
 	}
@@ -654,9 +689,11 @@ func workflowTraceForSuite(suite Suite, opts RunOptions) (WorkflowTrace, error) 
 	if !workflowTraceEmpty(opts.Workflow) {
 		workflow = opts.Workflow
 	}
+
 	if strings.TrimSpace(suite.WorkflowPath) == "" {
 		return workflow, nil
 	}
+
 	if !workflowTraceEmpty(opts.Workflow) {
 		return workflow, nil
 	}
@@ -674,15 +711,18 @@ func workflowTraceForSuite(suite Suite, opts RunOptions) (WorkflowTrace, error) 
 	}
 
 	var loaded WorkflowTrace
+
 	if strings.EqualFold(filepath.Ext(path), ".json") {
 		decoder := json.NewDecoder(strings.NewReader(string(data)))
 		decoder.DisallowUnknownFields()
+
 		if err := decoder.Decode(&loaded); err != nil {
 			return WorkflowTrace{}, fmt.Errorf("parse workflow trace %s: %w", path, err)
 		}
 	} else {
 		decoder := yaml.NewDecoder(strings.NewReader(string(data)))
 		decoder.KnownFields(true)
+
 		if err := decoder.Decode(&loaded); err != nil {
 			return WorkflowTrace{}, fmt.Errorf("parse workflow trace %s: %w", path, err)
 		}
@@ -702,12 +742,14 @@ func workflowTraceEmpty(workflow WorkflowTrace) bool {
 func judgeAssertionsRequireIndependentSignal(assertions []Assertion) bool {
 	judgeCount := 0
 	nonJudgeCount := 0
+
 	for i := range assertions {
 		assertionType := normalizeAssertionType(assertions[i].Type)
 		if assertionType == AssertionJudgeDecision {
 			judgeCount++
 			continue
 		}
+
 		nonJudgeCount++
 	}
 
@@ -721,22 +763,26 @@ func markFlakyResults(results []AssertionResult) {
 	}
 
 	states := make(map[string]state)
+
 	for i := range results {
 		key := flakeKey(results[i])
 		if key == "" {
 			continue
 		}
+
 		current := states[key]
 		if results[i].Passed {
 			current.passed = true
 		} else {
 			current.failed = true
 		}
+
 		states[key] = current
 	}
 
 	for i := range results {
 		key := flakeKey(results[i])
+
 		current := states[key]
 		if key == "" || !current.passed || !current.failed {
 			continue
@@ -756,6 +802,7 @@ func flakyResultEvidence(evidence string) string {
 	if strings.Contains(evidence, flakyEvidence) {
 		return evidence
 	}
+
 	if evidence == "" {
 		return flakyEvidence
 	}
@@ -767,6 +814,7 @@ func flakeKey(result AssertionResult) string {
 	if result.FlakeGroup != "" {
 		return "group:" + strings.ToLower(strings.TrimSpace(result.FlakeGroup))
 	}
+
 	if result.ID == "" {
 		return ""
 	}
@@ -790,6 +838,7 @@ func actualTextForSuite(suite Suite, opts RunOptions) (string, string, error) {
 		if err != nil {
 			return "", "", fmt.Errorf("eval output: read actual %s: %w", opts.ActualPath, err)
 		}
+
 		return string(data), opts.ActualPath, nil
 	}
 
@@ -805,6 +854,7 @@ func actualTextForSuite(suite Suite, opts RunOptions) (string, string, error) {
 		if err != nil {
 			return "", "", fmt.Errorf("eval output: read actual %s: %w", path, err)
 		}
+
 		return string(data), path, nil
 	}
 
@@ -820,45 +870,55 @@ func evaluateAssertion(assertion Assertion, index int, actual string, workflow W
 		if expected == "" && assertion.Equals == nil {
 			return failResult(assertion, opts, "exact assertion is missing value or equals", "", actual, "")
 		}
+
 		if actual == expected {
 			return passResult(assertion, opts, "actual output exactly matched expected text")
 		}
+
 		return failResult(assertion, opts, "actual output differed from expected text", expected, actual, diffSnippet(expected, actual))
 	case AssertionContains:
 		expected := requiredExpectations(assertion)
 		if len(expected) == 0 {
 			return failResult(assertion, opts, "contains assertion is missing value", "", actual, "")
 		}
+
 		missing := missingContents(actual, expected)
 		if len(missing) == 0 {
 			return passResult(assertion, opts, "actual output contained expected text")
 		}
+
 		return failResult(assertion, opts, "actual output did not contain required text", strings.Join(missing, "\n"), actual, containsSnippet(strings.Join(missing, "\n"), actual))
 	case AssertionNotContains:
 		forbidden := forbiddenExpectations(assertion)
 		if len(forbidden) == 0 {
 			return failResult(assertion, opts, "not_contains assertion is missing value", "", actual, "")
 		}
+
 		present := presentContents(actual, forbidden)
 		if len(present) == 0 {
 			return passResult(assertion, opts, "forbidden content was absent")
 		}
+
 		return failResult(assertion, opts, "actual output contained forbidden content", strings.Join(present, "\n"), actual, "forbidden content was present")
 	case AssertionRegex:
 		pattern := assertion.Pattern
 		if pattern == "" {
 			pattern = assertion.Value
 		}
+
 		if pattern == "" {
 			return failResult(assertion, opts, "regex assertion is missing pattern", "", actual, "")
 		}
+
 		matched, err := regexp.MatchString(pattern, actual)
 		if err != nil {
 			return failResult(assertion, opts, "regex pattern is invalid", pattern, actual, err.Error())
 		}
+
 		if matched {
 			return passResult(assertion, opts, "actual output matched regex")
 		}
+
 		return failResult(assertion, opts, "actual output did not match regex", pattern, actual, "")
 	case AssertionJSONPath:
 		return evaluatePathAssertion(assertion, actual, opts, decodeJSONValue)
@@ -896,9 +956,11 @@ func normalizeAssertion(assertion Assertion, index int) Assertion {
 	if assertion.ID == "" {
 		assertion.ID = fmt.Sprintf("%s-%d", assertion.Type, index+1)
 	}
+
 	if assertion.Severity == "" {
 		assertion.Severity = SeverityError
 	}
+
 	return assertion
 }
 
@@ -947,9 +1009,11 @@ func textExpectation(assertion Assertion) string {
 	if assertion.Value != "" {
 		return assertion.Value
 	}
+
 	if assertion.Equals != nil {
 		return valueToString(assertion.Equals)
 	}
+
 	return ""
 }
 
@@ -958,6 +1022,7 @@ func requiredExpectations(assertion Assertion) []string {
 	if assertion.Contains != "" {
 		values = append(values, assertion.Contains)
 	}
+
 	if assertion.Value != "" {
 		values = append(values, assertion.Value)
 	} else if assertion.Equals != nil {
@@ -972,6 +1037,7 @@ func forbiddenExpectations(assertion Assertion) []string {
 	if assertion.NotContains != "" {
 		values = append(values, assertion.NotContains)
 	}
+
 	if assertion.Value != "" {
 		values = append(values, assertion.Value)
 	} else if assertion.Equals != nil {
@@ -1044,30 +1110,36 @@ func evaluatePathAssertion(assertion Assertion, actual string, opts RunOptions, 
 
 func evaluateValueExpectation(assertion Assertion, value any, opts RunOptions) AssertionResult {
 	actualText := valueToString(value)
+
 	switch {
 	case assertion.Equals != nil:
 		if valuesEqual(value, assertion.Equals) {
 			return passResult(assertion, opts, fmt.Sprintf("%s equals expected value", assertion.Path))
 		}
+
 		return failResult(assertion, opts, fmt.Sprintf("%s did not equal expected value", assertion.Path), valueToString(assertion.Equals), actualText, "")
 	case assertion.Contains != "":
 		if strings.Contains(actualText, assertion.Contains) {
 			return passResult(assertion, opts, fmt.Sprintf("%s contained expected text", assertion.Path))
 		}
+
 		return failResult(assertion, opts, fmt.Sprintf("%s did not contain expected text", assertion.Path), assertion.Contains, actualText, "")
 	case assertion.NotContains != "":
 		if !strings.Contains(actualText, assertion.NotContains) {
 			return passResult(assertion, opts, fmt.Sprintf("%s did not contain forbidden text", assertion.Path))
 		}
+
 		return failResult(assertion, opts, fmt.Sprintf("%s contained forbidden text", assertion.Path), assertion.NotContains, actualText, "")
 	case assertion.Matches != "":
 		matched, err := regexp.MatchString(assertion.Matches, actualText)
 		if err != nil {
 			return failResult(assertion, opts, "path regex pattern is invalid", assertion.Matches, actualText, err.Error())
 		}
+
 		if matched {
 			return passResult(assertion, opts, fmt.Sprintf("%s matched regex", assertion.Path))
 		}
+
 		return failResult(assertion, opts, fmt.Sprintf("%s did not match regex", assertion.Path), assertion.Matches, actualText, "")
 	default:
 		return passResult(assertion, opts, fmt.Sprintf("%s existed with value %s", assertion.Path, Redact(compact(actualText, 80))))
@@ -1094,6 +1166,7 @@ func evaluateUnorderedListAssertion(assertion Assertion, actual string, opts Run
 	if len(missing) > 0 {
 		details = append(details, "missing: "+strings.Join(missing, ", "))
 	}
+
 	if len(extra) > 0 {
 		details = append(details, "extra: "+strings.Join(extra, ", "))
 	}
@@ -1105,9 +1178,11 @@ func unorderedExpectedItems(assertion Assertion) []string {
 	if len(assertion.Items) > 0 {
 		return nonEmptyStrings(assertion.Items)
 	}
+
 	if assertion.Value != "" {
 		return nonEmptyStrings(strings.Split(assertion.Value, "\n"))
 	}
+
 	if assertion.Equals != nil {
 		if values, ok := stringSlice(normalizeValue(assertion.Equals)); ok {
 			return nonEmptyStrings(values)
@@ -1147,12 +1222,14 @@ func unorderedActualItems(assertion Assertion, actual string) ([]string, error) 
 
 func bulletListItems(actual string) []string {
 	var items []string
+
 	for _, line := range strings.Split(actual, "\n") {
 		item, ok := stripListMarker(line)
 		if ok {
 			items = append(items, item)
 		}
 	}
+
 	if len(items) > 0 {
 		return nonEmptyStrings(items)
 	}
@@ -1165,6 +1242,7 @@ func stripListMarker(line string) (string, bool) {
 	if line == "" {
 		return "", false
 	}
+
 	for _, prefix := range []string{"- ", "* ", "+ "} {
 		if strings.HasPrefix(line, prefix) {
 			return strings.TrimSpace(strings.TrimPrefix(line, prefix)), true
@@ -1176,6 +1254,7 @@ func stripListMarker(line string) (string, bool) {
 			if i > 0 && (r == '.' || r == ')') {
 				return strings.TrimSpace(line[i+1:]), true
 			}
+
 			break
 		}
 	}
@@ -1214,6 +1293,7 @@ func normalizedItemCounts(items []string) map[string]int {
 		if item == "" {
 			continue
 		}
+
 		counts[item]++
 	}
 
@@ -1284,10 +1364,12 @@ func evaluateNumericAssertion(assertion Assertion, actual string, opts RunOption
 		if err != nil {
 			return failResult(assertion, opts, "actual output could not be parsed as JSON or YAML", assertion.Path, actual, err.Error())
 		}
+
 		value, err := lookupPath(document, assertion.Path)
 		if err != nil {
 			return failResult(assertion, opts, "numeric path was not found", assertion.Path, actual, err.Error())
 		}
+
 		valueText = valueToString(value)
 	}
 
@@ -1301,19 +1383,23 @@ func evaluateNumericAssertion(assertion Assertion, actual string, opts RunOption
 		if !ok {
 			return failResult(assertion, opts, "numeric equals value was not numeric", valueToString(assertion.Equals), valueText, "")
 		}
+
 		tolerance := 0.0
 		if assertion.Tolerance != nil {
 			tolerance = *assertion.Tolerance
 		}
+
 		if math.Abs(value-expected) <= tolerance {
 			return passResult(assertion, opts, "numeric value was within tolerance")
 		}
+
 		return failResult(assertion, opts, "numeric value was outside tolerance", numericExpectationDescription(assertion), valueText, "")
 	}
 
 	if assertion.Min != nil && value < *assertion.Min {
 		return failResult(assertion, opts, "numeric value was below minimum", numericExpectationDescription(assertion), valueText, "")
 	}
+
 	if assertion.Max != nil && value > *assertion.Max {
 		return failResult(assertion, opts, "numeric value was above maximum", numericExpectationDescription(assertion), valueText, "")
 	}
@@ -1326,11 +1412,13 @@ func evaluateToolCallAssertion(assertion Assertion, workflow WorkflowTrace, opts
 	if name == "" && assertion.Pattern == "" {
 		return failResult(assertion, opts, "tool_called assertion is missing name, value, or pattern", "", "", "")
 	}
+
 	if err := validateWorkflowPattern(assertion.Pattern); err != nil {
 		return failResult(assertion, opts, "tool_called pattern is invalid", assertion.Pattern, "", err.Error())
 	}
 
 	wantExists := expectedExists(assertion)
+
 	for i := range workflow.ToolCalls {
 		call := workflow.ToolCalls[i]
 		if workflowStringMatches(call.Name, name, assertion.Pattern) &&
@@ -1339,6 +1427,7 @@ func evaluateToolCallAssertion(assertion Assertion, workflow WorkflowTrace, opts
 			if wantExists {
 				return passResult(assertion, opts, "required tool call was observed")
 			}
+
 			return failResult(assertion, opts, "forbidden tool call was observed", "absent", call.Name, "")
 		}
 	}
@@ -1354,6 +1443,7 @@ func workflowArgsMatch(actual, expected map[string]any) bool {
 	if len(expected) == 0 {
 		return true
 	}
+
 	if len(actual) == 0 {
 		return false
 	}
@@ -1373,11 +1463,13 @@ func evaluateFileTouchedAssertion(assertion Assertion, workflow WorkflowTrace, o
 	if path == "" && assertion.Pattern == "" {
 		return failResult(assertion, opts, "file_touched assertion is missing path, value, or pattern", "", "", "")
 	}
+
 	if err := validateWorkflowPattern(assertion.Pattern); err != nil {
 		return failResult(assertion, opts, "file_touched pattern is invalid", assertion.Pattern, "", err.Error())
 	}
 
 	wantExists := expectedExists(assertion)
+
 	for i := range workflow.Files {
 		file := workflow.Files[i]
 		if workflowPathMatches(file.Path, path, assertion.Pattern) &&
@@ -1386,6 +1478,7 @@ func evaluateFileTouchedAssertion(assertion Assertion, workflow WorkflowTrace, o
 			if wantExists {
 				return passResult(assertion, opts, "required file touch was observed")
 			}
+
 			return failResult(assertion, opts, "forbidden file touch was observed", "absent", file.Path, "")
 		}
 	}
@@ -1402,11 +1495,13 @@ func evaluateCommandRunAssertion(assertion Assertion, workflow WorkflowTrace, op
 	if command == "" && assertion.Pattern == "" {
 		return failResult(assertion, opts, "command_run assertion is missing command, value, or pattern", "", "", "")
 	}
+
 	if err := validateWorkflowPattern(assertion.Pattern); err != nil {
 		return failResult(assertion, opts, "command_run pattern is invalid", assertion.Pattern, "", err.Error())
 	}
 
 	wantExists := expectedExists(assertion)
+
 	for i := range workflow.Commands {
 		run := workflow.Commands[i]
 		if !workflowCommandMatches(run.Command, command, assertion.Pattern) ||
@@ -1418,6 +1513,7 @@ func evaluateCommandRunAssertion(assertion Assertion, workflow WorkflowTrace, op
 		if wantExists {
 			return passResult(assertion, opts, "required command run was observed")
 		}
+
 		return failResult(assertion, opts, "forbidden command run was observed", "absent", run.Command, "")
 	}
 
@@ -1436,6 +1532,7 @@ func evaluateGatePassedAssertion(assertion Assertion, workflow WorkflowTrace, op
 
 	wantExists := expectedExists(assertion)
 	matching := WorkflowTrace{}
+
 	for i := range workflow.Gates {
 		gate := workflow.Gates[i]
 		if !workflowNameMatches(gate.Name, name) || !workflowStatusMatches(gate.Status, assertion.Status) {
@@ -1443,10 +1540,12 @@ func evaluateGatePassedAssertion(assertion Assertion, workflow WorkflowTrace, op
 		}
 
 		matching.Gates = append(matching.Gates, gate)
+
 		passed := gatePassed(gate)
 		if wantExists && passed {
 			return passResult(assertion, opts, "required gate passed")
 		}
+
 		if passed {
 			return failResult(assertion, opts, "forbidden gate passed", "not passed", gate.Name, "")
 		}
@@ -1468,11 +1567,13 @@ func evaluateArtifactProducedAssertion(assertion Assertion, workflow WorkflowTra
 	if path == "" && assertion.Pattern == "" {
 		return failResult(assertion, opts, "artifact_produced assertion is missing path, value, or pattern", "", "", "")
 	}
+
 	if err := validateWorkflowPattern(assertion.Pattern); err != nil {
 		return failResult(assertion, opts, "artifact_produced pattern is invalid", assertion.Pattern, "", err.Error())
 	}
 
 	wantExists := expectedExists(assertion)
+
 	for i := range workflow.Artifacts {
 		artifact := workflow.Artifacts[i]
 		if !workflowPathMatches(artifact.Path, path, assertion.Pattern) ||
@@ -1484,6 +1585,7 @@ func evaluateArtifactProducedAssertion(assertion Assertion, workflow WorkflowTra
 		if wantExists {
 			return passResult(assertion, opts, "required artifact production was observed")
 		}
+
 		return failResult(assertion, opts, "forbidden artifact production was observed", "absent", artifact.Path, "")
 	}
 
@@ -1498,13 +1600,16 @@ func observedToolCalls(workflow WorkflowTrace) string {
 	parts := make([]string, 0, len(workflow.ToolCalls))
 	for i := range workflow.ToolCalls {
 		call := workflow.ToolCalls[i]
+
 		part := call.Name
 		if call.Status != "" {
 			part += " status=" + call.Status
 		}
+
 		if len(call.Args) > 0 {
 			part += " args=" + valueToString(call.Args)
 		}
+
 		parts = append(parts, strings.TrimSpace(part))
 	}
 
@@ -1515,13 +1620,16 @@ func observedFiles(workflow WorkflowTrace) string {
 	parts := make([]string, 0, len(workflow.Files))
 	for i := range workflow.Files {
 		file := workflow.Files[i]
+
 		part := file.Path
 		if file.Action != "" {
 			part += " action=" + file.Action
 		}
+
 		if file.Status != "" {
 			part += " status=" + file.Status
 		}
+
 		parts = append(parts, strings.TrimSpace(part))
 	}
 
@@ -1532,13 +1640,16 @@ func observedCommands(workflow WorkflowTrace) string {
 	parts := make([]string, 0, len(workflow.Commands))
 	for i := range workflow.Commands {
 		command := workflow.Commands[i]
+
 		part := command.Command
 		if command.Status != "" {
 			part += " status=" + command.Status
 		}
+
 		if command.ExitCode != nil {
 			part += " exit_code=" + strconv.Itoa(*command.ExitCode)
 		}
+
 		parts = append(parts, strings.TrimSpace(part))
 	}
 
@@ -1549,13 +1660,16 @@ func observedGates(workflow WorkflowTrace) string {
 	parts := make([]string, 0, len(workflow.Gates))
 	for i := range workflow.Gates {
 		gate := workflow.Gates[i]
+
 		part := gate.Name
 		if gate.Status != "" {
 			part += " status=" + gate.Status
 		}
+
 		if gate.Passed != nil {
 			part += " passed=" + strconv.FormatBool(*gate.Passed)
 		}
+
 		parts = append(parts, strings.TrimSpace(part))
 	}
 
@@ -1566,13 +1680,16 @@ func observedArtifacts(workflow WorkflowTrace) string {
 	parts := make([]string, 0, len(workflow.Artifacts))
 	for i := range workflow.Artifacts {
 		artifact := workflow.Artifacts[i]
+
 		part := artifact.Path
 		if artifact.Kind != "" {
 			part += " kind=" + artifact.Kind
 		}
+
 		if artifact.Status != "" {
 			part += " status=" + artifact.Status
 		}
+
 		parts = append(parts, strings.TrimSpace(part))
 	}
 
@@ -1588,9 +1705,11 @@ func evaluateJudgeAssertion(assertion Assertion, opts RunOptions) AssertionResul
 	if decision == "" {
 		return withJudgeDecision(failResult(assertion, opts, "judge_decision is missing decision", expectedJudgeDecision(assertion), "", ""), *assertion.Judge)
 	}
+
 	if strings.TrimSpace(assertion.Judge.InputRef) == "" || strings.TrimSpace(assertion.Judge.OutputRef) == "" {
 		return withJudgeDecision(failResult(assertion, opts, "judge_decision must record input_ref and output_ref for replay", expectedJudgeDecision(assertion), decision, ""), *assertion.Judge)
 	}
+
 	if strings.TrimSpace(assertion.Judge.RubricVersion) == "" && strings.TrimSpace(assertion.Judge.Rubric) == "" {
 		return withJudgeDecision(failResult(assertion, opts, "judge_decision must record rubric or rubric_version", expectedJudgeDecision(assertion), decision, ""), *assertion.Judge)
 	}
@@ -1639,9 +1758,11 @@ func validateWorkflowPattern(pattern string) error {
 		return nil
 	}
 
-	_, err := regexp.Compile(pattern)
+	if _, err := regexp.Compile(pattern); err != nil {
+		return fmt.Errorf("compile workflow pattern: %w", err)
+	}
 
-	return err
+	return nil
 }
 
 func workflowNameMatches(actual, expected string) bool {
@@ -1693,6 +1814,7 @@ func workflowExitCodeMatches(actual, expected *int) bool {
 	if expected == nil {
 		return true
 	}
+
 	if actual == nil {
 		return false
 	}
@@ -1727,17 +1849,21 @@ func judgeEvidence(decision JudgeDecision) string {
 	if decision.Judge != "" {
 		parts = append(parts, "judge="+decision.Judge)
 	}
+
 	if decision.Model != "" {
 		parts = append(parts, "model="+decision.Model)
 	}
+
 	if decision.RubricVersion != "" {
 		parts = append(parts, "rubric_version="+decision.RubricVersion)
 	} else if decision.Rubric != "" {
 		parts = append(parts, "rubric="+decision.Rubric)
 	}
+
 	if decision.InputRef != "" {
 		parts = append(parts, "input_ref="+decision.InputRef)
 	}
+
 	if decision.OutputRef != "" {
 		parts = append(parts, "output_ref="+decision.OutputRef)
 	}
@@ -1757,6 +1883,7 @@ func evaluateArtifactAssertion(assertion Assertion, opts RunOptions) AssertionRe
 
 	path := resolveSuitePath(opts.ArtifactRoot, assertion.Path)
 	_, err := os.Stat(path)
+
 	exists := err == nil
 	if err != nil && !os.IsNotExist(err) {
 		return failResult(assertion, opts, "artifact could not be inspected", strconv.FormatBool(wantExists), path, err.Error())
@@ -1766,12 +1893,14 @@ func evaluateArtifactAssertion(assertion Assertion, opts RunOptions) AssertionRe
 		if exists {
 			return passResult(assertion, opts, "artifact exists")
 		}
+
 		return passResult(assertion, opts, "artifact is absent as expected")
 	}
 
 	if wantExists {
 		return failResult(assertion, opts, "required artifact was missing", "exists", path, "")
 	}
+
 	return failResult(assertion, opts, "artifact existed but should be absent", "absent", path, "")
 }
 
@@ -1784,10 +1913,12 @@ func evaluateExitCodeAssertion(assertion Assertion, opts RunOptions) AssertionRe
 	if assertion.Equals == nil {
 		expected, ok = valueInt(assertion.Value)
 	}
+
 	if assertion.ExitCode != nil {
 		expected = *assertion.ExitCode
 		ok = true
 	}
+
 	if !ok {
 		return failResult(assertion, opts, "exit_code assertion is missing numeric equals/value", "", strconv.Itoa(*opts.ExitCode), "")
 	}
@@ -1834,6 +1965,7 @@ func resolveSuitePath(root, path string) string {
 	if filepath.IsAbs(path) || root == "" {
 		return path
 	}
+
 	return filepath.Join(root, path)
 }
 
@@ -1857,7 +1989,7 @@ func decodeJSONValue(src string) (any, error) {
 
 	var value any
 	if err := decoder.Decode(&value); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("decode JSON value: %w", err)
 	}
 
 	var extra any
@@ -1865,6 +1997,7 @@ func decodeJSONValue(src string) (any, error) {
 		if err == nil {
 			return nil, errors.New("unexpected trailing JSON value")
 		}
+
 		return nil, fmt.Errorf("decode trailing JSON: %w", err)
 	}
 
@@ -1874,7 +2007,7 @@ func decodeJSONValue(src string) (any, error) {
 func decodeYAMLValue(src string) (any, error) {
 	var value any
 	if err := yaml.Unmarshal([]byte(src), &value); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("decode YAML value: %w", err)
 	}
 
 	return normalizeValue(value), nil
@@ -1887,17 +2020,20 @@ func normalizeValue(value any) any {
 		for key, child := range typed {
 			normalized[key] = normalizeValue(child)
 		}
+
 		return normalized
 	case map[any]any:
 		normalized := make(map[string]any, len(typed))
 		for key, child := range typed {
 			normalized[fmt.Sprint(key)] = normalizeValue(child)
 		}
+
 		return normalized
 	case []any:
 		for i := range typed {
 			typed[i] = normalizeValue(typed[i])
 		}
+
 		return typed
 	default:
 		return value
@@ -1916,16 +2052,20 @@ func lookupPath(document any, path string) (any, error) {
 	}
 
 	current := document
+
 	for _, token := range tokens {
 		if token.index != nil {
 			items, ok := current.([]any)
 			if !ok {
 				return nil, fmt.Errorf("path segment [%d] found non-array %T", *token.index, current)
 			}
+
 			if *token.index < 0 || *token.index >= len(items) {
 				return nil, fmt.Errorf("array index %d out of range", *token.index)
 			}
+
 			current = items[*token.index]
+
 			continue
 		}
 
@@ -1933,10 +2073,12 @@ func lookupPath(document any, path string) (any, error) {
 		if !ok {
 			return nil, fmt.Errorf("path segment %q found non-object %T", token.key, current)
 		}
+
 		value, ok := object[token.key]
 		if !ok {
 			return nil, fmt.Errorf("object key %q not found", token.key)
 		}
+
 		current = value
 	}
 
@@ -1948,10 +2090,12 @@ func parsePath(path string) ([]pathToken, error) {
 	if path == "" || path == "$" || path == "." {
 		return nil, nil
 	}
+
 	path = strings.TrimPrefix(path, "$")
 	path = strings.TrimPrefix(path, ".")
 
 	var tokens []pathToken
+
 	for path != "" {
 		switch {
 		case path[0] == '.':
@@ -1968,6 +2112,7 @@ func parsePath(path string) ([]pathToken, error) {
 				if err != nil {
 					return nil, err
 				}
+
 				tokens = append(tokens, pathToken{key: key})
 				path = path[end+1:]
 
@@ -1986,13 +2131,16 @@ func parsePath(path string) ([]pathToken, error) {
 			if dot := strings.IndexByte(path, '.'); dot >= 0 && dot < end {
 				end = dot
 			}
+
 			if bracket := strings.IndexByte(path, '['); bracket >= 0 && bracket < end {
 				end = bracket
 			}
+
 			key := strings.TrimSpace(path[:end])
 			if key == "" {
 				return nil, fmt.Errorf("empty object key in path")
 			}
+
 			tokens = append(tokens, pathToken{key: key})
 			path = path[end:]
 		}
@@ -2069,6 +2217,7 @@ func validateSchema(value any, schema any, path string) []string {
 	if _, exists := schemaMap["properties"]; exists && !propertiesOK {
 		failures = append(failures, path+": properties must be an object")
 	}
+
 	if propertiesOK {
 		if !objectOK {
 			failures = append(failures, path+": properties need an object")
@@ -2128,6 +2277,7 @@ func schemaEnumValues(value any) ([]any, bool) {
 	if values, ok := value.([]any); ok {
 		return values, true
 	}
+
 	if value == nil {
 		return nil, false
 	}
@@ -2147,6 +2297,7 @@ func schemaEnumValues(value any) ([]any, bool) {
 
 func validateSchemaNumericBounds(value any, schemaMap map[string]any, path string) []string {
 	number, numberOK := valueFloat(value)
+
 	var failures []string
 
 	if minimum, ok := valueFloat(schemaMap["minimum"]); ok {
@@ -2171,6 +2322,7 @@ func validateSchemaNumericBounds(value any, schemaMap map[string]any, path strin
 func validateSchemaStringBounds(value any, schemaMap map[string]any, path string) []string {
 	text, textOK := value.(string)
 	length := len([]rune(text))
+
 	var failures []string
 
 	if minLength, ok := valueInt(schemaMap["minLength"]); ok {
@@ -2217,6 +2369,7 @@ func validateSchemaStringPattern(value any, schemaMap map[string]any, path strin
 
 func validateSchemaArrayBounds(value any, schemaMap map[string]any, path string) []string {
 	items, itemsOK := value.([]any)
+
 	var failures []string
 
 	if minItems, ok := valueInt(schemaMap["minItems"]); ok {
@@ -2249,6 +2402,7 @@ func schemaTypeMatches(value any, typeSpec any) bool {
 				return true
 			}
 		}
+
 		return false
 	}
 
@@ -2312,8 +2466,10 @@ func stringSlice(value any) ([]string, bool) {
 			if !ok {
 				return nil, false
 			}
+
 			out = append(out, text)
 		}
+
 		return out, true
 	case string:
 		return []string{typed}, true
@@ -2381,6 +2537,7 @@ func valueInt(value any) (int, bool) {
 		if math.Trunc(typed) != typed {
 			return 0, false
 		}
+
 		return int(typed), true
 	case json.Number:
 		parsed, err := typed.Int64()
@@ -2405,6 +2562,7 @@ func valueToString(value any) string {
 		if err == nil {
 			return string(data)
 		}
+
 		return fmt.Sprint(typed)
 	}
 }
@@ -2414,14 +2572,18 @@ func numericExpectationDescription(assertion Assertion) string {
 	if assertion.Equals != nil {
 		parts = append(parts, "equals="+valueToString(assertion.Equals))
 	}
+
 	if assertion.Tolerance != nil {
 		parts = append(parts, "tolerance="+strconv.FormatFloat(*assertion.Tolerance, 'f', -1, 64))
 	}
+
 	if assertion.Min != nil {
 		parts = append(parts, "min="+strconv.FormatFloat(*assertion.Min, 'f', -1, 64))
 	}
+
 	if assertion.Max != nil {
 		parts = append(parts, "max="+strconv.FormatFloat(*assertion.Max, 'f', -1, 64))
 	}
+
 	return strings.Join(parts, " ")
 }

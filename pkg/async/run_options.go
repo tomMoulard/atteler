@@ -1,4 +1,4 @@
-//nolint:wsl_v5,modernize // Ledger orchestration keeps related cancellation and persistence steps together.
+//nolint:modernize // Ledger orchestration keeps related cancellation and persistence steps together.
 package async
 
 import (
@@ -207,6 +207,7 @@ func (p *Plan) RunDetailedWithOptions(ctx context.Context, run DetailedTaskRunne
 	opts = normalizeRunOptions(opts, len(p.tasks))
 	batches := p.ReadyBatches()
 	ledgerTasks := applyTaskDefaults(p.Tasks(), opts)
+
 	ledger, err := openRunLedger(opts, ledgerTasks)
 	if err != nil {
 		return nil, err
@@ -228,6 +229,7 @@ func (p *Plan) RunDetailedWithOptions(ctx context.Context, run DetailedTaskRunne
 
 		batch = applyTaskDefaults(batch, opts)
 		waveResults := runBatchWithOptions(ctx, wave, batch, run, opts, budget, ledger, stableResumed)
+
 		results = append(results, waveResults...)
 		for i := range waveResults {
 			if waveResults[i].Resumed {
@@ -264,8 +266,10 @@ func recordRemainingWavesCanceledBeforeStart(
 	err error,
 ) []TaskResult {
 	results := make([]TaskResult, 0)
+
 	for wave := startWave; wave < len(batches); wave++ {
 		batch := applyTaskDefaults(batches[wave], opts)
+
 		waveResults := make([]TaskResult, len(batch))
 		for i := range batch {
 			recordTaskCanceledBeforeStart(wave, i, batch[i], waveResults, ledger, opts, err)
@@ -290,8 +294,10 @@ func recordRemainingWavesDeniedAfterFailure(
 
 	err := fmt.Errorf("upstream wave halted after task %q %s: %s", failed.Task.ID, taskRunErrorStatus(failed.Status), failed.Error)
 	results := make([]TaskResult, 0)
+
 	for wave := startWave; wave < len(batches); wave++ {
 		batch := applyTaskDefaults(batches[wave], opts)
+
 		waveResults := make([]TaskResult, len(batch))
 		for i := range batch {
 			recordTaskDeniedBeforeStart(wave, i, batch[i], waveResults, ledger, opts, err)
@@ -334,14 +340,17 @@ func runBatchWithOptions(
 ) []TaskResult {
 	results := make([]TaskResult, len(batch))
 	skipped := seedResumedTaskResults(results, wave, batch, ledger, opts, stableResumed)
+
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 
 	jobs := make(chan int)
+
 	var wg sync.WaitGroup
 
 	for range opts.MaxConcurrency {
 		wg.Add(1)
+
 		go func() {
 			defer wg.Done()
 
@@ -352,6 +361,7 @@ func runBatchWithOptions(
 				}
 
 				result := runTaskWithRetries(ctx, wave, index, batch[index], run, opts, budget, ledger)
+
 				results[index] = result
 				if result.Error != "" && (opts.CancelOnFailure || result.Status == StatusBudgetExhausted || result.Status == StatusDenied) {
 					cancel(taskSiblingCancelCause(result))
@@ -455,6 +465,7 @@ func runTaskWithRetries(
 	ledger *runLedgerStore,
 ) TaskResult {
 	maxAttempts := opts.RetryPolicy.MaxAttempts
+
 	var last TaskResult
 
 	for attempt := 1; attempt <= maxAttempts; attempt++ {
@@ -491,6 +502,7 @@ func runTaskWithRetries(
 		}
 
 		admission := admissionForTask(wave, order, task, attempt, true, nil, ledger, opts)
+
 		admitErr := ledger.recordAdmission(admission)
 		if admitErr != nil {
 			admissionErr := fmt.Errorf("async: task %q admission failed: %w", task.ID, admitErr)
@@ -502,10 +514,12 @@ func runTaskWithRetries(
 		}
 
 		attemptCtx := ctx
+
 		var cancel context.CancelFunc = func() {}
 		if opts.Timeout > 0 {
 			attemptCtx, cancel = context.WithTimeout(ctx, opts.Timeout)
 		}
+
 		attemptCtx = withRunRemainingOutputBudget(attemptCtx, budget)
 
 		startedClock := time.Now()
@@ -528,24 +542,30 @@ func runTaskWithRetries(
 		attemptErr := attemptCtx.Err()
 		parentErr := ctx.Err()
 		timeoutExceeded := opts.Timeout > 0 && duration >= opts.Timeout
+
 		cancel()
 
 		status := taskStatusForAttempt(attemptErr, parentErr, err, timeoutExceeded)
 		err = taskErrorForStatus(attemptCtx, ctx, status, err)
 		reserved := usage
+
 		usage = mergeTaskUsage(usage, out)
 		if budgetErr := budget.recordActual(reserved, usage); budgetErr != nil {
 			status = StatusBudgetExhausted
 			err = errors.Join(err, budgetErr)
 		}
+
 		status, err = taskStatusAfterRunnerBudgetExhaustion(status, err, out)
 		stopID := ""
+
 		if taskStatusNeedsStopReceipt(status) {
 			receipt := stopReceiptForTask(wave, order, task, attempt, admission.AdmissionID, status, err, ledger)
 			stopID = receipt.StopID
 			ignoreRunLedgerError(ledger.recordStopReceipt(receipt))
 		}
+
 		transcriptPath := ledger.writeTranscript(task.ID, attempt, out, err)
+
 		attemptRecord := TaskAttempt{
 			StartedAt:      started,
 			FinishedAt:     finished,
@@ -567,6 +587,7 @@ func runTaskWithRetries(
 		if err != nil {
 			attemptRecord.Error = err.Error()
 		}
+
 		ignoreRunLedgerError(ledger.finishAttempt(attemptIndex, attemptRecord))
 
 		last = TaskResult{
@@ -605,6 +626,7 @@ func runTaskWithRetries(
 			ignoreRunLedgerError(ledger.recordAdmission(admission))
 			last = taskResultFromError(wave, order, task, ledger, StatusCanceled, attempt, err)
 			last.AdmissionID = admission.AdmissionID
+
 			break
 		}
 	}
@@ -759,6 +781,7 @@ func admissionForTask(
 	opts RunOptions,
 ) Admission {
 	now := time.Now().UTC()
+
 	admission := Admission{
 		RecordedAt:        now,
 		AdmissionID:       "admission-" + newRunID(now),
@@ -799,6 +822,7 @@ func stopReceiptForTask(
 	ledger *runLedgerStore,
 ) StopReceipt {
 	now := time.Now().UTC()
+
 	receipt := StopReceipt{
 		RecordedAt:  now,
 		StopID:      "stop-" + newRunID(now),
@@ -848,6 +872,7 @@ func seedResumedTaskResults(
 		result.LedgerPath = ledger.path()
 		results[i] = result
 		skipped[i] = true
+
 		ignoreRunLedgerError(ledger.recordResult(result))
 	}
 
@@ -927,6 +952,7 @@ func applyTaskDefaults(tasks []Task, opts RunOptions) []Task {
 
 func taskWorkspaceID(parentWorkspaceID, taskID string) string {
 	parentWorkspaceID = strings.TrimSpace(parentWorkspaceID)
+
 	taskID = strings.TrimSpace(taskID)
 	if parentWorkspaceID == "" {
 		return taskID
@@ -941,6 +967,7 @@ func taskWorkspaceID(parentWorkspaceID, taskID string) string {
 
 func validateRunAllowedWriteScope(childScope, parentScope string) error {
 	childScope = strings.TrimSpace(childScope)
+
 	parentScope = strings.TrimSpace(parentScope)
 	if childScope == "" || parentScope == "" {
 		return nil
@@ -975,6 +1002,7 @@ func resolveRunAllowedWriteScopePath(path string) (string, error) {
 	}
 
 	clean := filepath.Clean(abs)
+
 	resolved, err := filepath.EvalSymlinks(clean)
 	if err == nil {
 		return filepath.Clean(resolved), nil
@@ -1024,6 +1052,7 @@ func estimateRunPromptTokens(prompt string) int {
 	}
 
 	words := len(strings.Fields(prompt))
+
 	bytesEstimate := (len(prompt) + 3) / 4
 	if bytesEstimate > words {
 		return bytesEstimate
@@ -1058,6 +1087,7 @@ func OutputByteLimit(ctx context.Context) int64 {
 	}
 
 	value := ctx.Value(outputByteLimitContextKey{})
+
 	remaining, ok := value.(int64)
 	if !ok || remaining <= 0 {
 		return 0
@@ -1207,6 +1237,7 @@ func openRunLedger(opts RunOptions, tasks []Task) (*runLedgerStore, error) {
 	}
 
 	ledger := Ledger{}
+
 	if opts.Resume {
 		loaded, err := loadRunLedger(path)
 		if err != nil {
@@ -1231,6 +1262,7 @@ func openRunLedger(opts RunOptions, tasks []Task) (*runLedgerStore, error) {
 
 	ledger.UpdatedAt = now
 	ledger.Options = opts
+
 	ledger.Tasks = append([]Task(nil), tasks...)
 
 	store := &runLedgerStore{pathTo: path, ledger: ledger}
@@ -1270,6 +1302,7 @@ func recoverRunningTaskAttempts(ledger *Ledger, now time.Time) {
 		}
 
 		ledger.Attempts[i].Status = StatusCanceled
+
 		ledger.Attempts[i].FinishedAt = now
 		if !ledger.Attempts[i].StartedAt.IsZero() {
 			ledger.Attempts[i].Duration = now.Sub(ledger.Attempts[i].StartedAt)
@@ -1344,12 +1377,15 @@ func (s *runLedgerStore) succeeded(task Task) (TaskResult, bool) {
 	}
 
 	var latest TaskResult
+
 	found := false
+
 	for i := len(s.ledger.Results) - 1; i >= 0; i-- {
 		result := s.ledger.Results[i]
 		if sameTaskForResume(result.Task, task) {
 			latest = result
 			found = true
+
 			break
 		}
 	}
@@ -1421,6 +1457,7 @@ func sameWorkspaceForResume(previous, current, childID string) bool {
 	previous = strings.TrimSpace(previous)
 	current = strings.TrimSpace(current)
 	childID = strings.TrimSpace(childID)
+
 	if previous == current {
 		return true
 	}
@@ -1555,6 +1592,7 @@ func (s *runLedgerStore) writeTranscript(id string, attempt int, out TaskRunOutp
 	}
 
 	path := filepath.Join(dir, safeRunFileName(id)+fmt.Sprintf("-attempt-%d-%s.txt", attempt, newRunID(time.Now().UTC())))
+
 	var b strings.Builder
 	if out.Stdout != "" {
 		fmt.Fprintf(&b, "# stdout\n%s\n", out.Stdout)
@@ -1623,6 +1661,7 @@ func (s *runLedgerStore) saveLocked() error {
 	}
 
 	data = append(data, '\n')
+
 	tmp, err := os.CreateTemp(filepath.Dir(s.pathTo), ".ledger-*.json")
 	if err != nil {
 		return s.rememberLocked(fmt.Errorf("async: create ledger temp: %w", err))
@@ -1663,6 +1702,7 @@ func safeRunFileName(value string) string {
 	}
 
 	var b strings.Builder
+
 	for _, r := range value {
 		switch {
 		case r >= 'a' && r <= 'z':

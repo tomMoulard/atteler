@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Existing tests and query builders use compact assertion/evidence blocks.
 package codeintel
 
 import (
@@ -287,6 +286,7 @@ func TestIndexDir_LoadsSemanticDefinitionsReferencesImportsAndImpact(t *testing.
 	require.NotEmpty(t, idx.FindCallers("Box.Get"))
 	useDefinitions := idx.FindDefinitions("Use")
 	require.Len(t, useDefinitions, 1)
+
 	testUseReferences := referencesWhere(idx.FindReferences("Use"), func(reference Reference) bool {
 		return strings.HasSuffix(reference.File, "api_test.go")
 	})
@@ -309,7 +309,9 @@ func TestIndexDir_LoadsSemanticDefinitionsReferencesImportsAndImpact(t *testing.
 	fileNode := fileNodeID(apiFile)
 	neighbors := idx.Graph.NeighborsWithEvidence(fileNode)
 	require.NotEmpty(t, neighbors)
+
 	var sawImportEvidence bool
+
 	for _, neighbor := range neighbors {
 		for _, evidence := range neighbor.Evidence {
 			if evidence.Kind == "imports" && len(evidence.Provenance) > 0 && evidence.Provenance[0].Source == "parser:import" {
@@ -317,6 +319,7 @@ func TestIndexDir_LoadsSemanticDefinitionsReferencesImportsAndImpact(t *testing.
 			}
 		}
 	}
+
 	require.True(t, sawImportEvidence, "expected import graph evidence for %s", apiFile)
 	require.Contains(t, relationshipKinds(idx.Graph.Relationships()), "resolves_to")
 	require.Contains(t, relationshipKinds(idx.Graph.Relationships()), "imports_package")
@@ -488,6 +491,7 @@ def run():
 	require.Len(t, first.Query(Query{Kind: QueryDefinitions, Name: "Worker", Language: LanguagePython}).Definitions, 1)
 	require.Len(t, first.Query(Query{Kind: QueryFiles, File: "worker.py", Language: LanguagePython}).Files, 1)
 	require.Len(t, first.Query(Query{Kind: QueryRelationships, RelationshipKind: "imports", Language: LanguagePython}).Relationships, 1)
+
 	firstSnapshot, ok, err := readPersistedWorkspaceIndex(cachePath)
 	require.NoError(t, err)
 	require.True(t, ok)
@@ -521,6 +525,7 @@ def changed():
 	require.Zero(t, fourth.Stats.FilesScanned)
 	require.Equal(t, 1, fourth.Stats.FilesDeleted)
 	require.Empty(t, fourth.Query(Query{Kind: QueryDefinitions, Language: LanguagePython}).Definitions)
+
 	fourthSnapshot, ok, err := readPersistedWorkspaceIndex(cachePath)
 	require.NoError(t, err)
 	require.True(t, ok)
@@ -610,6 +615,7 @@ func TestWorkspaceIndexer_RecordsAndInvalidatesPythonParseDiagnostics(t *testing
 
 	broken, err := indexer.IndexDirContext(t.Context(), dir)
 	require.NoError(t, err)
+
 	diagnostics := broken.Query(Query{Kind: QueryDiagnostics, Language: LanguagePython}).Diagnostics
 	require.Len(t, diagnostics, 1)
 	assert.Equal(t, pythonFile, diagnostics[0].File)
@@ -693,6 +699,7 @@ func GoThing() {}
 
 	goDefinitions := index.Query(Query{Kind: QueryDefinitions, Name: "GoThing", Language: LanguageGo}).Definitions
 	pythonDefinitions := index.Query(Query{Kind: QueryDefinitions, Name: "helper", Language: LanguagePython}).Definitions
+
 	require.Len(t, goDefinitions, 1)
 	require.Len(t, pythonDefinitions, 1)
 	assert.Equal(t, goFile, goDefinitions[0].File)
@@ -734,6 +741,7 @@ func GoThing() {}
 	writeTextFile(t, dir, "tools.py", `def changed():
 	return "changed"
 `)
+
 	errGoLoaderCalled := errors.New("go loader should not run for a python-only change")
 	secondIndexer := NewWorkspaceIndexer(WorkspaceIndexOptions{CachePath: cachePath, Go: opts})
 	secondIndexer.goLoader = func(*Indexer, string, IndexOptions, workspaceIndexRequest) (Index, error) {
@@ -915,6 +923,7 @@ func TestIndexQuery_BuildsModelFallbackFromGoSemanticFields(t *testing.T) {
 	graph := codegraph.NewEvidence()
 	fileRange := SourceRange{File: "runner.go", StartLine: 1, StartColumn: 1, EndLine: 3, EndColumn: 1}
 	definitionRange := SourceRange{File: "runner.go", StartLine: 3, StartColumn: 6, EndLine: 3, EndColumn: 9}
+
 	graph.AddNode(codegraph.Node{ID: "file:runner.go", Kind: "file", Name: "runner.go"})
 	graph.AddNode(codegraph.Node{ID: "decl:go:runner:Run", Kind: "declaration", Name: "Run"})
 	graph.AddRelationship(codegraph.Relationship{
@@ -1045,6 +1054,7 @@ func declarationQualifiedNames(declarations []Declaration) []string {
 		if declarations[i].Receiver != "" {
 			name = declarations[i].Receiver + "." + name
 		}
+
 		out = append(out, name)
 	}
 
@@ -1053,6 +1063,7 @@ func declarationQualifiedNames(declarations []Declaration) []string {
 
 func exportRelationships(edges []codegraph.Relationship) []codegraph.Relationship {
 	var out []codegraph.Relationship
+
 	for i := range edges {
 		if edges[i].Kind == "exports" {
 			out = append(out, edges[i])
@@ -1101,6 +1112,7 @@ func callTargets(edges []CallEdge) []string {
 
 func sourceFilesWhere(files []SourceFile, keep func(SourceFile) bool) []SourceFile {
 	var out []SourceFile
+
 	for i := range files {
 		if keep(files[i]) {
 			out = append(out, files[i])
@@ -1112,6 +1124,7 @@ func sourceFilesWhere(files []SourceFile, keep func(SourceFile) bool) []SourceFi
 
 func referencesWhere(references []Reference, keep func(Reference) bool) []Reference {
 	var out []Reference
+
 	for i := range references {
 		if keep(references[i]) {
 			out = append(out, references[i])
@@ -1143,6 +1156,7 @@ func codeRelationshipsSorted(relationships []CodeRelationship) bool {
 
 func relationshipWhere(relationships []CodeRelationship, keep func(CodeRelationship) bool) []CodeRelationship {
 	var out []CodeRelationship
+
 	for i := range relationships {
 		if keep(relationships[i]) {
 			out = append(out, relationships[i])

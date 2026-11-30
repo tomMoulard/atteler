@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // The integration-style review-fix test keeps git setup and artifact assertions grouped.
 package main
 
 import (
@@ -46,6 +45,7 @@ func TestRunReviewFix_AppliesSuggestedDiffAndWritesArtifacts(t *testing.T) { //n
 	runs, err := filepath.Glob(filepath.Join(root, ".atteler", "runs", "review-fix", "*"))
 	require.NoError(t, err)
 	require.Len(t, runs, 1)
+
 	for _, name := range []string{"findings.input.json", "fix-plan.md", "changes.md", "validation.log", "patch.diff", "run.json"} {
 		require.FileExists(t, filepath.Join(runs[0], name))
 	}
@@ -92,6 +92,7 @@ func TestRunReviewFix_WritesValidationFailureArtifacts(t *testing.T) { //nolint:
 
 	runData, err := os.ReadFile(filepath.Join(runs[0], "run.json"))
 	require.NoError(t, err)
+
 	var record reviewfix.RunRecord
 	require.NoError(t, json.Unmarshal(runData, &record))
 	require.Len(t, record.Validation, 1)
@@ -136,6 +137,7 @@ func TestRunReviewFix_PatchArtifactSkipsPreexistingUnrelatedChanges(t *testing.T
 
 	runData, err := os.ReadFile(filepath.Join(runs[0], "run.json"))
 	require.NoError(t, err)
+
 	var record reviewfix.RunRecord
 	require.NoError(t, json.Unmarshal(runData, &record))
 	assert.NotContains(t, record.ChangedFiles, reviewfix.ChangedFile{Status: "M", Path: "unrelated.txt"})
@@ -169,6 +171,7 @@ func TestRunReviewFixStateful_FinalizesPreservedWorktree(t *testing.T) { //nolin
 	}
 
 	var runErr error
+
 	stderr := captureStderr(t, func() {
 		_ = captureStdoutForStateDiagnostics(t, func() {
 			runErr = runReviewFixStateful(t.Context(), state, reviewFixCommandInput{From: "review.json", Worktree: true})

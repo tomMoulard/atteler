@@ -1,7 +1,5 @@
 // Package reviewfix turns review findings into deterministic repair plans and
 // auditable local artifacts for the `atteler review fix` workflow.
-//
-//nolint:wsl_v5 // Review-fix planning/reporting keeps adjacent artifact-building steps grouped for readability.
 package reviewfix
 
 import (
@@ -203,6 +201,7 @@ func NormalizeFindings(raw []byte) ([]Finding, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	if len(findings) == 0 {
 		return nil, errors.New("review fix: no findings found in input")
 	}
@@ -240,6 +239,7 @@ func collectFindingArray(values []any, parentSource string) ([]Finding, error) {
 		if err != nil {
 			return nil, err
 		}
+
 		if ok {
 			findings = append(findings, nested...)
 			continue
@@ -261,6 +261,7 @@ func collectFindingObject(object map[string]any, parentSource string) ([]Finding
 	if err != nil {
 		return nil, err
 	}
+
 	if ok {
 		return nested, nil
 	}
@@ -302,6 +303,7 @@ func nestedFindingCollection(object map[string]any, parentSource string) ([]Find
 	if len(all) > 0 {
 		return all, true, nil
 	}
+
 	if sawNested {
 		return nil, true, nil
 	}
@@ -311,7 +313,9 @@ func nestedFindingCollection(object map[string]any, parentSource string) ([]Find
 
 func collectNestedFindingKeys(object map[string]any, source string, keys []string) ([]Finding, bool, error) {
 	var all []Finding
+
 	sawNested := false
+
 	for _, key := range keys {
 		nested, ok := object[key]
 		if !ok {
@@ -319,6 +323,7 @@ func collectNestedFindingKeys(object map[string]any, source string, keys []strin
 		}
 
 		sawNested = true
+
 		if nested == nil {
 			continue
 		}
@@ -357,6 +362,7 @@ func parseFindingObject(object map[string]any, parentSource string, index int) (
 	if finding.EndLine == 0 && finding.Line > 0 {
 		finding.EndLine = finding.Line
 	}
+
 	if finding.ID == "" {
 		finding.ID = generatedFindingID(finding, index)
 	}
@@ -375,6 +381,7 @@ func fieldValue(object map[string]any, keys ...string) (any, bool) {
 	for key, value := range object {
 		lower[strings.ToLower(key)] = value
 	}
+
 	for _, key := range keys {
 		if value, ok := lower[strings.ToLower(key)]; ok {
 			return value, true
@@ -613,9 +620,11 @@ func addCursorGuidancePaths(ctx context.Context, collector *guidancePathCollecto
 			if err != nil {
 				return err
 			}
+
 			if ctxErr := ctx.Err(); ctxErr != nil {
 				return fmt.Errorf("review fix: context done while scanning cursor rules: %w", ctxErr)
 			}
+
 			if entry.IsDir() {
 				return nil
 			}
@@ -645,7 +654,9 @@ func findingPaths(findings []Finding) []string {
 
 func nestedGuidancePaths(root string, paths []string) []string {
 	seen := map[string]bool{}
+
 	var out []string
+
 	for _, pathValue := range paths {
 		rel, ok := safeRelativeFindingPath(root, pathValue)
 		if !ok {
@@ -657,6 +668,7 @@ func nestedGuidancePaths(root string, paths []string) []string {
 			if candidateDir == "." {
 				continue
 			}
+
 			for _, name := range []string{"AGENTS.md", "CLAUDE.md", "GEMINI.md"} {
 				candidate := filepath.Join(candidateDir, name)
 				if !seen[candidate] {
@@ -677,6 +689,7 @@ func safeRelativeFindingPath(root, pathValue string) (string, bool) {
 	if pathValue == "" {
 		return "", false
 	}
+
 	if filepath.IsAbs(pathValue) {
 		rel, err := filepath.Rel(root, pathValue)
 		if err != nil {
@@ -703,10 +716,12 @@ func ancestorDirs(dir string) []string {
 	parts := strings.Split(filepath.ToSlash(dir), "/")
 	out := []string{"."}
 	current := ""
+
 	for _, part := range parts {
 		if part == "" || part == "." {
 			continue
 		}
+
 		current = filepath.Join(current, part)
 		out = append(out, current)
 	}
@@ -727,6 +742,7 @@ func readGuidanceFile(root, filename string, limit int64) (GuidanceFile, error) 
 	defer file.Close()
 
 	reader := io.LimitReader(file, limit+1)
+
 	data, err := io.ReadAll(reader)
 	if err != nil {
 		return GuidanceFile{}, fmt.Errorf("review fix: read guidance %s: %w", filename, err)
@@ -754,6 +770,7 @@ func readGuidanceFile(root, filename string, limit int64) (GuidanceFile, error) 
 // already-loaded project guidance.
 func BuildPlan(source string, findings []Finding, guidance []GuidanceFile, validationCommands []string, worktree bool, generatedAt time.Time) Plan {
 	findings = SortedFindings(findings)
+
 	return Plan{
 		GeneratedAt:        generatedAt.UTC(),
 		Source:             strings.TrimSpace(source),
@@ -769,11 +786,13 @@ func BuildPlan(source string, findings []Finding, guidance []GuidanceFile, valid
 func GroupFindings(findings []Finding) []Group {
 	findings = SortedFindings(findings)
 	byKey := make(map[string]*Group)
+
 	for i := range findings {
 		finding := findings[i]
 		file := finding.File
 		rootCause := inferRootCause(finding)
 		key := groupKey(file, rootCause)
+
 		group := byKey[key]
 		if group == nil {
 			group = &Group{Key: key, File: file, RootCause: rootCause}
@@ -859,18 +878,22 @@ func normalizeRootCauseLabel(value string) string {
 func RenderPlanMarkdown(plan Plan) string {
 	var b strings.Builder
 	b.WriteString("# Review fix plan\n\n")
+
 	if !plan.GeneratedAt.IsZero() {
 		fmt.Fprintf(&b, "- Generated: %s\n", plan.GeneratedAt.Format(time.RFC3339))
 	}
+
 	if plan.Source != "" {
 		fmt.Fprintf(&b, "- Source: `%s`\n", plan.Source)
 	}
+
 	fmt.Fprintf(&b, "- Findings: %d\n", len(plan.Findings))
 	fmt.Fprintf(&b, "- Groups: %d\n", len(plan.Groups))
 	fmt.Fprintf(&b, "- Worktree requested: %t\n", plan.Worktree)
 	b.WriteString("- Remote publishing: disabled by default\n")
 
 	b.WriteString("\n## Harness guidance consulted\n\n")
+
 	if len(plan.Guidance) == 0 {
 		b.WriteString("- none found\n")
 	} else {
@@ -879,21 +902,26 @@ func RenderPlanMarkdown(plan Plan) string {
 			if guidance.Truncated {
 				truncated = ", truncated"
 			}
+
 			fmt.Fprintf(&b, "- `%s` (%d bytes%s)\n", guidance.Path, guidance.SizeBytes, truncated)
 		}
 	}
 
 	b.WriteString("\n## Repair groups\n")
+
 	for i, group := range plan.Groups {
 		fmt.Fprintf(&b, "\n### %d. %s\n\n", i+1, groupTitle(group))
 		fmt.Fprintf(&b, "- Root cause: `%s`\n", group.RootCause)
 		fmt.Fprintf(&b, "- Findings: %d\n", len(group.Findings))
+
 		for i := range group.Findings {
 			finding := group.Findings[i]
 			fmt.Fprintf(&b, "  - `%s` %s%s: %s\n", finding.ID, severityLabel(finding.Severity), locationSuffix(finding), finding.Message)
+
 			if finding.SuggestedFix != "" {
 				fmt.Fprintf(&b, "    - Suggested fix: %s\n", firstLine(finding.SuggestedFix))
 			}
+
 			if finding.SuggestedVerification != "" {
 				fmt.Fprintf(&b, "    - Suggested verification: `%s`\n", finding.SuggestedVerification)
 			}
@@ -901,6 +929,7 @@ func RenderPlanMarkdown(plan Plan) string {
 	}
 
 	b.WriteString("\n## Validation\n\n")
+
 	if len(plan.ValidationCommands) == 0 {
 		b.WriteString("- no validation command supplied\n")
 	} else {
@@ -927,21 +956,26 @@ func BuildAgentPrompt(plan Plan) string {
 
 	if len(plan.Guidance) > 0 {
 		b.WriteString("Harness guidance files:\n")
+
 		for _, guidance := range plan.Guidance {
 			fmt.Fprintf(&b, "\n--- %s ---\n", guidance.Path)
 			b.WriteString(guidance.Content)
+
 			if !strings.HasSuffix(guidance.Content, "\n") {
 				b.WriteByte('\n')
 			}
+
 			if guidance.Truncated {
 				b.WriteString("[truncated]\n")
 			}
 		}
+
 		b.WriteByte('\n')
 	}
 
 	b.WriteString(RenderPlanMarkdown(plan))
 	b.WriteString("\nNormalized findings JSON:\n")
+
 	data, err := json.MarshalIndent(plan.Findings, "", "  ")
 	if err == nil {
 		b.WriteString("\n```json\n")
@@ -987,12 +1021,15 @@ func WriteInitialArtifacts(ctx context.Context, paths ArtifactPaths, rawInput []
 	if err := requireContext(ctx); err != nil {
 		return err
 	}
+
 	if err := os.MkdirAll(paths.RunDir, 0o750); err != nil {
 		return fmt.Errorf("review fix: create artifact directory: %w", err)
 	}
+
 	if err := writeFile(paths.FindingsInput, rawInput); err != nil {
 		return err
 	}
+
 	if err := writeFile(paths.FixPlan, []byte(RenderPlanMarkdown(plan))); err != nil {
 		return err
 	}
@@ -1006,25 +1043,31 @@ func WriteFinalArtifacts(ctx context.Context, paths ArtifactPaths, record RunRec
 	if err := requireContext(ctx); err != nil {
 		return err
 	}
+
 	if err := os.MkdirAll(paths.RunDir, 0o750); err != nil {
 		return fmt.Errorf("review fix: create artifact directory: %w", err)
 	}
+
 	if err := writeFile(paths.Changes, []byte(RenderChangesMarkdown(record))); err != nil {
 		return err
 	}
+
 	if err := writeFile(paths.ValidationLog, []byte(RenderValidationLog(record.Validation))); err != nil {
 		return err
 	}
+
 	if err := writeFile(paths.PatchDiff, []byte(patch)); err != nil {
 		return err
 	}
 
 	record.Artifacts = paths
 	record.PatchBytes = len([]byte(patch))
+
 	data, err := json.MarshalIndent(record, "", "  ")
 	if err != nil {
 		return fmt.Errorf("review fix: marshal run.json: %w", err)
 	}
+
 	data = append(data, '\n')
 	if err := writeFile(paths.RunJSON, data); err != nil {
 		return err
@@ -1037,6 +1080,7 @@ func writeFile(filename string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(filename), 0o750); err != nil {
 		return fmt.Errorf("review fix: create dir %s: %w", filepath.Dir(filename), err)
 	}
+
 	if err := os.WriteFile(filename, data, 0o600); err != nil {
 		return fmt.Errorf("review fix: write %s: %w", filename, err)
 	}
@@ -1097,12 +1141,15 @@ func RenderChangesMarkdown(record RunRecord) string {
 	b.WriteString("# Review fix changes\n\n")
 	fmt.Fprintf(&b, "- Findings: %d\n", record.FindingCount)
 	fmt.Fprintf(&b, "- Groups: %d\n", record.GroupCount)
+
 	if record.ApplyMode != "" {
 		fmt.Fprintf(&b, "- Apply mode: `%s`\n", record.ApplyMode)
 	}
+
 	if record.ApplyError != "" {
 		fmt.Fprintf(&b, "- Apply error: %s\n", record.ApplyError)
 	}
+
 	fmt.Fprintf(&b, "- Patch bytes: %d\n", record.PatchBytes)
 	b.WriteString("- Remote publishing: not performed\n")
 
@@ -1144,15 +1191,19 @@ func renderOriginalFindings(b *strings.Builder, findings []Finding) {
 
 func renderOriginalFinding(b *strings.Builder, finding Finding) {
 	fmt.Fprintf(b, "- `%s` %s%s: %s\n", finding.ID, severityLabel(finding.Severity), locationSuffix(finding), finding.Message)
+
 	if finding.Source != "" {
 		fmt.Fprintf(b, "  - Source: %s\n", finding.Source)
 	}
+
 	if finding.Evidence != "" {
 		fmt.Fprintf(b, "  - Evidence: %s\n", firstLine(finding.Evidence))
 	}
+
 	if finding.SuggestedFix != "" {
 		fmt.Fprintf(b, "  - Suggested fix: %s\n", firstLine(finding.SuggestedFix))
 	}
+
 	if finding.SuggestedVerification != "" {
 		fmt.Fprintf(b, "  - Suggested verification: `%s`\n", finding.SuggestedVerification)
 	}
@@ -1222,6 +1273,7 @@ func RenderValidationLog(results []ValidationResult) string {
 	}
 
 	var b strings.Builder
+
 	for i := range results {
 		if i > 0 {
 			b.WriteByte('\n')
@@ -1236,18 +1288,22 @@ func RenderValidationLog(results []ValidationResult) string {
 func renderValidationResultLog(b *strings.Builder, result *ValidationResult) {
 	fmt.Fprintf(b, "$ %s\n", result.Command)
 	fmt.Fprintf(b, "status: %s\n", result.Status)
+
 	if !result.StartedAt.IsZero() {
 		fmt.Fprintf(b, "started_at: %s\n", result.StartedAt.Format(time.RFC3339))
 	}
+
 	if result.Duration > 0 {
 		fmt.Fprintf(b, "duration: %s\n", result.Duration)
 	}
+
 	if result.NotRunReason != "" {
 		fmt.Fprintf(b, "not_run_reason: %s\n", result.NotRunReason)
 	}
 
 	writeValidationStream(b, "stdout", result.Stdout)
 	writeValidationStream(b, "stderr", result.Stderr)
+
 	if result.Error != "" {
 		fmt.Fprintf(b, "error: %s\n", result.Error)
 	}
@@ -1260,6 +1316,7 @@ func writeValidationStream(b *strings.Builder, name, value string) {
 
 	fmt.Fprintf(b, "%s:\n", name)
 	b.WriteString(value)
+
 	if !strings.HasSuffix(value, "\n") {
 		b.WriteByte('\n')
 	}
@@ -1269,20 +1326,27 @@ func writeValidationStream(b *strings.Builder, name, value string) {
 // already contain machine-applyable unified diffs.
 func SuggestedUnifiedDiff(findings []Finding) (string, bool) {
 	var b strings.Builder
+
 	count := 0
+
 	for i := range findings {
 		finding := findings[i]
+
 		text := strings.TrimSpace(finding.SuggestedFix)
 		if !LooksLikeUnifiedDiff(text) {
 			continue
 		}
+
 		if count > 0 {
 			b.WriteString("\n")
 		}
+
 		b.WriteString(text)
+
 		if !strings.HasSuffix(text, "\n") {
 			b.WriteByte('\n')
 		}
+
 		count++
 	}
 
@@ -1321,9 +1385,11 @@ func locationSuffix(finding Finding) string {
 	if finding.File == "" {
 		return ""
 	}
+
 	if finding.Line <= 0 {
 		return " at " + finding.File
 	}
+
 	if finding.EndLine > finding.Line {
 		return fmt.Sprintf(" at %s:%d-%d", finding.File, finding.Line, finding.EndLine)
 	}
@@ -1373,6 +1439,7 @@ func requireContext(ctx context.Context) error {
 	if ctx == nil {
 		return errors.New("review fix: context is required")
 	}
+
 	if err := ctx.Err(); err != nil {
 		return fmt.Errorf("review fix: context already done: %w", err)
 	}

@@ -1238,7 +1238,7 @@ func (a *codexChatGPTAuth) hasRefreshToken() bool {
 // case we adopt the on-disk tokens and skip the network refresh entirely, which
 // is what keeps a long-lived atteler process from getting stranded.
 //
-//nolint:cyclop,gocognit,nestif,wsl_v5 // Security-sensitive linear validate/request/persist flow; splitting would obscure the audit sequence.
+//nolint:cyclop,gocognit,nestif // Security-sensitive linear validate/request/persist flow; splitting would obscure the audit sequence.
 func (a *codexChatGPTAuth) refresh(ctx context.Context, observedAccess string) error {
 	if err := requireCredentialContext(ctx); err != nil {
 		return err
@@ -1263,6 +1263,7 @@ func (a *codexChatGPTAuth) refresh(ctx context.Context, observedAccess string) e
 	}
 
 	source := a.credentialSource()
+
 	cfg := ProviderConfig{CredentialPolicy: a.credentialPolicy}
 	if err := authorizeCredentialSourcePolicy(ctx, cfg, source, credentialActionRefresh); err != nil {
 		auditCredentialRefreshFailure(ctx, source, err)
@@ -1383,6 +1384,7 @@ func (a *codexChatGPTAuth) refresh(ctx context.Context, observedAccess string) e
 			if state.refreshToken != "" {
 				a.refreshToken = state.refreshToken
 			}
+
 			if state.accountID != "" {
 				a.accountID = state.accountID
 			}
@@ -1397,6 +1399,7 @@ func (a *codexChatGPTAuth) refresh(ctx context.Context, observedAccess string) e
 	if state.refreshToken != "" {
 		a.refreshToken = state.refreshToken
 	}
+
 	if state.accountID != "" {
 		a.accountID = state.accountID
 	}
@@ -1404,18 +1407,20 @@ func (a *codexChatGPTAuth) refresh(ctx context.Context, observedAccess string) e
 	return nil
 }
 
-//nolint:wsl_v5 // Compact defaulting keeps provenance construction readable.
 func (a *codexChatGPTAuth) credentialSource() credentialSource {
 	source := a.source
 	if source.Provider == "" {
 		source.Provider = providerCodex
 	}
+
 	if source.Store == "" {
 		source.Store = CredentialStoreCodexAuthJSON
 	}
+
 	if source.Location == "" {
 		source.Location = a.authPath
 	}
+
 	source.BorrowedOAuth = true
 
 	return credentialSourceFromProvenance(source, "Codex ChatGPT auth.json")
@@ -1482,7 +1487,6 @@ func persistRefreshedCodexAuth(ctx context.Context, path, accessToken, refreshTo
 	return err
 }
 
-//nolint:wsl_v5 // CAS/write-back sequence is clearer as one guarded critical section.
 func persistRefreshedCodexAuthWithCAS(
 	ctx context.Context,
 	path, expectedAccessToken, expectedRefreshToken, accessToken, refreshToken, idToken string,
@@ -1523,6 +1527,7 @@ func persistRefreshedCodexAuthWithCAS(
 		current := codexAuthStateFromMap(raw)
 		if !codexExpectedTokensMatch(current, expectedAccessToken, expectedRefreshToken) {
 			state = current
+
 			auditCredentialEvent(ctx, credentialAuditEvent{
 				Event:         credentialAuditEventCAS,
 				Provider:      source.Provider,
@@ -1546,6 +1551,7 @@ func persistRefreshedCodexAuthWithCAS(
 		if state.accessToken == "" {
 			state.accessToken = accessToken
 		}
+
 		if state.refreshToken == "" {
 			state.refreshToken = refreshToken
 		}
@@ -1999,7 +2005,7 @@ func (a *claudeCodeAuth) hasRefreshToken() bool {
 // token it observed; if another goroutine has already refreshed since then,
 // this call is a no-op.
 //
-//nolint:cyclop,gocognit,nestif,wsl_v5 // Security-sensitive linear validate/request/persist flow; splitting would obscure the audit sequence.
+//nolint:cyclop,gocognit,nestif // Security-sensitive linear validate/request/persist flow; splitting would obscure the audit sequence.
 func (a *claudeCodeAuth) refresh(ctx context.Context, observedAccess string) error {
 	if err := requireCredentialContext(ctx); err != nil {
 		return err
@@ -2017,6 +2023,7 @@ func (a *claudeCodeAuth) refresh(ctx context.Context, observedAccess string) err
 	}
 
 	source := a.credentialSource()
+
 	cfg := ProviderConfig{CredentialPolicy: a.credentialPolicy}
 	if err := authorizeCredentialSourcePolicy(ctx, cfg, source, credentialActionRefresh); err != nil {
 		auditCredentialRefreshFailure(ctx, source, err)
@@ -2085,6 +2092,7 @@ func (a *claudeCodeAuth) refresh(ctx context.Context, observedAccess string) err
 				if state.RefreshToken != "" {
 					a.refreshToken = state.RefreshToken
 				}
+
 				if state.ExpiresAt > 0 {
 					a.expiresAt = state.ExpiresAt
 				}
@@ -2129,12 +2137,12 @@ func (a *claudeCodeAuth) refresh(ctx context.Context, observedAccess string) err
 	return nil
 }
 
-//nolint:wsl_v5 // Compact defaulting keeps provenance construction readable.
 func (a *claudeCodeAuth) credentialSource() credentialSource {
 	source := a.source
 	if source.Provider == "" {
 		source.Provider = providerClaudeCode
 	}
+
 	if source.Store == "" {
 		if a.persist != nil {
 			source.Store = claudeCodePersisterStore(a.persist)
@@ -2142,9 +2150,11 @@ func (a *claudeCodeAuth) credentialSource() credentialSource {
 			source.Store = CredentialStoreClaudeCodeFile
 		}
 	}
+
 	if source.Location == "" && a.persist != nil {
 		source.Location = a.persist.location()
 	}
+
 	source.BorrowedOAuth = true
 
 	return credentialSourceFromProvenance(source, "Claude Code OAuth credentials")
@@ -2244,7 +2254,7 @@ func (p *claudeCodeFilePersister) persist(ctx context.Context, accessToken, refr
 	return err
 }
 
-//nolint:gocognit,wsl_v5 // CAS/write-back sequence is clearer as one guarded critical section.
+//nolint:gocognit // CAS/write-back sequence is clearer as one guarded critical section.
 func (p *claudeCodeFilePersister) persistCAS(
 	ctx context.Context,
 	expectedAccessToken, expectedRefreshToken, accessToken, refreshToken string,
@@ -2286,6 +2296,7 @@ func (p *claudeCodeFilePersister) persistCAS(
 		current := claudeCodePersistStateFromMap(raw)
 		if !claudeCodeExpectedTokensMatch(current, expectedAccessToken, expectedRefreshToken) {
 			state = current
+
 			auditCredentialEvent(ctx, credentialAuditEvent{
 				Event:         credentialAuditEventCAS,
 				Provider:      source.Provider,
@@ -2303,13 +2314,16 @@ func (p *claudeCodeFilePersister) persistCAS(
 		}
 
 		mergeClaudeCodeOAuth(raw, accessToken, refreshToken, expiresAtMs)
+
 		state = claudeCodePersistStateFromMap(raw)
 		if state.AccessToken == "" {
 			state.AccessToken = accessToken
 		}
+
 		if state.RefreshToken == "" {
 			state.RefreshToken = refreshToken
 		}
+
 		if state.ExpiresAt == 0 {
 			state.ExpiresAt = expiresAtMs
 		}

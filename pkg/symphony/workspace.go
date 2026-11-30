@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Workspace lifecycle branches are kept explicit around create/reuse/remove hooks.
 package symphony
 
 import (
@@ -225,6 +224,7 @@ func RunHook(ctx context.Context, cfg Config, issue Issue, workspace Workspace, 
 	defer cancel()
 
 	var stdout, stderr bytes.Buffer
+
 	cmd, invocation, err := shell.CommandContext(hookCtx, shell.CommandOptions{
 		Program: "bash",
 		Args:    []string{"--noprofile", "--norc", "-lc", script},
@@ -247,6 +247,7 @@ func RunHook(ctx context.Context, cfg Config, issue Issue, workspace Workspace, 
 	}
 
 	started := time.Now()
+
 	err = cmd.Run()
 	if finishErr := invocation.Finish(shell.FinishOptions{
 		Stdout:        stdout.String(),
@@ -256,6 +257,7 @@ func RunHook(ctx context.Context, cfg Config, issue Issue, workspace Workspace, 
 	}); finishErr != nil && err == nil {
 		return fmt.Errorf("hook %s audit failed: %w", hookName, finishErr)
 	}
+
 	if hookCtx.Err() != nil {
 		return fmt.Errorf("hook %s timed out after %s: %w", hookName, timeout, hookCtx.Err())
 	}

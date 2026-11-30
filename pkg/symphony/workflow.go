@@ -1,4 +1,4 @@
-//nolint:cyclop,gocognit,goconst,gocritic,gosec,govet,misspell,modernize,wsl_v5 // Workflow config parsing deliberately keeps spec defaults and validation explicit.
+//nolint:cyclop,gocognit,goconst,gocritic,gosec,govet,misspell,modernize // Workflow config parsing deliberately keeps spec defaults and validation explicit.
 package symphony
 
 import (
@@ -97,6 +97,7 @@ func (m *WorkflowManager) SetAutonomyOverride(level autonomy.Level) error {
 	}
 
 	m.autonomyOverride = parsed
+
 	return nil
 }
 
@@ -134,6 +135,7 @@ func (m *WorkflowManager) Load(ctx context.Context) (WorkflowSnapshot, error) {
 	if err != nil {
 		return WorkflowSnapshot{}, err
 	}
+
 	if m.autonomyOverride != "" {
 		cfg.Autonomy = m.autonomyOverride
 	}
@@ -280,6 +282,7 @@ func splitFrontMatter(body string) (frontMatter string, markdown string, err err
 	}
 
 	var front strings.Builder
+
 	for i := 1; i < len(lines); i++ {
 		if strings.TrimSpace(lines[i]) == "---" {
 			return front.String(), strings.Join(lines[i+1:], ""), nil
@@ -509,6 +512,7 @@ func validateWorkflowConfigKeys(config map[string]any) error {
 
 	var unknowns unknownWorkflowFieldError
 	validateWorkflowConfigValue(normalized, workflowRootConfigSchema(), "", &unknowns)
+
 	if len(unknowns) == 0 {
 		return nil
 	}
@@ -624,6 +628,7 @@ func yamlFieldName(field reflect.StructField) string {
 	}
 
 	name, _, _ := strings.Cut(tag, ",")
+
 	return name
 }
 
@@ -651,6 +656,7 @@ func closestWorkflowFieldPath(parent, key string, schema workflowConfigSchema) s
 func closestWorkflowField(key string, schema workflowConfigSchema) string {
 	bestDistance := 0
 	best := ""
+
 	for _, candidate := range sortedWorkflowSchemaFieldNames(schema.Fields) {
 		distance := levenshteinDistance(key, candidate)
 		if best == "" || distance < bestDistance {
@@ -699,6 +705,7 @@ func levenshteinDistance(a, b string) int {
 	current := make([]int, len(b)+1)
 	for i := 1; i <= len(a); i++ {
 		current[0] = i
+
 		for j := 1; j <= len(b); j++ {
 			cost := 0
 			if a[i-1] != b[j-1] {
@@ -753,7 +760,9 @@ func ResolveConfig(ctx context.Context, config map[string]any, workflowPath stri
 	}
 
 	workflowDir := filepath.Dir(workflowPath)
+
 	var raw rawConfig
+
 	if len(config) > 0 {
 		if err := validateWorkflowConfigKeys(config); err != nil {
 			return Config{}, err
@@ -814,9 +823,11 @@ func ResolveConfig(ctx context.Context, config map[string]any, workflowPath stri
 	}
 
 	applyRawConfig(&cfg, raw)
+
 	if cfg.Autonomy == "" {
 		cfg.Autonomy = autonomy.DefaultLevel
 	}
+
 	if err := resolveConfigValues(ctx, &cfg, workflowDir); err != nil {
 		return Config{}, err
 	}
@@ -1038,6 +1049,7 @@ func applyRawConfig(cfg *Config, raw rawConfig) {
 
 func normalizeThreadSandboxValue(value any) any {
 	normalized := normalizeYAMLValue(value)
+
 	raw, ok := normalized.(map[string]any)
 	if !ok {
 		return normalized
@@ -1194,6 +1206,7 @@ func resolveConfigValues(ctx context.Context, cfg *Config, workflowDir string) e
 	}
 
 	root = expandHome(root)
+
 	root = os.ExpandEnv(root)
 	if !filepath.IsAbs(root) {
 		root = filepath.Join(workflowDir, root)
@@ -1239,6 +1252,7 @@ func resolvePublishDefaults(cfg *Config) {
 	cfg.Publish.BaseBranch = firstNonEmpty(cfg.Publish.BaseBranch, "main")
 	cfg.Publish.BranchPrefix = firstNonEmpty(cfg.Publish.BranchPrefix, "symphony")
 	cfg.Publish.GitUserName = firstNonEmpty(cfg.Publish.GitUserName, "Atteler Symphony")
+
 	cfg.Publish.GitUserEmail = firstNonEmpty(cfg.Publish.GitUserEmail, "symphony@users.noreply.github.com")
 	if cfg.Publish.NoChecksPolicy == "" {
 		cfg.Publish.NoChecksPolicy = defaultNoChecksPolicy
@@ -1328,6 +1342,7 @@ func verificationGateFromMap(raw map[string]any) VerificationGateConfig {
 
 func verificationGatePreset(name string) (VerificationGateConfig, bool) {
 	key := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(name), "-", "_"))
+
 	command, ok := map[string]string{
 		"go_test":       "go test ./...",
 		"go_build":      "go build ./...",
@@ -1361,6 +1376,7 @@ func verificationGateNameFromCommand(command string) string {
 		".", "-",
 		":", "-",
 	)
+
 	name := strings.Trim(replacer.Replace(command), "-")
 	if name == "" {
 		return "verification-gate"
@@ -1386,6 +1402,7 @@ func (cfg Config) ValidatePreflight() error {
 	if level == "" {
 		level = autonomy.DefaultLevel
 	}
+
 	if _, err := autonomy.Parse(string(level)); err != nil {
 		return fmt.Errorf("autonomy: %w", err)
 	}
@@ -1532,6 +1549,7 @@ func validateVerificationGates(gates []VerificationGateConfig) error {
 		if _, exists := seen[seenKey]; exists {
 			return fmt.Errorf("publish.verification_gates contains duplicate gate %q", name)
 		}
+
 		seen[seenKey] = struct{}{}
 
 		if strings.TrimSpace(gate.Command) == "" {
@@ -1570,8 +1588,11 @@ func runGitHubCLI(ctx context.Context, args ...string) string {
 	cmdCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
-	var stderr bytes.Buffer
-	var stdout bytes.Buffer
+	var (
+		stderr bytes.Buffer
+		stdout bytes.Buffer
+	)
+
 	cmd, invocation, err := shell.CommandContext(cmdCtx, shell.CommandOptions{
 		Program:              "gh",
 		Args:                 args,
@@ -1593,6 +1614,7 @@ func runGitHubCLI(ctx context.Context, args ...string) string {
 	}); finishErr != nil && runErr == nil {
 		return ""
 	}
+
 	if runErr != nil {
 		return ""
 	}

@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Category builders keep related schema-field assignments compact and auditable.
 package main
 
 import "github.com/tommoulard/atteler/pkg/codeintel"
@@ -49,6 +48,7 @@ func buildCodeIntelPackageImportPathResponse(root string, idx codeintel.Index, i
 		if err != nil {
 			return response, true, err
 		}
+
 		response.Query = codeIntelQueryPairs("package", packageName, "import", importPath)
 		response.Imports = codeIntelImportsFromSummaries(summarizeCodePackageImportPath(idx, packageName, importPath))
 	case "code-package-import-files":
@@ -56,6 +56,7 @@ func buildCodeIntelPackageImportPathResponse(root string, idx codeintel.Index, i
 		if err != nil {
 			return response, true, err
 		}
+
 		response.Query = codeIntelQueryPairs("package", packageName, "import", importPath)
 		response.Edges = codeIntelEdgesFromFiles(codePackageImportFiles(root, idx, packageName, importPath), importPath)
 	case "code-package-import-path-file-summary":
@@ -63,6 +64,7 @@ func buildCodeIntelPackageImportPathResponse(root string, idx codeintel.Index, i
 		if err != nil {
 			return response, true, err
 		}
+
 		response.Query = codeIntelQueryPairs("package", packageName, "import", importPath)
 		response.Files = codeIntelFilesFromImportFileSummaries(summarizeCodePackageImportPathFiles(root, idx, packageName, importPath))
 	default:
@@ -79,6 +81,7 @@ func buildCodeIntelPackageImportPrefixResponse(root string, idx codeintel.Index,
 		if err != nil {
 			return response, true, err
 		}
+
 		response.Query = codeIntelQueryPairs("package", packageName, "prefix", prefix)
 		response.Imports = codeIntelImportsFromSummaries(summarizeCodePackageImportPrefix(idx, packageName, prefix))
 	case "code-package-import-prefix-files":
@@ -86,6 +89,7 @@ func buildCodeIntelPackageImportPrefixResponse(root string, idx codeintel.Index,
 		if err != nil {
 			return response, true, err
 		}
+
 		response.Query = codeIntelQueryPairs("package", packageName, "prefix", prefix)
 		response.Edges = codeIntelEdgesFromImportEdges(root, codePackageImportPrefixFiles(idx, packageName, prefix))
 	case "code-package-import-prefix-file-summary":
@@ -93,6 +97,7 @@ func buildCodeIntelPackageImportPrefixResponse(root string, idx codeintel.Index,
 		if err != nil {
 			return response, true, err
 		}
+
 		response.Query = codeIntelQueryPairs("package", packageName, "prefix", prefix)
 		response.Files = codeIntelFilesFromImportFileSummaries(summarizeCodePackageImportPrefixFiles(root, idx, packageName, prefix))
 	default:

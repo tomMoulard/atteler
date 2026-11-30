@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Planning helpers are clearer with compact guard/append blocks.
 package incident
 
 import (
@@ -126,11 +125,13 @@ func Analyze(ctx context.Context, inc Context, opts AnalysisOptions) (Analysis, 
 	if ctx == nil {
 		return Analysis{}, errors.New("incident analyze: context is required")
 	}
+
 	if err := ctx.Err(); err != nil {
 		return Analysis{}, fmt.Errorf("incident analyze: %w", err)
 	}
 
 	inc = RedactContext(inc)
+
 	candidates, warnings, err := LinkCodeCandidates(ctx, inc, opts.RepoRoot, opts.MaxFrames, opts.MaxSourceFiles)
 	if err != nil {
 		return Analysis{}, fmt.Errorf("incident analyze: link source candidates: %w", err)
@@ -143,6 +144,7 @@ func Analyze(ctx context.Context, inc Context, opts AnalysisOptions) (Analysis, 
 			NotRunReason: "no safe reproduction command was supplied; diagnose produced a local repro plan instead",
 		}
 	}
+
 	reproduction = RedactCommandResult(reproduction)
 
 	validation := make([]CommandResult, 0, len(opts.Validation))
@@ -186,6 +188,7 @@ func RedactAnalysis(analysis Analysis) Analysis {
 	analysis.Validation = redactCommandResults(analysis.Validation)
 	analysis.Risk = redactRisk(analysis.Risk)
 	analysis.Warnings = redactStringSlice(analysis.Warnings, RedactText)
+
 	analysis.FixPrompt = RedactText(analysis.FixPrompt)
 	if analysis.RedactionPolicy == "" {
 		analysis.RedactionPolicy = RedactionPolicyVersion
@@ -205,6 +208,7 @@ func LinkCodeCandidates(ctx context.Context, inc Context, repoRoot string, maxFr
 	if err != nil {
 		return nil, nil, fmt.Errorf("incident source link: list repo files: %w", err)
 	}
+
 	if len(files) == 0 {
 		return nil, []string{"source-code linking skipped: no repository files found"}, nil
 	}
@@ -214,6 +218,7 @@ func LinkCodeCandidates(ctx context.Context, inc Context, repoRoot string, maxFr
 	}
 
 	var warnings []string
+
 	ownerRules, ownerWarning := loadCodeOwnerRules(repoRoot)
 	if ownerWarning != "" {
 		warnings = append(warnings, ownerWarning)
@@ -221,6 +226,7 @@ func LinkCodeCandidates(ctx context.Context, inc Context, repoRoot string, maxFr
 
 	candidates := make([]CodeCandidate, 0)
 	seen := make(map[string]bool)
+
 	frames := rankedFrames(inc.StackTrace)
 	for i := range frames {
 		if i >= maxFrames {
@@ -228,9 +234,11 @@ func LinkCodeCandidates(ctx context.Context, inc Context, repoRoot string, maxFr
 		}
 
 		frame := frames[i]
+
 		frameCandidates := candidatesForFrame(frame, files)
 		for j := range frameCandidates {
 			candidate := frameCandidates[j]
+
 			key := fmt.Sprintf("%s:%d:%s", candidate.Path, candidate.Line, candidate.Function)
 			if seen[key] {
 				continue
@@ -238,6 +246,7 @@ func LinkCodeCandidates(ctx context.Context, inc Context, repoRoot string, maxFr
 
 			candidate.Owners = codeOwnersForPath(candidate.Path, ownerRules)
 			seen[key] = true
+
 			candidates = append(candidates, candidate)
 		}
 	}
@@ -268,13 +277,16 @@ func repoFiles(ctx context.Context, root string, maxFiles int) ([]string, error)
 	}
 
 	var files []string
+
 	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return fmt.Errorf("walk %s: %w", path, walkErr)
 		}
+
 		if err := ctx.Err(); err != nil {
 			return fmt.Errorf("check context: %w", err)
 		}
+
 		if entry.IsDir() {
 			switch entry.Name() {
 			case ".git", ".atteler", ".omx", ".symphony", "node_modules", "vendor":
@@ -285,6 +297,7 @@ func repoFiles(ctx context.Context, root string, maxFiles int) ([]string, error)
 
 			return nil
 		}
+
 		if len(files) >= maxFiles {
 			return filepath.SkipAll
 		}
@@ -318,6 +331,7 @@ func loadCodeOwnerRules(root string) (rules []codeOwnerRule, warning string) {
 		if err == nil {
 			return parseCodeOwnerRules(string(data)), ""
 		}
+
 		if !errors.Is(err, os.ErrNotExist) {
 			return nil, "ownership lookup unavailable: " + RedactText(err.Error())
 		}
@@ -328,11 +342,13 @@ func loadCodeOwnerRules(root string) (rules []codeOwnerRule, warning string) {
 
 func parseCodeOwnerRules(raw string) []codeOwnerRule {
 	var rules []codeOwnerRule
+
 	for line := range strings.Lines(raw) {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
+
 		if before, _, ok := strings.Cut(line, " #"); ok {
 			line = strings.TrimSpace(before)
 		}
@@ -355,6 +371,7 @@ func parseCodeOwnerRules(raw string) []codeOwnerRule {
 
 func normalizeOwners(values []string) []string {
 	seen := make(map[string]bool)
+
 	owners := make([]string, 0, len(values))
 	for _, value := range values {
 		value = RedactIdentifier(strings.TrimSpace(value))
@@ -371,6 +388,7 @@ func normalizeOwners(values []string) []string {
 
 func codeOwnersForPath(file string, rules []codeOwnerRule) []string {
 	var owners []string
+
 	for _, rule := range rules {
 		if codeOwnerPatternMatches(rule.Pattern, file) {
 			owners = rule.Owners
@@ -382,6 +400,7 @@ func codeOwnersForPath(file string, rules []codeOwnerRule) []string {
 
 func codeOwnerPatternMatches(pattern, file string) bool {
 	rawPattern := strings.TrimSpace(pattern)
+
 	file = pathpkg.Clean(normalizePath(file))
 	if rawPattern == "" || file == "." {
 		return false
@@ -389,6 +408,7 @@ func codeOwnerPatternMatches(pattern, file string) bool {
 
 	anchored := strings.HasPrefix(rawPattern, "/")
 	directory := strings.HasSuffix(rawPattern, "/")
+
 	pattern = pathpkg.Clean(strings.TrimPrefix(normalizePath(rawPattern), "/"))
 	if pattern == "." || pattern == "" {
 		return false
@@ -410,14 +430,17 @@ func codeOwnerGlobPatternMatches(pattern, file string, anchored bool) bool {
 	if strings.Contains(pattern, "**") && codeOwnerDoubleStarPatternMatches(pattern, file) {
 		return true
 	}
+
 	if ok, err := pathpkg.Match(pattern, file); err == nil && ok {
 		return true
 	}
+
 	if anchored || strings.Contains(pattern, "/") {
 		return false
 	}
 
 	ok, err := pathpkg.Match(pattern, pathpkg.Base(file))
+
 	return err == nil && ok
 }
 
@@ -441,16 +464,19 @@ func codeOwnerDoubleStarRegexp(pattern string) string {
 				i += 2
 				if i < len(pattern) && pattern[i] == '/' {
 					b.WriteString("(?:.*/)?")
+
 					i++
 				} else {
 					b.WriteString(".*")
 				}
 			} else {
 				b.WriteString("[^/]*")
+
 				i++
 			}
 		case '?':
 			b.WriteString("[^/]")
+
 			i++
 		default:
 			b.WriteString(regexp.QuoteMeta(string(pattern[i])))
@@ -500,6 +526,7 @@ type rankedFrame struct {
 
 func candidatesForFrame(frame StackFrame, repoFiles []string) []CodeCandidate {
 	var candidates []CodeCandidate
+
 	for _, raw := range []string{frame.File, frame.AbsPath} {
 		raw = normalizePath(raw)
 		if raw == "" {
@@ -539,6 +566,7 @@ func normalizePath(path string) string {
 	path = strings.TrimSpace(path)
 	path = strings.TrimPrefix(path, "file://")
 	path = strings.ReplaceAll(path, "\\", "/")
+
 	path = strings.TrimPrefix(path, "./")
 	if strings.Contains(path, "://") {
 		if before, after, ok := strings.Cut(path, "://"); ok && before != "" {
@@ -615,6 +643,7 @@ func buildTestPlan(inc Context, candidates []CodeCandidate) Plan {
 	}
 
 	first := candidates[0]
+
 	steps := []string{
 		fmt.Sprintf("Create a regression test near %s that exercises %s.", first.Path, candidateFunction(first)),
 		"Use only redacted request metadata and synthetic values; do not copy production secrets, tokens, cookies, user IDs, or email addresses into tests.",
@@ -657,9 +686,11 @@ func buildPRPlan(inc Context, risk Risk) PRPlan {
 	if inc.Reference != "" {
 		title += " " + truncateForTitle(inc.Reference, 64)
 	}
+
 	if inc.Message != "" {
 		title += ": " + truncateForTitle(inc.Message, 72)
 	}
+
 	title = truncateForTitle(title, maxPRTitleLength)
 
 	return PRPlan{
@@ -697,15 +728,19 @@ func assessRisk(inc Context, candidates []CodeCandidate, worktreeChanges []Workt
 		level = "Medium"
 		rationale = "stack trace maps to local production code"
 	}
+
 	if len(candidates) == 0 && len(worktreeChanges) > 0 {
 		level = "Medium"
 		rationale = "repair loop changed local repository files"
 	}
+
 	if security {
 		level = "High"
 		rationale = "incident or repair changes appear to touch authentication, session, token, or other security-sensitive paths"
+
 		reviewers = append([]string{"security-team"}, reviewers...)
 	}
+
 	reviewers = appendUniqueReviewers(reviewers, candidateOwners(candidates)...)
 
 	return Risk{Level: level, Rationale: rationale, SuggestedReviewers: reviewers}
@@ -732,6 +767,7 @@ func PullRequestsFromText(text string) []string {
 	}
 
 	seen := make(map[string]bool, len(matches))
+
 	out := make([]string, 0, len(matches))
 	for _, match := range matches {
 		number := firstNonEmpty(match[1:]...)
@@ -792,6 +828,7 @@ func redactChanges(values []Change) []Change {
 	out := make([]Change, 0, len(values))
 	for i := range values {
 		value := values[i]
+
 		next := Change{
 			Date:         value.Date,
 			Hash:         RedactIdentifier(value.Hash),
@@ -804,6 +841,7 @@ func redactChanges(values []Change) []Change {
 		for _, file := range value.Files {
 			next.Files = append(next.Files, RedactIdentifier(file))
 		}
+
 		out = append(out, next)
 	}
 
@@ -909,6 +947,7 @@ func appendUniqueReviewers(reviewers []string, values ...string) []string {
 	for _, reviewer := range reviewers {
 		seen[reviewer] = true
 	}
+
 	for _, value := range values {
 		value = strings.TrimSpace(value)
 		if value == "" || seen[value] {
@@ -934,6 +973,7 @@ func containsAny(value string, needles ...string) bool {
 
 func truncateForTitle(value string, limit int) string {
 	value = strings.Join(strings.Fields(value), " ")
+
 	if limit <= 0 {
 		return ""
 	}
@@ -942,6 +982,7 @@ func truncateForTitle(value string, limit int) string {
 	if len(runes) <= limit {
 		return value
 	}
+
 	if limit <= 3 {
 		return string(runes[:limit])
 	}

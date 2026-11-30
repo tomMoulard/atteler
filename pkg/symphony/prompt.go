@@ -1,4 +1,4 @@
-//nolint:cyclop,gocognit,gocritic,wsl_v5,modernize,intrange // The prompt renderer is a small strict parser kept dependency-free.
+//nolint:cyclop,gocognit,gocritic,modernize,intrange // The prompt renderer is a small strict parser kept dependency-free.
 package symphony
 
 import (
@@ -105,9 +105,11 @@ func timePointerValue(value *time.Time) any {
 
 func renderLiquidSection(template string, scope map[string]any) (string, error) {
 	var out strings.Builder
+
 	for len(template) > 0 {
 		exprIndex := strings.Index(template, "{{")
 		tagIndex := strings.Index(template, "{%")
+
 		nextIndex := minPositiveIndex(exprIndex, tagIndex)
 		if nextIndex < 0 {
 			out.WriteString(template)
@@ -125,12 +127,14 @@ func renderLiquidSection(template string, scope map[string]any) (string, error) 
 			}
 
 			expr := strings.TrimSpace(template[2:closeIndex])
+
 			value, err := evalExpression(expr, scope)
 			if err != nil {
 				return "", err
 			}
 
 			out.WriteString(renderValue(value))
+
 			template = template[closeIndex+2:]
 
 		case strings.HasPrefix(template, "{%"):
@@ -147,6 +151,7 @@ func renderLiquidSection(template string, scope map[string]any) (string, error) 
 				}
 
 				out.WriteString(rendered)
+
 				template = remaining
 			case strings.HasPrefix(tag, "if "):
 				rendered, remaining, err := renderIf(tag, rest, scope)
@@ -155,6 +160,7 @@ func renderLiquidSection(template string, scope map[string]any) (string, error) 
 				}
 
 				out.WriteString(rendered)
+
 				template = remaining
 			case tag == "else" || tag == "endif" || tag == "endfor":
 				return "", &ClassedError{Class: ErrTemplateParse, Err: fmt.Errorf("unexpected tag %q", tag)}
@@ -216,6 +222,7 @@ func renderFor(tag, rest string, scope map[string]any) (string, string, error) {
 	}
 
 	var out strings.Builder
+
 	for _, item := range values {
 		child := cloneScope(scope)
 		child[varName] = item
@@ -272,6 +279,7 @@ func splitBlock(template, blockName string) (body string, remaining string, err 
 		}
 
 		start := cursor + next
+
 		tag, rest, err := readTag(template[start:])
 		if err != nil {
 			return "", "", err
@@ -305,12 +313,14 @@ func splitIfBlock(template string) (body string, elseBody string, remaining stri
 		}
 
 		start := cursor + next
+
 		tag, rest, err := readTag(template[start:])
 		if err != nil {
 			return "", "", "", err
 		}
 
 		tagEnd := start + len(template[start:]) - len(rest)
+
 		switch {
 		case strings.HasPrefix(tag, "if "):
 			depth++
@@ -351,6 +361,7 @@ func evalExpression(expr string, scope map[string]any) (any, error) {
 	}
 
 	parts := strings.Split(expr, ".")
+
 	root := parts[0]
 	if !validIdentifier(root) {
 		return nil, &ClassedError{Class: ErrTemplateParse, Err: fmt.Errorf("invalid expression %q", expr)}

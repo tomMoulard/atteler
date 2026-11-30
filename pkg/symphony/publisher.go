@@ -1,4 +1,4 @@
-//nolint:cyclop,gocognit,gosec,nestif,wsl_v5 // Publishing coordinates local git, GitHub API, and token-backed push intentionally.
+//nolint:cyclop,gocognit,gosec,nestif // Publishing coordinates local git, GitHub API, and token-backed push intentionally.
 package symphony
 
 import (
@@ -46,9 +46,11 @@ func PublishWorkspace(ctx context.Context, cfg Config, issue Issue, workspace Wo
 	if !cfg.Publish.Enabled {
 		return nil, nil
 	}
+
 	if err := requireAutonomyForPublish(cfg.Autonomy); err != nil {
 		return nil, err
 	}
+
 	if err := requireFullAutonomyCheckMonitoring(cfg.Autonomy, cfg.Publish); err != nil {
 		return nil, fmt.Errorf("publish: %w", err)
 	}
@@ -119,6 +121,7 @@ func UpdatePullRequestBranch(ctx context.Context, cfg Config, issue Issue, branc
 	}
 
 	workspaces := NewWorkspaceManager(logger)
+
 	workspace, err := workspaces.Ensure(ctx, cfg, issue)
 	if err != nil {
 		return "", err
@@ -150,10 +153,12 @@ func PreparePullRequestReworkWorkspace(ctx context.Context, cfg Config, pullRequ
 	if normalizeState(cfg.Tracker.Kind) != trackerKindGitHub {
 		return nil
 	}
+
 	hasGit, err := workspaceHasGitCheckout(ctx, workspace)
 	if err != nil {
 		return err
 	}
+
 	if !hasGit {
 		return fmt.Errorf("publish: workspace %s is not a git checkout", workspace.Path)
 	}
@@ -192,6 +197,7 @@ func PrepareIssueWorkspaceBase(ctx context.Context, cfg Config, issue Issue, wor
 	if err != nil {
 		return err
 	}
+
 	if !hasGit {
 		return nil
 	}
@@ -212,6 +218,7 @@ func ensureGitWorkspaceForBranchUpdate(ctx context.Context, cfg Config, issue Is
 	if err == nil && hasGit {
 		return nil
 	}
+
 	if err != nil {
 		return err
 	}
@@ -228,6 +235,7 @@ func ensureGitWorkspaceForBranchUpdate(ctx context.Context, cfg Config, issue Is
 	if err != nil {
 		return err
 	}
+
 	if !hasGit {
 		return fmt.Errorf("publish: workspace %s is not a git checkout after before_run hook", workspace.Path)
 	}
@@ -245,6 +253,7 @@ func workspaceHasGitCheckout(ctx context.Context, workspace Workspace) (bool, er
 	if err == nil {
 		return true, nil
 	}
+
 	if errors.Is(err, os.ErrNotExist) {
 		return false, nil
 	}
@@ -290,6 +299,7 @@ func (p *githubPublisher) Publish(ctx context.Context, issue Issue, workspace Wo
 		if filesErr != nil {
 			return nil, filesErr
 		}
+
 		result.ChangedFiles = changedFiles
 
 		commitSHA, commitErr := p.commit(ctx, workspace.Path, issue)
@@ -304,6 +314,7 @@ func (p *githubPublisher) Publish(ctx context.Context, issue Issue, workspace Wo
 	if err != nil {
 		return nil, err
 	}
+
 	if hasCommits {
 		if filesErr := p.refreshCommittedChangedFiles(ctx, workspace.Path, result); filesErr != nil {
 			return nil, filesErr
@@ -318,6 +329,7 @@ func (p *githubPublisher) Publish(ctx context.Context, issue Issue, workspace Wo
 	if !hasCommits {
 		result.ExistingPullRequest = existingPR != nil
 		result.SkippedReason = "workspace has no changes to publish"
+
 		return result, nil
 	}
 
@@ -331,16 +343,20 @@ func (p *githubPublisher) Publish(ctx context.Context, issue Issue, workspace Wo
 		result.Verification = verificationReportPointer(verificationReport)
 		return result, err
 	}
+
 	result.Verification = &verificationReport
+
 	verificationReport, err = p.failVerificationIfWorkspaceDirty(ctx, workspace.Path, verificationReport)
 	if err != nil {
 		return result, err
 	}
+
 	result.Verification = &verificationReport
 	if !verificationReport.Passed {
 		if !p.cfg.Publish.DraftOnFailedValidation {
 			return result, &VerificationGateError{Report: verificationReport}
 		}
+
 		result.DraftDueToFailedVerification = true
 	}
 
@@ -367,6 +383,7 @@ func (p *githubPublisher) Publish(ctx context.Context, issue Issue, workspace Wo
 		if createErr != nil {
 			result.ExistingPullRequest = reusedExisting
 			attachPullRequestResult(result, created)
+
 			return result, createErr
 		}
 
@@ -375,6 +392,7 @@ func (p *githubPublisher) Publish(ctx context.Context, issue Issue, workspace Wo
 	} else {
 		result.ExistingPullRequest = true
 		attachPullRequestResult(result, *pr)
+
 		if updateErr := p.updatePullRequestReport(ctx, *pr, issue, verificationReport, result.DraftDueToFailedVerification, result.ChangedFiles); updateErr != nil {
 			return result, updateErr
 		}
@@ -388,6 +406,7 @@ func (p *githubPublisher) Publish(ctx context.Context, issue Issue, workspace Wo
 	}
 
 	result.RemovedLabels = removed
+
 	return result, nil
 }
 
@@ -425,12 +444,14 @@ func (p *githubPublisher) PublishFailureDraft(ctx context.Context, issue Issue, 
 		if filesErr != nil {
 			return result, filesErr
 		}
+
 		result.ChangedFiles = changedFiles
 
 		commitSHA, commitErr := p.commitFailure(ctx, workspace.Path, issue, runErr, false)
 		if commitErr != nil {
 			return result, commitErr
 		}
+
 		result.CommitSHA = commitSHA
 	}
 
@@ -438,6 +459,7 @@ func (p *githubPublisher) PublishFailureDraft(ctx context.Context, issue Issue, 
 	if err != nil {
 		return result, err
 	}
+
 	if hasCommits {
 		if filesErr := p.refreshCommittedChangedFiles(ctx, workspace.Path, result); filesErr != nil {
 			return result, filesErr
@@ -450,11 +472,13 @@ func (p *githubPublisher) PublishFailureDraft(ctx context.Context, issue Issue, 
 	}
 
 	emptyFailureCommit := false
+
 	if !hasCommits && existingPR == nil {
 		commitSHA, commitErr := p.commitFailure(ctx, workspace.Path, issue, runErr, true)
 		if commitErr != nil {
 			return result, commitErr
 		}
+
 		result.CommitSHA = commitSHA
 		hasCommits = true
 		emptyFailureCommit = true
@@ -483,6 +507,7 @@ func (p *githubPublisher) PublishFailureDraft(ctx context.Context, issue Issue, 
 		if createErr != nil {
 			result.ExistingPullRequest = reusedExisting
 			attachPullRequestResult(result, created)
+
 			return result, createErr
 		}
 
@@ -491,6 +516,7 @@ func (p *githubPublisher) PublishFailureDraft(ctx context.Context, issue Issue, 
 	} else {
 		result.ExistingPullRequest = true
 		attachPullRequestResult(result, *pr)
+
 		if updateErr := p.updateFailurePullRequestReport(ctx, *pr, issue, result.FailureReason, result.ChangedFiles, emptyFailureCommit); updateErr != nil {
 			return result, updateErr
 		}
@@ -504,6 +530,7 @@ func (p *githubPublisher) PublishFailureDraft(ctx context.Context, issue Issue, 
 	}
 
 	result.RemovedLabels = removed
+
 	return result, nil
 }
 
@@ -557,6 +584,7 @@ func (p *githubPublisher) changedFiles(ctx context.Context, dir string) ([]strin
 
 func parseGitStatusChangedFiles(output string) []string {
 	var files []string
+
 	seen := make(map[string]struct{})
 
 	for line := range strings.SplitSeq(output, "\n") {
@@ -568,10 +596,12 @@ func parseGitStatusChangedFiles(output string) []string {
 		if len(line) > 3 {
 			path = strings.TrimSpace(line[3:])
 		}
+
 		if strings.Contains(path, " -> ") {
 			parts := strings.Split(path, " -> ")
 			path = strings.TrimSpace(parts[len(parts)-1])
 		}
+
 		if path == "" {
 			continue
 		}
@@ -579,6 +609,7 @@ func parseGitStatusChangedFiles(output string) []string {
 		if _, ok := seen[path]; ok {
 			continue
 		}
+
 		seen[path] = struct{}{}
 		files = append(files, path)
 	}
@@ -588,6 +619,7 @@ func parseGitStatusChangedFiles(output string) []string {
 
 func (p *githubPublisher) committedChangedFiles(ctx context.Context, dir string) ([]string, error) {
 	base := strings.TrimSpace(p.cfg.Publish.BaseBranch)
+
 	output, err := p.git(ctx, dir, nil, "diff", "--name-only", "--diff-filter=ACDMRT", base+"..HEAD")
 	if err != nil {
 		return nil, err
@@ -605,6 +637,7 @@ func (p *githubPublisher) refreshCommittedChangedFiles(ctx context.Context, dir 
 	if err != nil {
 		return err
 	}
+
 	if len(changedFiles) > 0 {
 		result.ChangedFiles = changedFiles
 	}
@@ -614,6 +647,7 @@ func (p *githubPublisher) refreshCommittedChangedFiles(ctx context.Context, dir 
 
 func parseGitNameOnlyFiles(output string) []string {
 	var files []string
+
 	seen := make(map[string]struct{})
 
 	for line := range strings.SplitSeq(output, "\n") {
@@ -625,6 +659,7 @@ func parseGitNameOnlyFiles(output string) []string {
 		if _, ok := seen[path]; ok {
 			continue
 		}
+
 		seen[path] = struct{}{}
 		files = append(files, path)
 	}
@@ -639,6 +674,7 @@ func (p *githubPublisher) hasCommitsAhead(ctx context.Context, dir string) (bool
 
 func (p *githubPublisher) hasCommitsAheadOfRef(ctx context.Context, dir, base string) (bool, error) {
 	base = strings.TrimSpace(base)
+
 	output, err := p.git(ctx, dir, nil, "rev-list", "--count", base+"..HEAD")
 	if err != nil {
 		return false, err
@@ -688,7 +724,9 @@ func (p *githubPublisher) commitWithMessage(ctx context.Context, dir, message st
 	if err != nil {
 		return "", fmt.Errorf("publish: create commit message file: %w", err)
 	}
+
 	messagePath := messageFile.Name()
+
 	defer func() {
 		_ = os.Remove(messagePath)
 	}()
@@ -706,6 +744,7 @@ func (p *githubPublisher) commitWithMessage(ctx context.Context, dir, message st
 	if allowEmpty {
 		args = append(args, "--allow-empty")
 	}
+
 	args = append(args, "-F", messagePath)
 
 	if _, commitErr := p.git(ctx, dir, nil, args...); commitErr != nil {
@@ -782,6 +821,7 @@ func appendMissingVerificationName(names []string, name string) []string {
 
 func (p *githubPublisher) setRemote(ctx context.Context, dir string) error {
 	remote := strings.TrimSpace(p.cfg.Publish.Remote)
+
 	remoteURL := publishRemoteURL(p.cfg)
 	if _, getErr := p.git(ctx, dir, nil, "remote", "get-url", remote); getErr != nil {
 		_, addErr := p.git(ctx, dir, nil, "remote", "add", remote, remoteURL)
@@ -789,6 +829,7 @@ func (p *githubPublisher) setRemote(ctx context.Context, dir string) error {
 	}
 
 	_, err := p.git(ctx, dir, nil, "remote", "set-url", remote, remoteURL)
+
 	return err
 }
 
@@ -801,12 +842,15 @@ func (p *githubPublisher) updatePullRequestBranch(ctx context.Context, dir, bran
 	branch = strings.TrimSpace(branch)
 	base := strings.TrimSpace(p.cfg.Publish.BaseBranch)
 	remote := strings.TrimSpace(p.cfg.Publish.Remote)
+
 	if branch == "" {
 		return "", errors.New("publish: pull request branch is required")
 	}
+
 	if base == "" {
 		return "", errors.New("publish: base branch is required")
 	}
+
 	if remote == "" {
 		return "", errors.New("publish: git remote is required")
 	}
@@ -816,6 +860,7 @@ func (p *githubPublisher) updatePullRequestBranch(ctx context.Context, dir, bran
 	}
 
 	baseRemote := remote + "/" + base
+
 	branchRemote := remote + "/" + branch
 	if err := p.fetchBranchUpdateRefs(ctx, dir, remote, base, branch); err != nil {
 		return "", err
@@ -827,6 +872,7 @@ func (p *githubPublisher) updatePullRequestBranch(ctx context.Context, dir, bran
 	if err != nil {
 		return "", err
 	}
+
 	if dirty {
 		return "", errors.New("publish: workspace has uncommitted changes before branch update")
 	}
@@ -835,12 +881,14 @@ func (p *githubPublisher) updatePullRequestBranch(ctx context.Context, dir, bran
 	if err != nil {
 		return "", err
 	}
+
 	if unpushed {
 		p.logger.Warn(
 			"symphony pull request branch update skipped; local branch has commits not pushed to the remote",
 			"branch", branch,
 			"remote_ref", branchRemote,
 		)
+
 		return "", fmt.Errorf("branch %s has local commits not on %s: %w", branch, branchRemote, errPullRequestBranchUpdateSkipped)
 	}
 
@@ -855,6 +903,7 @@ func (p *githubPublisher) updatePullRequestBranch(ctx context.Context, dir, bran
 		if _, abortErr := p.git(ctx, dir, nil, "rebase", "--abort"); abortErr != nil {
 			return "", fmt.Errorf("publish: rebase %s onto %s failed and abort failed: %w; abort: %w", branch, baseRemote, rebaseErr, abortErr)
 		}
+
 		return "", fmt.Errorf("publish: rebase %s onto %s: %w", branch, baseRemote, rebaseErr)
 	}
 
@@ -890,6 +939,7 @@ func (p *githubPublisher) hasUnpushedCommits(ctx context.Context, dir, branch, b
 func (p *githubPublisher) preparePullRequestReworkWorkspace(ctx context.Context, dir, branch string) error {
 	branch = strings.TrimSpace(branch)
 	base := strings.TrimSpace(p.cfg.Publish.BaseBranch)
+
 	remote := strings.TrimSpace(p.cfg.Publish.Remote)
 	if branch == "" || base == "" || remote == "" {
 		return nil
@@ -899,6 +949,7 @@ func (p *githubPublisher) preparePullRequestReworkWorkspace(ctx context.Context,
 	if err != nil {
 		return err
 	}
+
 	if inRebase {
 		p.logger.Info("symphony PR rework workspace already has a rebase in progress", "branch", branch)
 		return nil
@@ -908,6 +959,7 @@ func (p *githubPublisher) preparePullRequestReworkWorkspace(ctx context.Context,
 	if err != nil {
 		return err
 	}
+
 	if dirty {
 		p.logger.Info("symphony PR rework workspace has local changes; preserving them for rework", "branch", branch)
 		return nil
@@ -918,6 +970,7 @@ func (p *githubPublisher) preparePullRequestReworkWorkspace(ctx context.Context,
 	}
 
 	baseRemote := remote + "/" + base
+
 	branchRemote := remote + "/" + branch
 	if err := p.fetchBranchUpdateRefs(ctx, dir, remote, base, branch); err != nil {
 		return err
@@ -934,6 +987,7 @@ func (p *githubPublisher) preparePullRequestReworkWorkspace(ctx context.Context,
 			"base", baseRemote,
 			"error", err,
 		)
+
 		return nil
 	}
 
@@ -943,6 +997,7 @@ func (p *githubPublisher) preparePullRequestReworkWorkspace(ctx context.Context,
 func (p *githubPublisher) prepareIssueWorkspaceBase(ctx context.Context, dir string, issue Issue) error {
 	branch := publishBranchName(p.cfg.Publish, issue)
 	base := strings.TrimSpace(p.cfg.Publish.BaseBranch)
+
 	remote := strings.TrimSpace(p.cfg.Publish.Remote)
 	if branch == "" || base == "" || remote == "" {
 		return nil
@@ -952,6 +1007,7 @@ func (p *githubPublisher) prepareIssueWorkspaceBase(ctx context.Context, dir str
 	if err != nil {
 		return err
 	}
+
 	if inRebase {
 		p.logger.Info("symphony issue workspace already has a rebase in progress; preserving workspace", "branch", branch)
 		return nil
@@ -961,6 +1017,7 @@ func (p *githubPublisher) prepareIssueWorkspaceBase(ctx context.Context, dir str
 	if err != nil {
 		return err
 	}
+
 	if dirty {
 		p.logger.Info("symphony issue workspace has local changes; preserving workspace", "branch", branch)
 		return nil
@@ -977,10 +1034,12 @@ func (p *githubPublisher) prepareIssueWorkspaceBase(ctx context.Context, dir str
 	}
 
 	baseRemote := remote + "/" + base
+
 	hasLocalCommits, err := p.hasCommitsAheadOfRef(ctx, dir, baseRemote)
 	if err != nil {
 		return err
 	}
+
 	if hasLocalCommits {
 		p.logger.Info("symphony issue workspace has local commits; preserving workspace", "branch", branch, "base", baseRemote)
 		return nil
@@ -1004,6 +1063,7 @@ func (p *githubPublisher) rebaseInProgress(ctx context.Context, dir string) (boo
 		if path == "" {
 			continue
 		}
+
 		if !filepath.IsAbs(path) {
 			path = filepath.Join(dir, path)
 		}
@@ -1025,6 +1085,7 @@ func (p *githubPublisher) rebaseInProgress(ctx context.Context, dir string) (boo
 func (p *githubPublisher) fetchBranchUpdateRefs(ctx context.Context, dir, remote, base, branch string) error {
 	baseSpec := "+refs/heads/" + base + ":refs/remotes/" + remote + "/" + base
 	branchSpec := "+refs/heads/" + branch + ":refs/remotes/" + remote + "/" + branch
+
 	return p.gitWithAuth(ctx, dir, "fetch", remote, baseSpec, branchSpec)
 }
 
@@ -1050,11 +1111,13 @@ func (p *githubPublisher) gitWithAuth(ctx context.Context, dir string, args ...s
 	if err != nil {
 		return fmt.Errorf("publish: create git askpass directory: %w", err)
 	}
+
 	defer func() {
 		_ = os.RemoveAll(askPassDir)
 	}()
 
 	askPassPath := askPassDir + "/askpass.sh"
+
 	writeErr := os.WriteFile(askPassPath, []byte(`#!/bin/sh
 case "$1" in
   *Username*) printf '%s\n' 'x-access-token' ;;
@@ -1072,12 +1135,14 @@ esac
 		"GITHUB_TOKEN=" + p.cfg.Tracker.APIKey,
 	}
 	_, err = p.git(ctx, dir, env, args...)
+
 	return err
 }
 
 func authorizeGitWithAuthPermission(ctx context.Context, args []string) error {
 	action := "prepare GitHub git authentication"
 	target := strings.TrimSpace("git " + strings.Join(args, " "))
+
 	decision := permission.Evaluate(ctx, nil, permission.Request{
 		Action: action,
 		Source: "symphony.git.auth",
@@ -1159,6 +1224,7 @@ func authorizePublishPermission(
 
 func (p *githubPublisher) createPullRequest(ctx context.Context, issue Issue, branch string, report VerificationReport, draftDueToFailedValidation bool, changedFiles []string) (GitHubPullRequest, bool, error) {
 	shouldBeDraft := p.cfg.Publish.Draft || draftDueToFailedValidation
+
 	pr, err := p.client.CreatePullRequest(
 		ctx,
 		branch,
@@ -1193,6 +1259,7 @@ func (p *githubPublisher) createPullRequest(ctx context.Context, issue Issue, br
 	if updateErr != nil {
 		return GitHubPullRequest{}, false, updateErr
 	}
+
 	updated = mergePullRequestIdentity(updated, *existing)
 	if draftErr := p.ensurePullRequestDraftState(ctx, updated, shouldBeDraft); draftErr != nil {
 		return updated, true, draftErr
@@ -1249,6 +1316,7 @@ func (p *githubPublisher) createFailurePullRequest(ctx context.Context, issue Is
 	if updateErr != nil {
 		return GitHubPullRequest{}, false, updateErr
 	}
+
 	updated = mergePullRequestIdentity(updated, *existing)
 	if draftErr := p.ensurePullRequestDraftState(ctx, updated, true); draftErr != nil {
 		return updated, true, draftErr
@@ -1304,18 +1372,23 @@ func mergePullRequestIdentity(updated, existing GitHubPullRequest) GitHubPullReq
 	if updated.Number == 0 {
 		updated.Number = existing.Number
 	}
+
 	if strings.TrimSpace(updated.HTMLURL) == "" {
 		updated.HTMLURL = existing.HTMLURL
 	}
+
 	if strings.TrimSpace(updated.NodeID) == "" {
 		updated.NodeID = existing.NodeID
 	}
+
 	if updated.Head.Ref == "" {
 		updated.Head = existing.Head
 	}
+
 	if updated.Base.Ref == "" {
 		updated.Base = existing.Base
 	}
+
 	if !updated.DraftKnown && existing.DraftKnown {
 		updated.Draft = existing.Draft
 		updated.DraftKnown = true
@@ -1373,6 +1446,7 @@ func (p *githubPublisher) git(ctx context.Context, dir string, env []string, arg
 
 func defaultGitCommandRunner(ctx context.Context, dir string, env []string, audit shell.AuditContext, args ...string) ([]byte, error) {
 	var output bytes.Buffer
+
 	if strings.TrimSpace(audit.Caller) == "" {
 		audit.Caller = "symphony.git"
 	}
@@ -1402,6 +1476,7 @@ func defaultGitCommandRunner(ctx context.Context, dir string, env []string, audi
 	}); finishErr != nil {
 		return output.Bytes(), fmt.Errorf("git %s audit: %w", strings.Join(args, " "), finishErr)
 	}
+
 	if runErr == nil {
 		return output.Bytes(), nil
 	}
@@ -1456,6 +1531,7 @@ func requireFullAutonomyCheckMonitoring(level autonomy.Level, publish PublishCon
 
 func publishBranchName(cfg PublishConfig, issue Issue) string {
 	key := SanitizeWorkspaceKey(issue.Identifier)
+
 	prefix := strings.Trim(strings.TrimSpace(cfg.BranchPrefix), "/")
 	if prefix == "" {
 		return key
@@ -1473,6 +1549,7 @@ func publishRemoteURL(cfg Config) string {
 	if err == nil && apiURL.Scheme != "" && apiURL.Host != "" && apiURL.Host != "api.github.com" {
 		basePath := strings.TrimSuffix(strings.TrimRight(apiURL.Path, "/"), "/api/v3")
 		basePath = strings.TrimSuffix(strings.TrimRight(basePath, "/"), "/api")
+
 		return fmt.Sprintf("%s://%s%s/%s/%s.git", apiURL.Scheme, apiURL.Host, basePath, cfg.Tracker.Owner, cfg.Tracker.Repo)
 	}
 
@@ -1503,6 +1580,7 @@ func githubIssueNumber(issue Issue) (int, error) {
 
 func publishCommitMessage(issue Issue) string {
 	var body bytes.Buffer
+
 	issueIdentifier := redactedIssueIdentifier(issue)
 	fmt.Fprintf(&body, "chore: publish %s Symphony workspace\n\n", issueIdentifier)
 	fmt.Fprintf(&body, "Symphony completed a worker run for %s: %s.\n\n", issueIdentifier, redactedIssueTitle(issue))
@@ -1512,17 +1590,21 @@ func publishCommitMessage(issue Issue) string {
 	fmt.Fprintln(&body, "Tested: See the Symphony pull request body and worker output")
 	fmt.Fprintln(&body, "Not-tested: Human review pending")
 	fmt.Fprintf(&body, "Related: %s\n", issueIdentifier)
+
 	return body.String()
 }
 
 func publishFailureCommitMessage(issue Issue, runErr error) string {
 	var body bytes.Buffer
+
 	issueIdentifier := redactedIssueIdentifier(issue)
 	fmt.Fprintf(&body, "chore: publish %s incomplete Symphony draft\n\n", issueIdentifier)
 	fmt.Fprintf(&body, "Symphony could not complete the implementation for %s: %s.\n", issueIdentifier, redactedIssueTitle(issue))
+
 	if reason := redactedRunFailure(runErr); reason != "" {
 		fmt.Fprintf(&body, "Failure: %s.\n", oneLine(reason))
 	}
+
 	fmt.Fprintln(&body)
 	fmt.Fprintln(&body, "Constraint: Publication is automated from an incomplete issue workspace")
 	fmt.Fprintln(&body, "Confidence: medium")
@@ -1530,6 +1612,7 @@ func publishFailureCommitMessage(issue Issue, runErr error) string {
 	fmt.Fprintln(&body, "Tested: Implementation did not reach normal verification gates")
 	fmt.Fprintln(&body, "Not-tested: Implementation incomplete; human review pending")
 	fmt.Fprintf(&body, "Related: %s\n", issueIdentifier)
+
 	return body.String()
 }
 
@@ -1539,15 +1622,18 @@ func publishPRTitle(issue Issue) string {
 
 func publishPRBody(issue Issue, report VerificationReport, draftDueToFailedValidation bool, changedFiles []string) string {
 	var body bytes.Buffer
+
 	issueIdentifier := redactedIssueIdentifier(issue)
 	fmt.Fprintf(&body, "Automated Symphony publication for %s.\n\n", issueIdentifier)
 
 	fmt.Fprintln(&body, "## What changed")
 	fmt.Fprintf(&body, "- Prepared worker changes for %s: %s.\n", issueIdentifier, redactedIssueTitle(issue))
 	fmt.Fprintln(&body, "- Committed the worker workspace to a deterministic Symphony branch.")
+
 	for _, file := range changedFiles {
 		fmt.Fprintf(&body, "- Changed file: `%s`\n", privacy.RedactIdentifier(file))
 	}
+
 	fmt.Fprintln(&body)
 
 	fmt.Fprintln(&body, "## Validation")
@@ -1556,29 +1642,37 @@ func publishPRBody(issue Issue, report VerificationReport, draftDueToFailedValid
 
 	fmt.Fprintln(&body, "## Risk")
 	fmt.Fprintf(&body, "- %s\n", publishRiskAssessment(issue, report))
+
 	if draftDueToFailedValidation {
 		fmt.Fprintln(&body, "- This PR is not ready because at least one required local verification gate failed; keep it draft until resolved.")
 	}
+
 	fmt.Fprintln(&body)
 
 	fmt.Fprintln(&body, "## Reviewer notes")
 	fmt.Fprintln(&body, "- Review the worker commit, CI output, and the verification evidence above.")
 	fmt.Fprintln(&body, "- Confirm generated claims against the diff before marking this PR ready.")
+
 	if focus := publishReviewerFocus(issue); focus != "" {
 		fmt.Fprintf(&body, "- Suggested reviewer focus: %s.\n", focus)
 	}
+
 	if reviewers := publishSuggestedReviewers(issue, report); reviewers != "" {
 		fmt.Fprintf(&body, "- Suggested reviewers: %s.\n", reviewers)
 	}
+
 	if len(issue.Labels) > 0 {
 		fmt.Fprintf(&body, "- Issue labels for reviewer routing: %s.\n", strings.Join(redactedIssueLabels(issue.Labels), ", "))
 	}
+
 	fmt.Fprintln(&body)
 
 	fmt.Fprintln(&body, "## Linked issue")
+
 	if issue.URL != nil && strings.TrimSpace(*issue.URL) != "" {
 		fmt.Fprintf(&body, "- Issue: %s\n", privacy.RedactIdentifier(strings.TrimSpace(*issue.URL)))
 	}
+
 	if number, err := githubIssueNumber(issue); err == nil {
 		if draftDueToFailedValidation || len(report.FailedRequired) > 0 {
 			fmt.Fprintf(&body, "- Related to #%d\n", number)
@@ -1592,6 +1686,7 @@ func publishPRBody(issue Issue, report VerificationReport, draftDueToFailedValid
 
 func publishFailurePRBody(issue Issue, failureReason string, changedFiles []string, emptyFailureCommit bool) string {
 	var body bytes.Buffer
+
 	issueIdentifier := redactedIssueIdentifier(issue)
 	failureReason = privacy.RedactText(strings.TrimSpace(failureReason))
 
@@ -1599,6 +1694,7 @@ func publishFailurePRBody(issue Issue, failureReason string, changedFiles []stri
 
 	fmt.Fprintln(&body, "## What changed")
 	fmt.Fprintf(&body, "- Symphony attempted to implement %s: %s.\n", issueIdentifier, redactedIssueTitle(issue))
+
 	switch {
 	case len(changedFiles) == 0 && emptyFailureCommit:
 		fmt.Fprintln(&body, "- No changed files were captured before the incomplete run ended; an empty draft commit was published so the run is reviewable.")
@@ -1606,17 +1702,21 @@ func publishFailurePRBody(issue Issue, failureReason string, changedFiles []stri
 		fmt.Fprintln(&body, "- No changed files were captured before the incomplete run ended.")
 	default:
 		fmt.Fprintln(&body, "- Partial implementation changes were committed for reviewer inspection.")
+
 		for _, file := range changedFiles {
 			fmt.Fprintf(&body, "- Changed file: `%s`\n", privacy.RedactIdentifier(file))
 		}
 	}
+
 	fmt.Fprintln(&body)
 
 	fmt.Fprintln(&body, "## Validation")
 	fmt.Fprintln(&body, "- FAIL `worker_run` (required): issue implementation did not complete.")
+
 	if failureReason != "" {
 		fmt.Fprintf(&body, "  - error: %s\n", oneLine(failureReason))
 	}
+
 	fmt.Fprintln(&body, "- Local verification gates were not run because the implementation did not reach the normal publish gate.")
 	fmt.Fprintln(&body, "- Required verification gate(s) failed: worker_run.")
 	fmt.Fprintln(&body)
@@ -1629,21 +1729,27 @@ func publishFailurePRBody(issue Issue, failureReason string, changedFiles []stri
 	fmt.Fprintln(&body, "## Reviewer notes")
 	fmt.Fprintln(&body, "- Review the failure evidence above and any partial diff before deciding whether to continue manually or rerun Symphony.")
 	fmt.Fprintln(&body, "- Confirm no generated claim here is treated as proof of implementation completion.")
+
 	if focus := publishReviewerFocus(issue); focus != "" {
 		fmt.Fprintf(&body, "- Suggested reviewer focus: %s.\n", focus)
 	}
+
 	if reviewers := publishSuggestedReviewers(issue, VerificationReport{FailedRequired: []string{"worker_run"}}); reviewers != "" {
 		fmt.Fprintf(&body, "- Suggested reviewers: %s.\n", reviewers)
 	}
+
 	if len(issue.Labels) > 0 {
 		fmt.Fprintf(&body, "- Issue labels for reviewer routing: %s.\n", strings.Join(redactedIssueLabels(issue.Labels), ", "))
 	}
+
 	fmt.Fprintln(&body)
 
 	fmt.Fprintln(&body, "## Linked issue")
+
 	if issue.URL != nil && strings.TrimSpace(*issue.URL) != "" {
 		fmt.Fprintf(&body, "- Issue: %s\n", privacy.RedactIdentifier(strings.TrimSpace(*issue.URL)))
 	}
+
 	if number, err := githubIssueNumber(issue); err == nil {
 		fmt.Fprintf(&body, "- Related to #%d\n", number)
 	}
@@ -1680,30 +1786,37 @@ func formatVerificationReport(report VerificationReport) string {
 
 	for i := range report.Gates {
 		gate := report.Gates[i]
+
 		status := "FAIL"
 		if gate.Status == VerificationPassed {
 			status = "PASS"
 		}
+
 		required := "optional"
 		if gate.Required {
 			required = "required"
 		}
 
 		fmt.Fprintf(&body, "- %s `%s` (%s): `%s`", status, privacy.RedactText(gate.Name), required, privacy.RedactText(gate.Command))
+
 		if gate.Duration > 0 {
 			fmt.Fprintf(&body, " in %s", gate.Duration.Round(time.Millisecond))
 		}
+
 		body.WriteByte('\n')
 
 		if gate.Error != "" {
 			fmt.Fprintf(&body, "  - error: %s\n", oneLine(privacy.RedactText(gate.Error)))
 		}
+
 		if gate.Stdout != "" {
 			fmt.Fprintf(&body, "  - stdout: %s\n", truncateOneLine(privacy.RedactText(gate.Stdout)))
 		}
+
 		if gate.Stderr != "" {
 			fmt.Fprintf(&body, "  - stderr: %s\n", truncateOneLine(privacy.RedactText(gate.Stderr)))
 		}
+
 		if gate.OutputTruncated {
 			body.WriteString("  - output was truncated by the configured capture limit\n")
 		}
@@ -1714,6 +1827,7 @@ func formatVerificationReport(report VerificationReport) string {
 	} else {
 		body.WriteString("- All required local verification gates passed.\n")
 	}
+
 	if failedOptional := failedOptionalGateNames(report); len(failedOptional) > 0 {
 		fmt.Fprintf(&body, "- Optional verification gate(s) failed: %s.\n", strings.Join(failedOptional, ", "))
 	}
@@ -1768,6 +1882,7 @@ func publishRiskAssessment(issue Issue, report VerificationReport) string {
 
 func failedOptionalGateNames(report VerificationReport) []string {
 	var failed []string
+
 	for i := range report.Gates {
 		gate := report.Gates[i]
 		if gate.Required || gate.Status == VerificationPassed {
@@ -1805,6 +1920,7 @@ func redactedRunFailure(runErr error) string {
 
 func publishReviewerFocus(issue Issue) string {
 	seen := make(map[string]struct{})
+
 	var focus []string
 
 	add := func(value string) {
@@ -1840,6 +1956,7 @@ func publishReviewerFocus(issue Issue) string {
 
 func publishSuggestedReviewers(issue Issue, report VerificationReport) string {
 	seen := make(map[string]struct{})
+
 	var reviewers []string
 
 	add := func(value string) {
@@ -1899,30 +2016,36 @@ func truncateOneLine(value string) string {
 func publishIssueComment(pr GitHubPullRequest, removedLabels []string) string {
 	var body bytes.Buffer
 	fmt.Fprintf(&body, "Symphony published pull request #%d\n\n", pr.Number)
+
 	labels := redactedIssueLabels(removedLabels)
 	if len(labels) > 0 {
 		fmt.Fprintf(&body, "Removed dispatch label(s) `%s` so this issue stops redispatching while the PR is open.\n", strings.Join(labels, "`, `"))
 	}
+
 	return body.String()
 }
 
 func publishFailureIssueComment(pr GitHubPullRequest, removedLabels []string) string {
 	var body bytes.Buffer
 	fmt.Fprintf(&body, "Symphony published draft pull request #%d after the implementation could not complete before verification.\n\n", pr.Number)
+
 	labels := redactedIssueLabels(removedLabels)
 	if len(labels) > 0 {
 		fmt.Fprintf(&body, "Removed dispatch label(s) `%s` so this issue stops redispatching while the draft PR documents the failure.\n", strings.Join(labels, "`, `"))
 	}
+
 	return body.String()
 }
 
 func publishValidationFailureIssueComment(pr GitHubPullRequest, removedLabels []string) string {
 	var body bytes.Buffer
 	fmt.Fprintf(&body, "Symphony published draft pull request #%d after required local verification failed.\n\n", pr.Number)
+
 	labels := redactedIssueLabels(removedLabels)
 	if len(labels) > 0 {
 		fmt.Fprintf(&body, "Removed dispatch label(s) `%s` so this issue stops redispatching while the draft PR documents failed verification.\n", strings.Join(labels, "`, `"))
 	}
+
 	return body.String()
 }
 

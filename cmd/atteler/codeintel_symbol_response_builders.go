@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Category builders keep related schema-field assignments compact and auditable.
 package main
 
 import "github.com/tommoulard/atteler/pkg/codeintel"
@@ -68,6 +67,7 @@ func buildCodeIntelPackageSymbolFilterResponse(root string, idx codeintel.Index,
 		if err != nil {
 			return response, true, err
 		}
+
 		response.Query = codeIntelQueryPairs("package", packageName, "symbol", name)
 		response.Symbols = codeIntelSymbolsFromSymbols(root, codePackageSymbolsByName(idx, packageName, name))
 	case "code-package-symbol-name-file-summary":
@@ -75,6 +75,7 @@ func buildCodeIntelPackageSymbolFilterResponse(root string, idx codeintel.Index,
 		if err != nil {
 			return response, true, err
 		}
+
 		response.Query = codeIntelQueryPairs("package", packageName, "symbol", name)
 		response.Files = codeIntelFilesFromSymbolFileSummaries(summarizeCodePackageSymbolNameFiles(root, idx, packageName, name))
 	case "code-package-symbol-kind":
@@ -82,6 +83,7 @@ func buildCodeIntelPackageSymbolFilterResponse(root string, idx codeintel.Index,
 		if err != nil {
 			return response, true, err
 		}
+
 		response.Query = codeIntelQueryPairs("package", packageName, "kind", kind)
 		response.Symbols = codeIntelSymbolsFromSymbols(root, codePackageSymbolsByKind(idx, packageName, kind))
 	case "code-package-symbol-kind-file-summary":
@@ -89,6 +91,7 @@ func buildCodeIntelPackageSymbolFilterResponse(root string, idx codeintel.Index,
 		if err != nil {
 			return response, true, err
 		}
+
 		response.Query = codeIntelQueryPairs("package", packageName, "kind", kind)
 		response.Files = codeIntelFilesFromSymbolFileSummaries(summarizeCodePackageSymbolKindFiles(root, idx, packageName, kind))
 	case "code-package-symbol-prefix":
@@ -96,6 +99,7 @@ func buildCodeIntelPackageSymbolFilterResponse(root string, idx codeintel.Index,
 		if err != nil {
 			return response, true, err
 		}
+
 		response.Query = codeIntelQueryPairs("package", packageName, "prefix", prefix)
 		response.Symbols = codeIntelSymbolsFromSymbols(root, codePackageSymbolsWithPrefix(idx, packageName, prefix))
 	case "code-package-symbol-prefix-file-summary":
@@ -103,6 +107,7 @@ func buildCodeIntelPackageSymbolFilterResponse(root string, idx codeintel.Index,
 		if err != nil {
 			return response, true, err
 		}
+
 		response.Query = codeIntelQueryPairs("package", packageName, "prefix", prefix)
 		response.Files = codeIntelFilesFromSymbolFileSummaries(summarizeCodePackageSymbolPrefixFiles(root, idx, packageName, prefix))
 	default:
@@ -124,6 +129,7 @@ func buildCodeIntelFileImportResponse(root string, idx codeintel.Index, input co
 		if err != nil {
 			return response, true, err
 		}
+
 		response.Query = codeIntelQueryPairs("path", target, "import", importPath)
 		if file, ok := findCodeFile(root, idx, target); ok {
 			response.Imports = codeIntelImportsFromPaths(codeFileImportsForPath(file, importPath))
@@ -133,6 +139,7 @@ func buildCodeIntelFileImportResponse(root string, idx codeintel.Index, input co
 		if err != nil {
 			return response, true, err
 		}
+
 		response.Query = codeIntelQueryPairs("path", target, "prefix", prefix)
 		if file, ok := findCodeFile(root, idx, target); ok {
 			response.Imports = codeIntelImportsFromPaths(codeFileImportsWithPrefix(file, prefix))
@@ -161,6 +168,7 @@ func buildCodeIntelFileSymbolResponse(root string, idx codeintel.Index, input co
 		if err != nil {
 			return response, true, err
 		}
+
 		response.Query = codeIntelQueryPairs("path", target, "symbol", name)
 		if file, ok := findCodeFile(root, idx, target); ok {
 			response.Symbols = codeIntelSymbolsFromSymbols(root, codeFileSymbolsByName(file, name))
@@ -170,6 +178,7 @@ func buildCodeIntelFileSymbolResponse(root string, idx codeintel.Index, input co
 		if err != nil {
 			return response, true, err
 		}
+
 		response.Query = codeIntelQueryPairs("path", target, "kind", kind)
 		if file, ok := findCodeFile(root, idx, target); ok {
 			response.Symbols = codeIntelSymbolsFromSymbols(root, codeFileSymbolsByKind(file, kind))
@@ -179,6 +188,7 @@ func buildCodeIntelFileSymbolResponse(root string, idx codeintel.Index, input co
 		if err != nil {
 			return response, true, err
 		}
+
 		response.Query = codeIntelQueryPairs("path", target, "prefix", prefix)
 		if file, ok := findCodeFile(root, idx, target); ok {
 			response.Symbols = codeIntelSymbolsFromSymbols(root, codeFileSymbolsWithPrefix(file, prefix))

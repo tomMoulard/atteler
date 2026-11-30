@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Session pool lifecycle code keeps related lock/start/cleanup branches together.
 package mcp
 
 import (
@@ -43,6 +42,7 @@ func (p *SessionPool) Session(ctx context.Context, server Server) (*Session, err
 
 	p.mu.Lock()
 	defer p.mu.Unlock()
+
 	if p.sessions == nil {
 		p.sessions = make(map[string]*Session)
 	}
@@ -57,6 +57,7 @@ func (p *SessionPool) Session(ctx context.Context, server Server) (*Session, err
 		}
 
 		delete(p.sessions, key)
+
 		_ = session.Close(newShutdownContext(ctx))
 	}
 
@@ -150,6 +151,7 @@ func (p *SessionPool) CloseAll(ctx context.Context) error {
 	p.mu.Unlock()
 
 	var closeErr error
+
 	for _, session := range sessions {
 		if err := session.Close(ctx); err != nil {
 			closeErr = errors.Join(closeErr, err)
@@ -162,6 +164,7 @@ func (p *SessionPool) CloseAll(ctx context.Context) error {
 func serverSessionKey(server Server) (string, error) {
 	server.Name = strings.TrimSpace(server.Name)
 	server.Command = strings.TrimSpace(server.Command)
+
 	server.CWD = strings.TrimSpace(server.CWD)
 	if err := server.Validate(); err != nil {
 		return "", err
@@ -195,6 +198,7 @@ func normalizedCapabilities(capabilities []string) []string {
 	}
 
 	seen := make(map[string]struct{}, len(capabilities))
+
 	normalized := make([]string, 0, len(capabilities))
 	for _, capability := range capabilities {
 		capability = strings.TrimSpace(capability)

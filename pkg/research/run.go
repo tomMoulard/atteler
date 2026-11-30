@@ -1,6 +1,6 @@
 // Package research creates local-first research run artifacts.
 //
-//nolint:wsl_v5,nilerr // Artifact assembly uses compact sequential builders; source discovery intentionally skips unreadable optional files.
+//nolint:nilerr // Artifact assembly uses compact sequential builders; source discovery intentionally skips unreadable optional files.
 package research
 
 import (
@@ -187,6 +187,7 @@ func Run(ctx context.Context, req RunRequest) (RunResult, error) {
 	}
 
 	runID := researchRunID(req, createdAt)
+
 	runDir := researchRunDir(root, req.OutputDir, runID)
 	if mkErr := os.MkdirAll(runDir, 0o750); mkErr != nil {
 		return RunResult{}, fmt.Errorf("research: create run dir %s: %w", runDir, mkErr)
@@ -292,6 +293,7 @@ func normalizeRoot(root string) (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("research: locate working directory: %w", err)
 		}
+
 		root = cwd
 	}
 
@@ -326,6 +328,7 @@ func sanitizeRunID(raw string) string {
 	}
 
 	var b strings.Builder
+
 	for _, r := range raw {
 		switch {
 		case unicode.IsLetter(r), unicode.IsDigit(r):
@@ -372,6 +375,7 @@ func resultFiles(generateTasks bool) []string {
 	if generateTasks {
 		files = append(files, tasksFile)
 	}
+
 	sort.Strings(files)
 
 	return files
@@ -386,6 +390,7 @@ func researchSourceInputs(req RunRequest) []string {
 
 func extractURLs(text string) []string {
 	matches := urlPattern.FindAllString(text, -1)
+
 	out := make([]string, 0, len(matches))
 	for _, match := range matches {
 		out = append(out, strings.TrimRight(match, ".,;:!?)]}\""))
@@ -463,13 +468,17 @@ func readAtMost(file *os.File, maxBytes int64) ([]byte, error) {
 	}
 
 	var b bytes.Buffer
+
 	reader := bufio.NewReader(file)
+
 	for b.Len() < int(maxBytes) {
 		chunk := make([]byte, min(4096, int(maxBytes)-b.Len()))
+
 		n, err := reader.Read(chunk)
 		if n > 0 {
 			b.Write(chunk[:n])
 		}
+
 		if err != nil {
 			if errors.Is(err, io.EOF) {
 				return b.Bytes(), nil
@@ -519,6 +528,7 @@ func buildSourceDocuments(
 	}
 
 	keywords := keywordsForQuestion(question)
+
 	for _, input := range inputs {
 		if err := requireContext(ctx); err != nil {
 			return nil, nil, err
@@ -530,7 +540,9 @@ func buildSourceDocuments(
 				excluded = append(excluded, excludedSourceForInput(input, source, evaluation))
 				continue
 			}
+
 			docs = appendSourceDocument(docs, seen, source, "", keywords)
+
 			continue
 		}
 
@@ -545,6 +557,7 @@ func buildSourceDocuments(
 				excluded = append(excluded, excludedSourceForInput(input, Source{Path: filepath.ToSlash(input), Title: filepath.Base(input)}, evaluation))
 				continue
 			}
+
 			source := Source{
 				ID:          sourceID(len(docs) + 1),
 				Path:        filepath.ToSlash(input),
@@ -555,6 +568,7 @@ func buildSourceDocuments(
 			}
 			source = sourceWithQuality(source, evaluation)
 			docs = appendSourceDocument(docs, seen, source, "", keywords)
+
 			continue
 		}
 
@@ -568,6 +582,7 @@ func buildSourceDocuments(
 				excluded = append(excluded, excludedSourceForInput(input, loaded[i].Source, evaluation))
 				continue
 			}
+
 			loaded[i].Source = sourceWithQuality(loaded[i].Source, evaluation)
 			docs = appendSourceDocument(docs, seen, loaded[i].Source, loaded[i].Content, keywords)
 		}
@@ -585,14 +600,17 @@ func appendSourceDocument(docs []sourceDocument, seen map[string]bool, source So
 	if seen[key] {
 		return docs
 	}
+
 	seen[key] = true
 
 	if source.TrustScore == 0 {
 		source.TrustScore = defaultSourceTrustScore
 	}
+
 	if source.TrustLevel == "" {
 		source.TrustLevel = sourcepolicy.TrustLevelMedium
 	}
+
 	if source.PolicyMatch == "" {
 		source.PolicyMatch = sourcepolicy.PolicyMatchNone
 	}
@@ -658,15 +676,18 @@ func sourceWithQuality(source Source, evaluation sourcepolicy.Evaluation) Source
 			source.Domain = sourcepolicy.NormalizeDomain(parsed.Hostname())
 		}
 	}
+
 	if evaluation.Quality.SourceType != "" {
 		switch source.SourceType {
 		case "", "url", "trusted_url", sourcepolicy.SourceTypeUnknown:
 			source.SourceType = evaluation.Quality.SourceType
 		}
 	}
+
 	if source.SourceType == "" {
 		source.SourceType = sourcepolicy.SourceTypeUnknown
 	}
+
 	source.TrustScore = evaluation.Quality.TrustScore
 	source.TrustLevel = evaluation.Quality.TrustLevel
 	source.PolicyMatch = evaluation.Quality.PolicyMatch
@@ -696,6 +717,7 @@ func loadLocalSource(root, input string, retrievedAt time.Time) ([]sourceDocumen
 	if path == "" {
 		return nil, errors.New("empty source path")
 	}
+
 	if !filepath.IsAbs(path) {
 		path = filepath.Join(root, path)
 	}
@@ -715,6 +737,7 @@ func loadLocalSource(root, input string, retrievedAt time.Time) ([]sourceDocumen
 	}
 
 	var docs []sourceDocument
+
 	walkErr := filepath.WalkDir(path, func(child string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return nil
@@ -754,6 +777,7 @@ func localFileSource(root, path string, retrievedAt time.Time) (sourceDocument, 
 	if err != nil {
 		rel = path
 	}
+
 	rel = filepath.ToSlash(rel)
 
 	source := Source{
@@ -786,6 +810,7 @@ func firstMarkdownHeading(content string) string {
 		line := strings.TrimSpace(scanner.Text())
 		if strings.HasPrefix(line, "#") {
 			line = strings.TrimLeft(line, "#")
+
 			line = strings.TrimSpace(line)
 			if line != "" {
 				return truncateRunes(line, maxReportLineRunes)
@@ -808,6 +833,7 @@ func sourceSummary(source Source, content string) string {
 	scanner := bufio.NewScanner(strings.NewReader(content))
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
+
 		line = strings.Trim(line, "#*` ")
 		if line != "" {
 			return truncateRunes(line, maxReportLineRunes)
@@ -830,6 +856,7 @@ func keywordsForQuestion(question string) []string {
 
 	seen := make(map[string]bool, len(fields))
 	out := make([]string, 0, 12)
+
 	for _, field := range fields {
 		field = strings.TrimSpace(field)
 		if len(field) < 4 || stop[field] || seen[field] {
@@ -837,6 +864,7 @@ func keywordsForQuestion(question string) []string {
 		}
 
 		seen[field] = true
+
 		out = append(out, field)
 		if len(out) >= 12 {
 			break
@@ -852,6 +880,7 @@ func relevantLines(content string, keywords []string, limit int) []string {
 	}
 
 	var lines []string
+
 	scanner := bufio.NewScanner(strings.NewReader(content))
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
@@ -969,6 +998,7 @@ func buildClaims(question string, docs []sourceDocument, policy sourcepolicy.Eff
 
 func evidenceForSources(docs []sourceDocument, keep func(*sourceDocument) bool) []Evidence {
 	var out []Evidence
+
 	for i := range docs {
 		doc := &docs[i]
 		if !keep(doc) {
@@ -979,6 +1009,7 @@ func evidenceForSources(docs []sourceDocument, keep func(*sourceDocument) bool) 
 		if strings.TrimSpace(doc.Summary) != "" {
 			evidence.Excerpt = doc.Summary
 		}
+
 		out = append(out, evidence)
 	}
 
@@ -994,6 +1025,7 @@ func evidenceForSource(doc *sourceDocument) Evidence {
 	if doc.URL != "" {
 		evidence.Kind = "url"
 		evidence.URL = doc.URL
+
 		return evidence
 	}
 
@@ -1072,6 +1104,7 @@ func renderReport(question string, docs []sourceDocument, claims []Claim, record
 	fmt.Fprintln(&b)
 
 	fmt.Fprintln(&b, "## Key findings")
+
 	if countDocsByType(docs, sourceTypeProjectGuidance) > 0 {
 		fmt.Fprintf(&b, "- Project/harness guidance was discovered and should constrain downstream recommendations: %s.\n", citationList(docs, func(doc *sourceDocument) bool { return doc.SourceType == sourceTypeProjectGuidance }))
 	} else {
@@ -1103,20 +1136,24 @@ func renderReport(question string, docs []sourceDocument, claims []Claim, record
 	renderSourceQualitySection(&b, docs, record)
 
 	fmt.Fprintln(&b, "## Source notes")
+
 	if len(docs) == 0 {
 		fmt.Fprintln(&b, "No sources were available.")
 	} else {
 		for i := range docs {
 			doc := &docs[i]
 			fmt.Fprintf(&b, "- [%s] **%s** (`%s`, trust `%s`, score %.2f, policy `%s`): %s\n", doc.ID, doc.Title, doc.SourceType, doc.TrustLevel, doc.TrustScore, doc.PolicyMatch, doc.Summary)
+
 			for _, warning := range doc.Warnings {
 				fmt.Fprintf(&b, "  - Source quality warning: %s\n", warning)
 			}
+
 			for _, line := range doc.RelevantLines {
 				fmt.Fprintf(&b, "  - Relevant excerpt: %s\n", line)
 			}
 		}
 	}
+
 	fmt.Fprintln(&b)
 
 	fmt.Fprintln(&b, "## Tradeoffs")
@@ -1143,16 +1180,21 @@ func renderReport(question string, docs []sourceDocument, claims []Claim, record
 	fmt.Fprintln(&b)
 
 	fmt.Fprintln(&b, "## Important claims")
+
 	for i, claim := range claims {
 		fmt.Fprintf(&b, "%d. %s", i+1, claim.Claim)
+
 		if len(claim.Evidence) > 0 {
 			fmt.Fprintf(&b, " Evidence: %s.", evidenceSummary(claim.Evidence))
 		}
+
 		fmt.Fprintf(&b, " Confidence: `%s`.\n", claim.Confidence)
 	}
+
 	fmt.Fprintln(&b)
 
 	fmt.Fprintln(&b, "## Citations")
+
 	if len(docs) == 0 {
 		fmt.Fprintln(&b, "No citations recorded.")
 	} else {
@@ -1166,6 +1208,7 @@ func renderReport(question string, docs []sourceDocument, claims []Claim, record
 
 func countDocsByType(docs []sourceDocument, sourceType string) int {
 	count := 0
+
 	for i := range docs {
 		if docs[i].SourceType == sourceType {
 			count++
@@ -1190,19 +1233,23 @@ func renderSourceQualitySection(b *strings.Builder, docs []sourceDocument, recor
 	if lowTrust > 0 && record.SourcePolicy.WarnOnLowTrustSources {
 		fmt.Fprintf(b, "- Warning: %d included source(s) are low-trust and should be corroborated before high-impact conclusions rely on them.\n", lowTrust)
 	}
+
 	if len(record.Excluded) > 0 {
 		fmt.Fprintf(b, "- Excluded source inputs: %d denied or disallowed source(s) were omitted from sources.jsonl.\n", len(record.Excluded))
 	}
+
 	if record.SourcePolicy.RequireEvidenceForHighImpactClaims {
 		fmt.Fprintln(b, "- Policy requires evidence for high-impact claims when practical; unresolved claims should be marked as weak or speculative.")
 	} else {
 		fmt.Fprintln(b, "- Evidence is recommended for high-impact claims, but the policy does not mandate evidence for every answer.")
 	}
+
 	fmt.Fprintln(b)
 }
 
 func countDocsExceptType(docs []sourceDocument, sourceType string) int {
 	count := 0
+
 	for i := range docs {
 		if docs[i].SourceType != sourceType {
 			count++
@@ -1214,6 +1261,7 @@ func countDocsExceptType(docs []sourceDocument, sourceType string) int {
 
 func countDocsByTrustLevel(docs []sourceDocument, level string) int {
 	count := 0
+
 	for i := range docs {
 		if docs[i].TrustLevel == level {
 			count++
@@ -1233,6 +1281,7 @@ func joinOrNone(values []string) string {
 
 func citationList(docs []sourceDocument, keep func(*sourceDocument) bool) string {
 	var ids []string
+
 	for i := range docs {
 		if keep(&docs[i]) {
 			ids = append(ids, "["+docs[i].ID+"]")

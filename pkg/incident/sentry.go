@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Sentry payload normalization keeps adjacent extraction statements close.
 package incident
 
 import (
@@ -15,6 +14,7 @@ import (
 // with full=true so stack traces are available.
 func ParseSentryIncident(issueRaw, eventRaw []byte) (Context, error) {
 	var inc Context
+
 	inc.Source = SourceSentry
 
 	if len(issueRaw) > 0 {
@@ -59,6 +59,7 @@ func applySentryIssue(inc *Context, issue map[string]any) {
 
 	if metadata := objectValue(issue["metadata"]); metadata != nil {
 		inc.ErrorType = firstNonEmpty(inc.ErrorType, stringValue(metadata, "type", "title"))
+
 		inc.Message = firstNonEmpty(inc.Message, stringValue(metadata, "value", "message", "filename"))
 		if inc.StackTrace == nil {
 			applySentryMetadataFrame(inc, metadata)
@@ -79,6 +80,7 @@ func applySentryIssueEmbeddedEvent(inc *Context, issue map[string]any) {
 		}
 
 		applySentryEvent(inc, event)
+
 		return
 	}
 }
@@ -112,6 +114,7 @@ func applySentryEvent(inc *Context, event map[string]any) {
 
 func applySentryMetadataFrame(inc *Context, metadata map[string]any) {
 	file := stringValue(metadata, "filename")
+
 	function := stringValue(metadata, "function")
 	if file == "" && function == "" {
 		return
@@ -313,6 +316,7 @@ func sentryFrameContextLine(frame map[string]any) string {
 		if len(contextPair) < 2 {
 			continue
 		}
+
 		if sentryFrameContextLineNumber(contextPair[0]) != line {
 			continue
 		}
@@ -352,11 +356,13 @@ func mergeSentryRequest(current Request, data map[string]any) Request {
 
 	metadata := make(map[string]string)
 	addSentryRequestQueryMetadata(metadata, data["query"])
+
 	for _, key := range []string{"fragment", "env", "inferredContentType", "apiTarget"} {
 		if value := anyString(data[key]); value != "" {
 			metadata[key] = value
 		}
 	}
+
 	current.Metadata = mergeStringMaps(current.Metadata, metadata)
 
 	if current.Data == "" {
@@ -381,6 +387,7 @@ func addSentryRequestQueryMetadata(metadata map[string]string, value any) {
 			if key = strings.TrimSpace(key); key == "" {
 				continue
 			}
+
 			if text := anyString(value); text != "" {
 				metadata["query."+key] = text
 			}
@@ -396,6 +403,7 @@ func addSentryRequestQueryMetadata(metadata map[string]string, value any) {
 		}
 
 		key := anyString(pair[0])
+
 		value := anyString(pair[1])
 		if key == "" || value == "" {
 			continue
@@ -411,10 +419,12 @@ func headersFromAny(value any) map[string]string {
 		return stringsFromMapAny(typed)
 	case []any:
 		out := make(map[string]string)
+
 		for _, item := range typed {
 			pair := arrayValue(item)
 			if len(pair) >= 2 {
 				key := anyString(pair[0])
+
 				value := anyString(pair[1])
 				if key != "" && value != "" {
 					out[key] = value
@@ -476,6 +486,7 @@ func mergeStringMaps(left, right map[string]string) map[string]string {
 			out[key] = value
 		}
 	}
+
 	for key, value := range right {
 		if strings.TrimSpace(key) != "" && strings.TrimSpace(value) != "" {
 			out[key] = value

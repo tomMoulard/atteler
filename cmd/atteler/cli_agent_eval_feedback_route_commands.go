@@ -608,7 +608,7 @@ func writeEvalReport(ctx context.Context, path string, data []byte) error {
 	return nil
 }
 
-//nolint:gocognit,wsl_v5 // Text output keeps assertion details grouped for readable CLI failures.
+//nolint:gocognit // Text output keeps assertion details grouped for readable CLI failures.
 func printEvalReportText(report atteval.Report, reportPath string) {
 	status := "PASS"
 	if !report.Passed {
@@ -616,38 +616,48 @@ func printEvalReportText(report atteval.Report, reportPath string) {
 	}
 
 	fmt.Printf("%s\ttotal=%d\tpassed=%d\tfailed=%d\tpass_rate=%.2f", status, report.Summary.Total, report.Summary.Passed, report.Summary.Failed, report.Summary.PassRate)
+
 	if report.Summary.FlakeCount != 0 {
 		fmt.Printf("\tflake_count=%d", report.Summary.FlakeCount)
 	}
+
 	fmt.Println()
 	printEvalReportMetadata(report)
 	printEvalReportMetrics(report.Metrics)
+
 	for i := range report.Results {
 		result := &report.Results[i]
 		fmt.Printf("%s\tid=%s\ttype=%s\tseverity=%s", strings.ToUpper(result.Status), result.ID, result.Type, result.Severity)
+
 		if result.Suite != "" {
 			fmt.Printf("\tsuite=%s", result.Suite)
 		}
+
 		if result.Evidence != "" {
 			fmt.Printf("\tevidence=%s", result.Evidence)
 		}
+
 		fmt.Println()
 
 		if !result.Passed {
 			if result.Error != "" {
 				fmt.Printf("  error: %s\n", result.Error)
 			}
+
 			if result.ExpectedSnippet != "" {
 				fmt.Printf("  expected: %q\n", result.ExpectedSnippet)
 			}
+
 			if result.ActualSnippet != "" {
 				fmt.Printf("  actual: %q\n", result.ActualSnippet)
 			}
+
 			if result.Remediation != "" {
 				fmt.Printf("  remediation: %s\n", result.Remediation)
 			}
 		}
 	}
+
 	if reportPath != "" {
 		fmt.Printf("report=%s\n", reportPath)
 		printAttelerArtifactPrivacyHint(reportPath)

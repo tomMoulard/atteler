@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Existing tests and query builders use compact assertion/evidence blocks.
 package codegraph
 
 import (
@@ -235,9 +234,11 @@ func TestEvidenceGraph_ReturnsTypedEvidenceAndUncertainty(t *testing.T) {
 	if results[0].Node.ID != "import:fmt" || results[0].Node.Kind != "import" {
 		t.Fatalf("first neighbor = %#v, want typed import node", results[0].Node)
 	}
+
 	if len(results[0].Evidence) != 1 || results[0].Evidence[0].Kind != "imports" {
 		t.Fatalf("first evidence = %#v, want imports relationship", results[0].Evidence)
 	}
+
 	if len(results[0].Uncertainty) != 0 {
 		t.Fatalf("first uncertainty = %#v, want none", results[0].Uncertainty)
 	}
@@ -267,6 +268,7 @@ func TestEvidenceGraph_CloneIsIndependent(t *testing.T) {
 	if graph.Graph().HasNode("c") {
 		t.Fatal("original graph unexpectedly has cloned node c")
 	}
+
 	if len(graph.ReverseDependenciesWithEvidence("b")) != 1 {
 		t.Fatalf("original reverse deps changed after clone mutation: %#v", graph.ReverseDependenciesWithEvidence("b"))
 	}
@@ -293,9 +295,11 @@ func TestEvidenceGraph_TransitiveQueriesReturnEvidence(t *testing.T) {
 	if len(reachable) != 2 {
 		t.Fatalf("ReachableFromWithEvidence() len = %d, want 2: %#v", len(reachable), reachable)
 	}
+
 	if reachable[0].Node.ID != serviceNode || reachable[0].Evidence[0].From != apiNode || reachable[0].Evidence[0].Kind != callKind {
 		t.Fatalf("first reachable = %#v, want service call evidence", reachable[0])
 	}
+
 	if reachable[1].Node.ID != storageNode || reachable[1].Evidence[0].From != serviceNode || reachable[1].Evidence[0].Kind != callKind {
 		t.Fatalf("second reachable = %#v, want storage call evidence", reachable[1])
 	}
@@ -304,9 +308,11 @@ func TestEvidenceGraph_TransitiveQueriesReturnEvidence(t *testing.T) {
 	if len(impact) != 2 {
 		t.Fatalf("ImpactSetWithEvidence() len = %d, want 2: %#v", len(impact), impact)
 	}
+
 	if impact[0].Node.ID != apiNode || impact[0].Evidence[0].From != apiNode || impact[0].Evidence[0].To != serviceNode {
 		t.Fatalf("first impact = %#v, want api->service evidence", impact[0])
 	}
+
 	if impact[1].Node.ID != serviceNode || impact[1].Evidence[0].From != serviceNode || impact[1].Evidence[0].To != storageNode {
 		t.Fatalf("second impact = %#v, want service->storage evidence", impact[1])
 	}

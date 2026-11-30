@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Persisted DTO field order mirrors the on-disk snapshot shape.
 package codeintel
 
 import (
@@ -55,6 +54,7 @@ func readPersistedWorkspaceIndex(path string) (persistedWorkspaceIndex, bool, er
 	if errors.Is(err, os.ErrNotExist) {
 		return persistedWorkspaceIndex{}, false, nil
 	}
+
 	if err != nil {
 		return persistedWorkspaceIndex{}, false, fmt.Errorf("read code-intelligence index %s: %w", path, err)
 	}
@@ -64,6 +64,7 @@ func readPersistedWorkspaceIndex(path string) (persistedWorkspaceIndex, bool, er
 	if err := json.Unmarshal(data, &snapshot); err != nil {
 		return persistedWorkspaceIndex{}, false, fmt.Errorf("decode code-intelligence index %s: %w", path, err)
 	}
+
 	if snapshot.Version != persistedWorkspaceIndexVersion {
 		return persistedWorkspaceIndex{}, false, nil
 	}
@@ -90,16 +91,20 @@ func writePersistedWorkspaceIndex(path string, snapshot persistedWorkspaceIndex)
 	if err != nil {
 		return fmt.Errorf("create temporary code-intelligence index: %w", err)
 	}
+
 	tmpPath := tmp.Name()
+
 	defer func() { _ = os.Remove(tmpPath) }()
 
 	if _, err := tmp.Write(data); err != nil {
 		_ = tmp.Close()
 		return fmt.Errorf("write temporary code-intelligence index: %w", err)
 	}
+
 	if err := tmp.Close(); err != nil {
 		return fmt.Errorf("close temporary code-intelligence index: %w", err)
 	}
+
 	if err := os.Rename(tmpPath, path); err != nil {
 		return fmt.Errorf("replace code-intelligence index: %w", err)
 	}
@@ -182,6 +187,7 @@ func restoreIndex(snapshot persistedIndex) Index {
 	for i := range snapshot.GraphNodes {
 		index.Graph.AddNode(snapshot.GraphNodes[i])
 	}
+
 	for i := range snapshot.GraphRelationships {
 		index.Graph.AddRelationship(snapshot.GraphRelationships[i])
 	}

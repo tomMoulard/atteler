@@ -1,4 +1,4 @@
-//nolint:govet,wsl_v5 // Public metadata structs prioritize stable/readable field order; wsl is noisy for evidence-building code.
+//nolint:govet // Public metadata structs prioritize stable/readable field order; wsl is noisy for evidence-building code.
 package codeintel
 
 import (
@@ -86,6 +86,7 @@ func loadIndex(req loadRequest) (Index, error) {
 	}
 
 	sortPackages(pkgs)
+
 	diagnostics, err := collectDiagnostics(pkgs)
 	if err != nil {
 		return Index{}, err
@@ -141,6 +142,7 @@ func sortPackages(pkgs []*packages.Package) {
 
 func collectDiagnostics(pkgs []*packages.Package) ([]Diagnostic, error) {
 	var diagnostics []Diagnostic
+
 	for _, pkg := range pkgs {
 		for _, pkgErr := range pkg.Errors {
 			if ignorablePackageError(pkgErr) {
@@ -232,7 +234,9 @@ func (builder *semanticBuilder) collectPackages(pkgs []*packages.Package) {
 	for id := range packagesByID {
 		ids = append(ids, id)
 	}
+
 	sort.Strings(ids)
+
 	for _, id := range ids {
 		info := *packagesByID[id]
 		sort.Strings(info.Files)
@@ -244,6 +248,7 @@ func skipLoadedPackage(pkg *packages.Package) bool {
 	if pkg == nil || len(pkg.Syntax) == 0 {
 		return true
 	}
+
 	if strings.HasSuffix(pkg.PkgPath, ".test") && pkg.Name == "main" {
 		return true
 	}
@@ -253,8 +258,10 @@ func skipLoadedPackage(pkg *packages.Package) bool {
 
 func (builder *semanticBuilder) includedPackageFiles(pkg *packages.Package) []includedFile {
 	var files []includedFile
+
 	for i, syntax := range pkg.Syntax {
 		path := syntaxFilePath(builder.fset, pkg, syntax, i)
+
 		fingerprint, ok := builder.fingerprints[path]
 		if !ok {
 			continue
@@ -264,6 +271,7 @@ func (builder *semanticBuilder) includedPackageFiles(pkg *packages.Package) []in
 		if builder.options.ExcludeTests && test {
 			continue
 		}
+
 		if isTestPackage(pkg) && !test {
 			continue
 		}
@@ -296,9 +304,11 @@ func syntaxFilePath(fset *token.FileSet, pkg *packages.Package, file *ast.File, 
 			return cleanPath(filename)
 		}
 	}
+
 	if index < len(pkg.CompiledGoFiles) {
 		return cleanPath(pkg.CompiledGoFiles[index])
 	}
+
 	if index < len(pkg.GoFiles) {
 		return cleanPath(pkg.GoFiles[index])
 	}
@@ -363,6 +373,7 @@ func (builder *semanticBuilder) collectImports(file includedFile, fileNode codeg
 		rangeInfo := sourceRange(builder.fset, spec.Path)
 		build := file.build
 		provenance := Provenance{Source: "parser:import", Range: rangeInfo, Build: build, Confidence: "high"}
+
 		resolved := importPath
 		if imported := file.pkg.Imports[importPath]; imported != nil && imported.PkgPath != "" {
 			resolved = imported.PkgPath
@@ -414,6 +425,7 @@ func (builder *semanticBuilder) collectImports(file includedFile, fileNode codeg
 
 func (builder *semanticBuilder) collectDeclarations(file includedFile, fileNode codegraph.NodeID) []Symbol {
 	var symbols []Symbol
+
 	for _, decl := range file.syntax.Decls {
 		switch decl := decl.(type) {
 		case *ast.FuncDecl:
@@ -435,6 +447,7 @@ func (builder *semanticBuilder) collectFuncDeclaration(file includedFile, fileNo
 
 func (builder *semanticBuilder) collectGenDeclarations(file includedFile, fileNode codegraph.NodeID, decl *ast.GenDecl) []Symbol {
 	var symbols []Symbol
+
 	for _, spec := range decl.Specs {
 		switch spec := spec.(type) {
 		case *ast.TypeSpec:
@@ -463,6 +476,7 @@ func (builder *semanticBuilder) collectValueDeclarations(file includedFile, file
 
 		symbol, declaration := builder.namedDeclaration(file, name, kind, "")
 		symbols = append(symbols, symbol)
+
 		builder.addDeclaration(fileNode, declaration, spec.Pos(), spec.End(), name.Pos())
 	}
 
@@ -472,6 +486,7 @@ func (builder *semanticBuilder) collectValueDeclarations(file includedFile, file
 func (builder *semanticBuilder) funcDeclaration(file includedFile, decl *ast.FuncDecl) (Symbol, Declaration) {
 	kind := kindFunc
 	receiver := ""
+
 	if decl.Recv != nil {
 		kind = kindMethod
 		receiver = receiverName(decl.Recv)
@@ -524,6 +539,7 @@ func (builder *semanticBuilder) addDeclaration(fileNode codegraph.NodeID, declar
 		Kind:       "declares",
 		Provenance: []codegraph.Provenance{graphProvenance(declaration.Provenance)},
 	})
+
 	if declaration.Exported {
 		builder.graph.AddRelationship(codegraph.Relationship{
 			From:       packageAPINodeID(declaration.PackageID),
@@ -552,6 +568,7 @@ func (builder *semanticBuilder) collectReferences(file includedFile) {
 		if object == nil || ident.Name == "_" {
 			continue
 		}
+
 		if cleanPath(builder.fset.Position(ident.Pos()).Filename) != file.path {
 			continue
 		}
@@ -578,10 +595,12 @@ func (builder *semanticBuilder) collectReferences(file includedFile) {
 
 		refNode := codegraph.NodeID(reference.ID)
 		builder.graph.AddNode(codegraph.Node{ID: refNode, Kind: "reference", Name: reference.Name})
+
 		fromNode := fileNodeID(file.path)
 		if fromID != "" {
 			fromNode = codegraph.NodeID(fromID)
 		}
+
 		builder.graph.AddRelationship(codegraph.Relationship{
 			From:       fromNode,
 			To:         refNode,
@@ -655,6 +674,7 @@ func (builder *semanticBuilder) declarationIDForObject(object types.Object) stri
 	if id := builder.objectDecls[object]; id != "" {
 		return id
 	}
+
 	if id := builder.objectDeclsByKey[objectKey(object)]; id != "" {
 		return id
 	}
@@ -663,6 +683,7 @@ func (builder *semanticBuilder) declarationIDForObject(object types.Object) stri
 	if object.Pkg() != nil {
 		pkgPath = object.Pkg().Path()
 	}
+
 	if pkgPath == "" {
 		pkgPath = "builtin"
 	}
@@ -671,8 +692,11 @@ func (builder *semanticBuilder) declarationIDForObject(object types.Object) stri
 }
 
 func (builder *semanticBuilder) enclosingDeclarationID(file string, pos token.Pos) string {
-	var match string
-	var matchSize int
+	var (
+		match     string
+		matchSize int
+	)
+
 	for _, span := range builder.declarationSpans {
 		if span.file != file || pos < span.start || pos > span.end {
 			continue
@@ -708,6 +732,7 @@ func (builder *semanticBuilder) finish() {
 		if builder.index.Symbols[i].Name != builder.index.Symbols[j].Name {
 			return builder.index.Symbols[i].Name < builder.index.Symbols[j].Name
 		}
+
 		if builder.index.Symbols[i].File != builder.index.Symbols[j].File {
 			return builder.index.Symbols[i].File < builder.index.Symbols[j].File
 		}
@@ -763,6 +788,7 @@ func envValue(env []string, key, fallback string) string {
 			return value
 		}
 	}
+
 	if value := os.Getenv(key); value != "" {
 		return value
 	}
@@ -772,10 +798,12 @@ func envValue(env []string, key, fallback string) string {
 
 func buildTagExpressions(file *ast.File) []string {
 	var tags []string
+
 	for _, group := range file.Comments {
 		if group.End() > file.Package {
 			break
 		}
+
 		for _, comment := range group.List {
 			text := strings.TrimSpace(comment.Text)
 			switch {
@@ -801,6 +829,7 @@ func sourceRange(fset *token.FileSet, node ast.Node) SourceRange {
 func sourceRangeFromPos(fset *token.FileSet, start, end token.Pos) SourceRange {
 	startPos := fset.Position(start)
 	endPos := fset.Position(end)
+
 	return SourceRange{
 		File:        cleanPath(startPos.Filename),
 		StartLine:   startPos.Line,
@@ -814,6 +843,7 @@ func exportedDeclaration(name, receiver string) bool {
 	if !ast.IsExported(name) {
 		return false
 	}
+
 	if receiver == "" {
 		return true
 	}
@@ -944,6 +974,7 @@ func objectKind(object types.Object) string {
 		if signature, ok := object.Type().(*types.Signature); ok && signature.Recv() != nil {
 			return kindMethod
 		}
+
 		return kindFunc
 	case *types.TypeName:
 		return "type"
@@ -973,6 +1004,7 @@ func objectKey(object types.Object) string {
 	}
 
 	receiver := ""
+
 	if fn, ok := object.(*types.Func); ok {
 		if signature, ok := fn.Type().(*types.Signature); ok && signature.Recv() != nil {
 			receiver = receiverObjectKey(signature.Recv().Type())
@@ -986,6 +1018,7 @@ func receiverObjectKey(receiver types.Type) string {
 	if pointer, ok := receiver.(*types.Pointer); ok {
 		receiver = pointer.Elem()
 	}
+
 	if named, ok := receiver.(*types.Named); ok {
 		name := named.Obj().Name()
 		if named.Obj().Pkg() != nil && named.Obj().Pkg().Path() != "" {
@@ -1012,9 +1045,11 @@ func declarationLess(left, right Declaration) bool {
 	if left.Name != right.Name {
 		return left.Name < right.Name
 	}
+
 	if left.File != right.File {
 		return left.File < right.File
 	}
+
 	if left.Range.StartLine != right.Range.StartLine {
 		return left.Range.StartLine < right.Range.StartLine
 	}
@@ -1026,9 +1061,11 @@ func importLess(left, right Import) bool {
 	if left.Path != right.Path {
 		return left.Path < right.Path
 	}
+
 	if left.File != right.File {
 		return left.File < right.File
 	}
+
 	if left.Range.StartLine != right.Range.StartLine {
 		return left.Range.StartLine < right.Range.StartLine
 	}
@@ -1040,12 +1077,15 @@ func referenceLess(left, right Reference) bool {
 	if left.Name != right.Name {
 		return left.Name < right.Name
 	}
+
 	if left.File != right.File {
 		return left.File < right.File
 	}
+
 	if left.Range.StartLine != right.Range.StartLine {
 		return left.Range.StartLine < right.Range.StartLine
 	}
+
 	if left.Range.StartColumn != right.Range.StartColumn {
 		return left.Range.StartColumn < right.Range.StartColumn
 	}
@@ -1057,12 +1097,15 @@ func callEdgeLess(left, right CallEdge) bool {
 	if left.CallerID != right.CallerID {
 		return left.CallerID < right.CallerID
 	}
+
 	if left.CalleeID != right.CalleeID {
 		return left.CalleeID < right.CalleeID
 	}
+
 	if left.File != right.File {
 		return left.File < right.File
 	}
+
 	if left.Range.StartLine != right.Range.StartLine {
 		return left.Range.StartLine < right.Range.StartLine
 	}

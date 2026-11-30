@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Existing tests and query builders use compact assertion/evidence blocks.
 package codeintel
 
 import (
@@ -36,6 +35,7 @@ func (idx Index) FindDefinitions(name string) []Declaration {
 	}
 
 	matches := make([]Declaration, 0)
+
 	for i := range idx.Declarations {
 		if declarationNameMatches(idx.Declarations[i], name) {
 			matches = append(matches, idx.Declarations[i])
@@ -83,18 +83,21 @@ func (idx Index) FindReferences(name string) []Reference {
 	}
 
 	targets := make(map[string]struct{})
+
 	definitions := idx.FindDefinitions(name)
 	for i := range definitions {
 		targets[definitions[i].ID] = struct{}{}
 	}
 
 	matches := make([]Reference, 0)
+
 	for i := range idx.References {
 		reference := &idx.References[i]
 		if reference.Name == name {
 			matches = append(matches, *reference)
 			continue
 		}
+
 		if _, ok := targets[reference.ToDeclarationID]; ok {
 			matches = append(matches, *reference)
 		}
@@ -111,11 +114,13 @@ func (idx Index) PublicAPI(packageNameOrPath string) []Declaration {
 	packageNameOrPath = strings.TrimSpace(packageNameOrPath)
 
 	matches := make([]Declaration, 0)
+
 	for i := range idx.Declarations {
 		declaration := idx.Declarations[i]
 		if !declaration.Exported {
 			continue
 		}
+
 		if packageNameOrPath != "" && declaration.PackageName != packageNameOrPath && declaration.PackagePath != packageNameOrPath && declaration.PackageID != packageNameOrPath {
 			continue
 		}
@@ -136,6 +141,7 @@ func (idx Index) FindImports(importPath string) []Import {
 	}
 
 	matches := make([]Import, 0)
+
 	for i := range idx.Imports {
 		imp := &idx.Imports[i]
 		if imp.Path == importPath || imp.ResolvedPackagePath == importPath {
@@ -156,6 +162,7 @@ func (idx Index) FindCallers(name string) []CallEdge {
 	}
 
 	matches := make([]CallEdge, 0)
+
 	for i := range idx.CallEdges {
 		if _, ok := targets[idx.CallEdges[i].CalleeID]; ok {
 			matches = append(matches, idx.CallEdges[i])
@@ -175,6 +182,7 @@ func (idx Index) FindCallees(name string) []CallEdge {
 	}
 
 	matches := make([]CallEdge, 0)
+
 	for i := range idx.CallEdges {
 		if _, ok := callers[idx.CallEdges[i].CallerID]; ok {
 			matches = append(matches, idx.CallEdges[i])
@@ -222,15 +230,18 @@ func (idx Index) AnalyzeImpact(query ImpactQuery) ImpactResult {
 	if symbolName := strings.TrimSpace(query.SymbolName); symbolName != "" {
 		result.References = append(result.References, idx.FindReferences(symbolName)...)
 		result.Callers = append(result.Callers, idx.FindCallers(symbolName)...)
+
 		definitions := idx.FindDefinitions(symbolName)
 		for i := range definitions {
 			if definitions[i].Exported {
 				result.PublicAPIDeclarations = append(result.PublicAPIDeclarations, definitions[i])
 			}
 		}
+
 		if len(result.References) == 0 {
 			result.Uncertainty = append(result.Uncertainty, "no references found for symbol")
 		}
+
 		if len(result.PublicAPIDeclarations) == 0 {
 			result.Uncertainty = append(result.Uncertainty, "symbol is not part of the exported API boundary")
 		}
@@ -238,11 +249,13 @@ func (idx Index) AnalyzeImpact(query ImpactQuery) ImpactResult {
 
 	result.Evidence = impactEvidence(result)
 	result.Uncertainty = append(result.Uncertainty, confidenceUncertainty(result.Evidence)...)
+
 	return result
 }
 
 func (idx Index) directImportsForFile(file string) []Import {
 	matches := make([]Import, 0)
+
 	for i := range idx.Imports {
 		imp := &idx.Imports[i]
 		if fileQueryMatches(imp.File, file) {
@@ -257,16 +270,20 @@ func (idx Index) directImportsForFile(file string) []Import {
 
 func fileQueryMatches(indexed, query string) bool {
 	indexed = filepath.ToSlash(filepath.Clean(strings.TrimSpace(indexed)))
+
 	query = filepath.ToSlash(filepath.Clean(strings.TrimSpace(query)))
 	if indexed == "" || query == "" || query == "." {
 		return false
 	}
+
 	if filepath.IsAbs(query) {
 		return indexed == query
 	}
+
 	if indexed == query || strings.HasSuffix(indexed, "/"+query) {
 		return true
 	}
+
 	if abs, err := filepath.Abs(query); err == nil && indexed == filepath.ToSlash(filepath.Clean(abs)) {
 		return true
 	}
@@ -279,15 +296,19 @@ func impactEvidence(result ImpactResult) []Provenance {
 	for i := range result.DirectImports {
 		evidence = append(evidence, result.DirectImports[i].Provenance)
 	}
+
 	for i := range result.ReverseImports {
 		evidence = append(evidence, result.ReverseImports[i].Provenance)
 	}
+
 	for i := range result.References {
 		evidence = append(evidence, result.References[i].Provenance)
 	}
+
 	for i := range result.Callers {
 		evidence = append(evidence, result.Callers[i].Provenance)
 	}
+
 	for i := range result.PublicAPIDeclarations {
 		evidence = append(evidence, result.PublicAPIDeclarations[i].Provenance)
 	}
@@ -296,9 +317,11 @@ func impactEvidence(result ImpactResult) []Provenance {
 		if evidence[i].Range.File != evidence[j].Range.File {
 			return evidence[i].Range.File < evidence[j].Range.File
 		}
+
 		if evidence[i].Range.StartLine != evidence[j].Range.StartLine {
 			return evidence[i].Range.StartLine < evidence[j].Range.StartLine
 		}
+
 		if evidence[i].Range.StartColumn != evidence[j].Range.StartColumn {
 			return evidence[i].Range.StartColumn < evidence[j].Range.StartColumn
 		}
@@ -311,7 +334,9 @@ func impactEvidence(result ImpactResult) []Provenance {
 
 func confidenceUncertainty(evidence []Provenance) []string {
 	seen := make(map[string]struct{})
+
 	var uncertainty []string
+
 	for i := range evidence {
 		confidence := strings.TrimSpace(evidence[i].Confidence)
 		if confidence == "" || confidence == "high" {
@@ -322,12 +347,14 @@ func confidenceUncertainty(evidence []Provenance) []string {
 		if evidence[i].Source != "" {
 			message += " from " + evidence[i].Source
 		}
+
 		if evidence[i].Range.File != "" {
 			message += " at " + evidence[i].Range.File
 			if evidence[i].Range.StartLine > 0 {
 				message += ":" + strconv.Itoa(evidence[i].Range.StartLine)
 			}
 		}
+
 		if _, ok := seen[message]; ok {
 			continue
 		}

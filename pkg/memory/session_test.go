@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Tests keep setup, action, and assertions close together.
 package memory
 
 import (
@@ -102,12 +101,15 @@ func TestFromSessions_AggregatesCorpusTagsAndSessions(t *testing.T) {
 	if !reflect.DeepEqual(store.Corpus.SessionIDs, []string{"one", "two"}) {
 		t.Fatalf("session ids = %#v, want both sessions", store.Corpus.SessionIDs)
 	}
+
 	if !reflect.DeepEqual(store.Corpus.Tags, []string{"auth", "docs"}) {
 		t.Fatalf("tags = %#v, want aggregate tags", store.Corpus.Tags)
 	}
+
 	if store.Corpus.SessionCount != 2 || store.Corpus.DocumentCount != len(store.Documents) {
 		t.Fatalf("corpus counts = %#v, documents=%d", store.Corpus, len(store.Documents))
 	}
+
 	if store.Corpus.Scope == ScopeSession {
 		t.Fatalf("corpus scope = %q, want multi-session corpus not to claim current-session scope", store.Corpus.Scope)
 	}
@@ -118,6 +120,7 @@ func TestFromSessions_ClearsMixedRepoCorpusMetadata(t *testing.T) {
 
 	firstRepo := "/repo/one"
 	secondRepo := "/repo/two"
+
 	store, err := FromSessions(
 		session.Session{
 			ID:           "one",
@@ -137,9 +140,11 @@ func TestFromSessions_ClearsMixedRepoCorpusMetadata(t *testing.T) {
 	if store.Corpus.RepoPath != "" {
 		t.Fatalf("corpus repo path = %q, want empty for mixed-repo corpus", store.Corpus.RepoPath)
 	}
+
 	if strings.Contains(store.Corpus.Description, firstRepo) || strings.Contains(store.Corpus.Description, secondRepo) {
 		t.Fatalf("corpus description = %q, want no single repo claim", store.Corpus.Description)
 	}
+
 	if store.Corpus.Scope == ScopeSession || store.Corpus.Scope == ScopeRepo {
 		t.Fatalf("corpus scope = %q, want mixed corpus not to claim session/repo scope", store.Corpus.Scope)
 	}
@@ -233,6 +238,7 @@ func TestStore_AddSessionWithOptionsStoresProvenancePolicyAndRedacts(t *testing.
 	t.Parallel()
 
 	const secret = "ghp_1234567890abcdefSECRET"
+
 	saved := session.Session{
 		ID:           "session-privacy",
 		Title:        "Privacy review",
@@ -245,6 +251,7 @@ func TestStore_AddSessionWithOptionsStoresProvenancePolicyAndRedacts(t *testing.
 	}
 
 	store := NewStore()
+
 	err := store.AddSessionWithOptions(saved, SessionIndexOptions{
 		Scope:     ScopeRepo,
 		Retention: testRetentionThirtyDays,
@@ -257,18 +264,23 @@ func TestStore_AddSessionWithOptionsStoresProvenancePolicyAndRedacts(t *testing.
 	if store.Corpus.Scope != ScopeRepo || store.Corpus.SessionCount != 1 || store.Corpus.SessionIDs[0] != "session-privacy" {
 		t.Fatalf("corpus = %#v, want repo-scoped session corpus", store.Corpus)
 	}
+
 	if message.Provenance == nil {
 		t.Fatal("message provenance is nil, want source provenance")
 	}
+
 	if message.Provenance.SessionID != "session-privacy" || message.Provenance.RepoPath != "/repo/privacy" {
 		t.Fatalf("provenance = %#v, want session/repo source", message.Provenance)
 	}
+
 	if !reflect.DeepEqual(message.Provenance.Tags, []string{"security"}) {
 		t.Fatalf("tags = %#v, want security", message.Provenance.Tags)
 	}
+
 	if message.Policy == nil || message.Policy.Scope != ScopeRepo || message.Policy.Retention != testRetentionThirtyDays || !message.Policy.Redacted {
 		t.Fatalf("policy = %#v, want scoped redaction/retention decision", message.Policy)
 	}
+
 	if strings.Contains(message.Text, secret) {
 		t.Fatalf("message text contains raw secret: %q", message.Text)
 	}
@@ -296,6 +308,7 @@ func TestStore_AddSessionWithOptionsAgentScopeExcludesOtherAgentArtifacts(t *tes
 	}
 
 	store := NewStore()
+
 	err := store.AddSessionWithOptions(saved, SessionIndexOptions{
 		Scope: ScopeAgent,
 		Agent: "reviewer",
@@ -307,9 +320,11 @@ func TestStore_AddSessionWithOptionsAgentScopeExcludesOtherAgentArtifacts(t *tes
 	if got := findDocument(t, store, "session/agent-scope/message/0"); got.Provenance.Agent != "reviewer" {
 		t.Fatalf("message agent = %q, want reviewer", got.Provenance.Agent)
 	}
+
 	if _, ok := maybeFindDocument(store, "session/agent-scope/negative_knowledge/0"); ok {
 		t.Fatal("writer negative knowledge was indexed into reviewer-scoped memory")
 	}
+
 	if _, ok := maybeFindDocument(store, "session/agent-scope/artifact/0"); ok {
 		t.Fatal("writer artifact was indexed into reviewer-scoped memory")
 	}
@@ -333,6 +348,7 @@ func TestStore_AddSessionWithOptionsGlobalScopeRecordsOptIn(t *testing.T) {
 	if store.Corpus.Scope != ScopeGlobal || !store.Corpus.Global {
 		t.Fatalf("corpus = %#v, want opt-in global corpus", store.Corpus)
 	}
+
 	if !strings.Contains(store.Corpus.Description, "global=opt-in") {
 		t.Fatalf("corpus description = %q, want opt-in global marker", store.Corpus.Description)
 	}
@@ -357,6 +373,7 @@ func TestStore_AddSessionWithOptionsDowngradesUnsupportedScope(t *testing.T) {
 	if doc.Policy == nil || doc.Policy.Scope != ScopeSession {
 		t.Fatalf("policy = %#v, want session scope for unsupported option", doc.Policy)
 	}
+
 	if store.Corpus.Scope != ScopeSession {
 		t.Fatalf("corpus scope = %q, want session", store.Corpus.Scope)
 	}

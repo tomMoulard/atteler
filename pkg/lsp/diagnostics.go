@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Diagnostic redaction code keeps short guard branches together.
 package lsp
 
 import (
@@ -45,6 +44,7 @@ func (b *diagnosticBuffer) Write(p []byte) (int, error) {
 	if len(p) > remaining {
 		_, _ = b.buf.Write(p[:remaining])
 		b.truncated = true
+
 		return len(p), nil
 	}
 
@@ -76,6 +76,7 @@ func (b *diagnosticBuffer) String() (string, bool) {
 
 func secretValuesFromEnv(env []string) []string {
 	secrets := make([]string, 0)
+
 	for _, assignment := range env {
 		name, value, ok := strings.Cut(assignment, "=")
 		if !ok || strings.TrimSpace(value) == "" {
@@ -97,6 +98,7 @@ func isSecretName(name string) bool {
 
 func redactDiagnostics(value string, secrets []string) string {
 	redacted := value
+
 	for _, secret := range secrets {
 		if secret == "" {
 			continue

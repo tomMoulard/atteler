@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Tests keep fixture setup, action, and artifact assertions close together.
 package reviewfix
 
 import (
@@ -285,6 +284,7 @@ func TestWriteArtifacts_WritesExpectedRunFiles(t *testing.T) {
 
 	data, err := os.ReadFile(paths.RunJSON)
 	require.NoError(t, err)
+
 	var decoded RunRecord
 	require.NoError(t, json.Unmarshal(data, &decoded))
 	assert.Equal(t, SchemaVersion, decoded.SchemaVersion)

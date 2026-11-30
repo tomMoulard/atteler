@@ -1,6 +1,4 @@
 // Package main is the standalone Symphony service command.
-//
-//nolint:wrapcheck,wsl_v5 // This command is intentionally a thin CLI wrapper over the Symphony package.
 package main
 
 import (
@@ -34,6 +32,7 @@ func main() {
 
 func configureSlog() {
 	level := slog.LevelInfo
+
 	switch strings.ToLower(os.Getenv("SLOG_LEVEL")) {
 	case "debug":
 		level = slog.LevelDebug
@@ -52,6 +51,7 @@ func run(ctx context.Context, args []string) error {
 
 	validate := fs.Bool("validate", false, "validate WORKFLOW.md and exit")
 	workflowPath := fs.String("workflow", "", "path to WORKFLOW.md; defaults to ./WORKFLOW.md")
+
 	var autonomyFlag symphonyAutonomyFlag
 	fs.Var(&autonomyFlag, "autonomy", "override workflow autonomy: low, medium, high, or full")
 
@@ -61,7 +61,7 @@ func run(ctx context.Context, args []string) error {
 	}
 
 	if err := fs.Parse(args); err != nil {
-		return err
+		return fmt.Errorf("parse flags: %w", err)
 	}
 
 	if fs.NArg() > 1 {
@@ -78,18 +78,23 @@ func run(ctx context.Context, args []string) error {
 			Autonomy:     autonomyFlag.level(),
 		})
 		if err != nil {
-			return err
+			return fmt.Errorf("validate workflow: %w", err)
 		}
 
 		fmt.Printf("Symphony workflow valid: %s (tracker=%s workspace_root=%s autonomy=%s)\n", cfg.WorkflowPath, cfg.Tracker.Kind, cfg.Workspace.Root, cfg.Autonomy.String())
+
 		return nil
 	}
 
-	return symphony.Run(ctx, symphony.Options{
+	if err := symphony.Run(ctx, symphony.Options{
 		WorkflowPath: *workflowPath,
 		Logger:       slog.Default(),
 		Autonomy:     autonomyFlag.level(),
-	})
+	}); err != nil {
+		return fmt.Errorf("run symphony: %w", err)
+	}
+
+	return nil
 }
 
 type symphonyAutonomyFlag struct {

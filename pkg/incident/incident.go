@@ -1,7 +1,5 @@
 // Package incident normalizes production incident payloads into a small,
 // redacted context that Atteler can use for incident-to-fix workflows.
-//
-//nolint:wsl_v5 // Parser/redaction helpers keep related extraction branches close for readability.
 package incident
 
 import (
@@ -169,8 +167,10 @@ func decodeIncidentJSONPayload(raw []byte) (map[string]any, error) {
 	}
 
 	var value any
+
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
+
 	if err := decoder.Decode(&value); err != nil {
 		if root, ok := decodeIncidentJSONLinesPayload(raw); ok {
 			return root, nil
@@ -178,6 +178,7 @@ func decodeIncidentJSONPayload(raw []byte) (map[string]any, error) {
 
 		return nil, fmt.Errorf("incident: parse JSON payload: %w", err)
 	}
+
 	var extra any
 	if err := decoder.Decode(&extra); err != io.EOF {
 		if root, ok := decodeIncidentJSONLinesPayload(raw); ok {
@@ -212,11 +213,13 @@ func decodeIncidentJSONLinesPayload(raw []byte) (map[string]any, bool) {
 	}
 
 	logs := make([]any, 0)
+
 	for line := range strings.Lines(text) {
 		line = strings.TrimSpace(line)
 		if line == "" {
 			continue
 		}
+
 		if strings.HasPrefix(line, "{") || strings.HasPrefix(line, "[") {
 			value, ok := decodeIncidentJSONLine(line)
 			if !ok {
@@ -224,11 +227,13 @@ func decodeIncidentJSONLinesPayload(raw []byte) (map[string]any, bool) {
 			}
 
 			logs = append(logs, value)
+
 			continue
 		}
 
 		logs = append(logs, line)
 	}
+
 	if len(logs) == 0 {
 		return nil, false
 	}
@@ -359,6 +364,7 @@ func appendSensitiveMatches(values []string, seen map[string]bool, matches ...st
 
 func cleanSensitiveValue(value string) string {
 	value = strings.TrimSpace(value)
+
 	value = strings.Trim(value, `"'`)
 	switch strings.ToLower(value) {
 	case "", "null", jsonTrueValue, "false", redactedIncidentValue, redactedEmailValue, redactedIPValue:
@@ -610,12 +616,15 @@ func applyGenericTimes(inc *Context, root map[string]any) {
 	if inc.FirstSeen.IsZero() {
 		inc.FirstSeen = timeValue(root, "first_seen", "firstSeen")
 	}
+
 	if inc.LastSeen.IsZero() {
 		inc.LastSeen = timeValue(root, "last_seen", "lastSeen", "lastSeenTime")
 	}
+
 	if inc.Timestamp.IsZero() {
 		inc.Timestamp = timeValue(root, "timestamp", "time", "created_at", "dateCreated", "eventTime", "event_time")
 	}
+
 	if inc.FirstSeen.IsZero() {
 		inc.FirstSeen = timeValue(root, "firstSeenTime")
 	}
@@ -625,12 +634,15 @@ func applyGenericTags(inc *Context, root map[string]any, resourceLabels map[stri
 	if len(inc.Tags) == 0 {
 		inc.Tags = tagsFromAny(root["tags"])
 	}
+
 	if len(inc.Tags) == 0 {
 		inc.Tags = tagsFromAny(root["labels"])
 	}
+
 	if len(inc.Tags) == 0 {
 		inc.Tags = resourceLabels
 	}
+
 	inc.Tags = mergeStringMaps(inc.Tags, serviceContextTags(serviceContext))
 }
 
@@ -648,6 +660,7 @@ func applyTagServiceHints(inc *Context) {
 func applyGenericContextCollections(inc *Context, root map[string]any) {
 	inc.Request = mergeGenericRequest(inc.Request, requestFromAny(root["request"]))
 	inc.Request = mergeGenericRequest(inc.Request, requestFromAny(firstAny(root, "httpRequest", "http_request")))
+
 	inc.Request = mergeGenericRequest(inc.Request, requestFromRootFields(root))
 	if incidentContext := objectValue(root["context"]); incidentContext != nil {
 		inc.Request = mergeGenericRequest(inc.Request, requestFromAny(firstAny(incidentContext, "httpRequest", "http_request")))
@@ -655,25 +668,34 @@ func applyGenericContextCollections(inc *Context, root map[string]any) {
 			inc.StackTrace = stackFramesFromAny(firstAny(incidentContext, "reportLocation", "report_location"))
 		}
 	}
+
 	if len(inc.StackTrace) == 0 {
 		inc.StackTrace = stackFramesFromAny(firstAny(root, "stack_trace", "stacktrace", "frames", "parsedStack", "parsed_stack", "reportLocation", "report_location"))
 	}
+
 	if len(inc.StackTrace) == 0 {
 		inc.StackTrace = stackFramesFromAny(inc.Message)
 	}
+
 	applyGenericLogCollections(inc, root)
+
 	if len(inc.Traces) == 0 {
 		inc.Traces = observationsFromAny(firstAny(root, "traces", "trace_spans", "spans"), "trace")
 	}
+
 	applyTraceServiceHints(inc)
 	applyObservationStackHints(inc)
+
 	if len(inc.Metrics) == 0 {
 		inc.Metrics = observationsFromAny(firstAny(root, "metrics", "measurements"), "metric")
 	}
+
 	if len(inc.Metrics) == 0 {
 		inc.Metrics = prometheusMetricsFromAny(root)
 	}
+
 	applyMetricServiceHints(inc)
+
 	if len(inc.Deployments) == 0 {
 		inc.Deployments = deploymentsFromAny(firstAny(root, "deployments", "deployment", "releases"))
 	}
@@ -683,18 +705,23 @@ func applyGenericLogCollections(inc *Context, root map[string]any) {
 	if len(inc.Logs) == 0 {
 		inc.Logs = observationsFromAny(firstAny(root, "logs", "log_events", "logEvents", "events", "records"), "log")
 	}
+
 	if len(inc.Logs) == 0 && kubernetesEventList(root) {
 		inc.Logs = observationsFromAny(root["items"], "kubernetes")
 	}
+
 	if len(inc.Logs) == 0 && kubernetesEventPayload(root) {
 		inc.Logs = observationsFromAny(root, "kubernetes")
 	}
+
 	if len(inc.Logs) == 0 {
 		inc.Logs = lokiObservationsFromAny(root)
 	}
+
 	if len(inc.Logs) == 0 {
 		inc.Logs = cloudWatchLogsInsightsObservationsFromAny(root)
 	}
+
 	applyObservationServiceHints(inc)
 }
 
@@ -741,6 +768,7 @@ func applyGenericErrorObject(inc *Context, value any) {
 	}
 
 	inc.ErrorType = firstNonEmpty(inc.ErrorType, stringValue(root, "type", "error_type", "class", "name", "problemId", "problem_id", "outerType", "outer_type", "innermostType", "innermost_type"))
+
 	inc.Message = firstNonEmpty(inc.Message, stringValue(root, "message", "error", "value", "description", "outerMessage", "outer_message", "innermostMessage", "innermost_message"))
 	if len(inc.StackTrace) == 0 {
 		inc.StackTrace = stackFramesFromAny(firstAny(root, "stack_trace", "stacktrace", "frames", "parsedStack", "parsed_stack"))
@@ -783,10 +811,12 @@ func applyGenericAttributes(inc *Context, attributes map[string]string) {
 	inc.Message = firstNonEmpty(inc.Message, attributeValue(attributes, "exception.message", "error.message", "error_message", "log.record.body", "message", "outermessage", "innermostmessage"))
 	inc.Release = firstNonEmpty(inc.Release, attributeValue(attributes, "release", "deployment.version", "deploymentversion", "appversion"))
 	inc.Version = firstNonEmpty(inc.Version, attributeValue(attributes, "service.version", "version", "deploymentversion", "appversion"))
+
 	inc.Commit = firstNonEmpty(inc.Commit, attributeValue(attributes, "vcs.revision", "git.commit.sha", "commit", "sha"))
 	if inc.Timestamp.IsZero() {
 		inc.Timestamp = parseTimestamp(attributeValue(attributes, "timestamp", "@timestamp", "date", "timegenerated"))
 	}
+
 	inc.Request = mergeGenericRequest(inc.Request, requestFromAttributes(attributes))
 	if len(inc.StackTrace) == 0 {
 		inc.StackTrace = stackFramesFromAny(attributeValue(attributes, "exception.stacktrace", "exception.stack_trace", "error.stack", "error.stack_trace", "stacktrace"))
@@ -800,6 +830,7 @@ func applyGenericDatadogData(inc *Context, root map[string]any) {
 
 	for _, item := range arrayValue(root["data"]) {
 		record := objectValue(item)
+
 		attributes := objectValue(record["attributes"])
 		if attributes == nil {
 			continue
@@ -938,6 +969,7 @@ func applyOTLPLogRecord(inc *Context, resourceAttrs map[string]string, record ma
 func applyGenericAlertmanager(inc *Context, root map[string]any) {
 	alerts := arrayValue(root["alerts"])
 	commonLabels := stringMapFromAny(firstAny(root, "commonLabels", "common_labels"))
+
 	commonAnnotations := stringMapFromAny(firstAny(root, "commonAnnotations", "common_annotations"))
 	if inc == nil || root == nil || (len(alerts) == 0 && len(commonLabels) == 0 && len(commonAnnotations) == 0) {
 		return
@@ -967,15 +999,18 @@ func applyGenericAlertmanager(inc *Context, root map[string]any) {
 		firstAlertAnnotations["summary"],
 	)
 	inc.Service = firstNonEmpty(inc.Service, alertmanagerLabelValue(commonLabels, firstAlertLabels, "service", "service_name", "service.name", "job", "app", "container", "pod"))
+
 	inc.Environment = firstNonEmpty(inc.Environment, alertmanagerLabelValue(commonLabels, firstAlertLabels, "environment", "env", "namespace", "kubernetes_namespace"))
 	if inc.Timestamp.IsZero() {
 		inc.Timestamp = timeValue(firstAlert, "startsAt", "starts_at", "updatedAt", "updated_at")
 	}
+
 	inc.Tags = mergeStringMaps(inc.Tags, stringMapFromAny(firstAny(root, "groupLabels", "group_labels")))
 	inc.Tags = mergeStringMaps(inc.Tags, commonLabels)
 
 	for _, value := range alerts {
 		alert := objectValue(value)
+
 		observation := alertmanagerObservation(alert, commonLabels, commonAnnotations)
 		if observation.Name == "" && observation.Message == "" && len(observation.Fields) == 0 {
 			continue
@@ -1018,6 +1053,7 @@ func alertmanagerLabelValue(commonLabels, alertLabels map[string]string, keys ..
 		if value := strings.TrimSpace(alertLabels[key]); value != "" {
 			return value
 		}
+
 		if value := strings.TrimSpace(commonLabels[key]); value != "" {
 			return value
 		}
@@ -1091,6 +1127,7 @@ func applyGenericCloudWatchAlarm(inc *Context, root map[string]any) {
 	)
 	inc.Title = firstNonEmpty(inc.Title, alarmName, stringValue(root, "detail-type", "detail_type"))
 	inc.ErrorType = firstNonEmpty(inc.ErrorType, stringValue(state, "value", "status"))
+
 	inc.Message = firstNonEmpty(inc.Message, reason)
 	if inc.Timestamp.IsZero() {
 		inc.Timestamp = firstNonZeroTime(
@@ -1098,6 +1135,7 @@ func applyGenericCloudWatchAlarm(inc *Context, root map[string]any) {
 			timeValue(root, "time", "timestamp"),
 		)
 	}
+
 	inc.Service = firstNonEmpty(inc.Service, cloudWatchAlarmService(fields))
 	inc.Environment = firstNonEmpty(inc.Environment, cloudWatchAlarmEnvironment(fields))
 
@@ -1135,6 +1173,7 @@ func cloudWatchAlarmFields(root, detail, state, configuration map[string]any) ma
 	for _, metric := range arrayValue(firstAny(configuration, "metrics", "Metrics")) {
 		fields = mergeStringMaps(fields, cloudWatchAlarmMetricFields(objectValue(metric)))
 	}
+
 	fields = mergeStringMaps(fields, cloudWatchDimensionFields(firstAny(detail, "dimensions", "Dimensions")))
 	fields = mergeStringMaps(fields, tagsFromAny(firstAny(detail, "tags", "Tags")))
 
@@ -1147,6 +1186,7 @@ func cloudWatchAlarmMetricFields(root map[string]any) map[string]string {
 	}
 
 	fields := scalarFields(root, "metricStat", "metric_stat", "expression")
+
 	metricStat := objectValue(firstAny(root, "metricStat", "metric_stat"))
 	if metricStat != nil {
 		fields = mergeStringMaps(fields, prefixedStringMap("metric_stat.", scalarFields(metricStat, "metric")))
@@ -1156,6 +1196,7 @@ func cloudWatchAlarmMetricFields(root map[string]any) map[string]string {
 	if metric == nil {
 		metric = objectValue(firstAny(root, "metric", "Metric"))
 	}
+
 	if metric != nil {
 		fields = mergeStringMaps(fields, prefixedStringMap("metric.", scalarFields(metric, "dimensions", "Dimensions")))
 		fields = mergeStringMaps(fields, cloudWatchDimensionFields(firstAny(metric, "dimensions", "Dimensions")))
@@ -1230,6 +1271,7 @@ func applyGenericAzureMonitorTables(inc *Context, root map[string]any) {
 	for _, value := range arrayValue(root["tables"]) {
 		table := objectValue(value)
 		tableName := stringValue(table, "name")
+
 		columns := azureMonitorTableColumns(table["columns"])
 		if len(columns) == 0 {
 			continue
@@ -1242,6 +1284,7 @@ func applyGenericAzureMonitorTables(inc *Context, root map[string]any) {
 			}
 
 			applyAzureMonitorTableRowFields(inc, row)
+
 			observation := azureMonitorTableObservation(tableName, row)
 			if observation.Message == "" && observation.Name == "" && len(observation.Fields) == 0 {
 				continue
@@ -1255,6 +1298,7 @@ func applyGenericAzureMonitorTables(inc *Context, root map[string]any) {
 			default:
 				inc.Logs = append(inc.Logs, observation)
 			}
+
 			if len(inc.Logs)+len(inc.Traces)+len(inc.Metrics) >= 50 {
 				return
 			}
@@ -1264,6 +1308,7 @@ func applyGenericAzureMonitorTables(inc *Context, root map[string]any) {
 
 func azureMonitorTableColumns(value any) []string {
 	columns := make([]string, 0)
+
 	for _, item := range arrayValue(value) {
 		column := firstNonEmpty(anyString(item), stringValue(objectValue(item), "name", "column", "field"))
 		if column == "" {
@@ -1286,6 +1331,7 @@ func azureMonitorTableRow(columns []string, values []any) map[string]any {
 		if i >= len(values) {
 			break
 		}
+
 		column = strings.TrimSpace(column)
 		if column == "" {
 			continue
@@ -1293,6 +1339,7 @@ func azureMonitorTableRow(columns []string, values []any) map[string]any {
 
 		row[column] = decodeEmbeddedJSONValue(values[i])
 	}
+
 	if len(row) == 0 {
 		return nil
 	}
@@ -1307,11 +1354,14 @@ func decodeEmbeddedJSONValue(value any) any {
 	}
 
 	var decoded any
+
 	decoder := json.NewDecoder(strings.NewReader(text))
 	decoder.UseNumber()
+
 	if err := decoder.Decode(&decoded); err != nil {
 		return value
 	}
+
 	var extra any
 	if err := decoder.Decode(&extra); err != io.EOF {
 		return value
@@ -1351,11 +1401,14 @@ func applyAzureMonitorTableRowFields(inc *Context, row map[string]any) {
 		"innermostMessage", "innermost_message", "InnermostMessage",
 	))
 	inc.Release = firstNonEmpty(inc.Release, stringValueCase(row, "release", "Release", "deploymentVersion", "DeploymentVersion", "appVersion", "AppVersion"))
+
 	inc.Version = firstNonEmpty(inc.Version, stringValueCase(row, "version", "Version", "deploymentVersion", "DeploymentVersion", "appVersion", "AppVersion"))
 	if inc.Timestamp.IsZero() {
 		inc.Timestamp = timeValueCase(row, "TimeGenerated", "timeGenerated", "timestamp", "Timestamp", "time", "Time")
 	}
+
 	applyGenericErrorObject(inc, firstAnyCase(row, "error", "exception", "failure", "exceptions", "details", "Details"))
+
 	if len(inc.StackTrace) == 0 {
 		inc.StackTrace = stackFramesFromAny(firstAnyCase(row,
 			"stack_trace", "stacktrace", "StackTrace", "Stacktrace",
@@ -1382,11 +1435,13 @@ func azureMonitorTableObservation(tableName string, row map[string]any) Observat
 
 func azureMonitorObservationFields(row map[string]any) map[string]string {
 	fields := make(map[string]string)
+
 	for key, value := range row {
 		if text := attributeAnyString(value); strings.TrimSpace(key) != "" && text != "" {
 			fields[key] = text
 		}
 	}
+
 	fields = mergeStringMaps(fields, genericAttributeMap(row))
 	if len(fields) == 0 {
 		return nil
@@ -1424,6 +1479,7 @@ func genericAttributeMap(root map[string]any) map[string]string {
 	} {
 		mergeAttributeMap(out, value)
 	}
+
 	if len(out) == 0 {
 		return nil
 	}
@@ -1434,6 +1490,7 @@ func genericAttributeMap(root map[string]any) map[string]string {
 func attributeMapFromAny(value any) map[string]string {
 	out := make(map[string]string)
 	mergeAttributeMap(out, value)
+
 	if len(out) == 0 {
 		return nil
 	}
@@ -1466,15 +1523,18 @@ func mergeAttributeMap(out map[string]string, value any) {
 	if nested := firstAny(values, "attributes", "resourceAttributes", "resource_attributes"); nested != nil {
 		mergeAttributeMap(out, nested)
 	}
+
 	for key, value := range values {
 		key = strings.ToLower(strings.TrimSpace(key))
 		if key == "" || key == "attributes" || key == "resourceattributes" || key == "resource_attributes" {
 			continue
 		}
+
 		if text := attributeAnyString(value); text != "" {
 			out[key] = text
 			continue
 		}
+
 		mergeNestedAttributeMap(out, value, key)
 	}
 }
@@ -1504,6 +1564,7 @@ func mergeNestedAttributeMap(out map[string]string, value any, prefix string) {
 			out[fullKey] = text
 			continue
 		}
+
 		mergeNestedAttributeMap(out, value, fullKey)
 	}
 }
@@ -1523,6 +1584,7 @@ func attributeAnyString(value any) string {
 			return text
 		}
 	}
+
 	for _, key := range []string{
 		"stringValue", "string_value",
 		"intValue", "int_value", "integerValue", "integer_value",
@@ -1559,6 +1621,7 @@ func attributeValue(attributes map[string]string, keys ...string) string {
 
 func requestFromAttributes(attributes map[string]string) Request {
 	metadata := make(map[string]string)
+
 	for _, key := range []string{"http.route", "url.path", "http.response.status_code", "http.status_code", "rpc.method", "rpc.service"} {
 		if value := attributeValue(attributes, key); value != "" {
 			metadata[key] = value
@@ -1586,6 +1649,7 @@ func requestFromRootFields(root map[string]any) Request {
 	}
 
 	metadata := make(map[string]string)
+
 	for _, key := range []string{"resultCode", "result_code", "responseStatusCode", "response_status_code", "status", "success", "duration", "operation_Name", "operationName", "operation_name"} {
 		if value := anyString(root[key]); value != "" {
 			metadata[key] = value
@@ -1593,10 +1657,12 @@ func requestFromRootFields(root map[string]any) Request {
 	}
 
 	method := stringValue(root, "method", "httpMethod", "http_method", "requestMethod", "request_method")
+
 	url := stringValue(root, "requestUrl", "request_url", "url", "uri")
 	if method == "" && len(metadata) == 0 {
 		url = ""
 	}
+
 	if method == "" && url == "" && len(metadata) == 0 {
 		return Request{}
 	}
@@ -1657,6 +1723,7 @@ func stackFramesFromAny(value any) []StackFrame {
 	}
 
 	var frames []StackFrame
+
 	for _, value := range arrayValue(value) {
 		frame := stackFrameFromMap(objectValue(value))
 		if frame.File == "" && frame.AbsPath == "" && frame.Function == "" {
@@ -1671,21 +1738,26 @@ func stackFramesFromAny(value any) []StackFrame {
 
 func stackFramesFromText(text string) []StackFrame {
 	var frames []StackFrame
+
 	pendingGoFunction := ""
+
 	for line := range strings.Lines(text) {
 		if function := goStackFunctionName(line); function != "" {
 			pendingGoFunction = function
 			continue
 		}
+
 		if frame, ok := stackFrameFromTextLine(line); ok {
 			if frame.Function == "" && pendingGoFunction != "" && strings.HasSuffix(frame.File, ".go") {
 				frame.Function = pendingGoFunction
 			}
+
 			frames = append(frames, frame)
 			pendingGoFunction = ""
 		} else if strings.TrimSpace(line) != "" {
 			pendingGoFunction = ""
 		}
+
 		if len(frames) >= 50 {
 			break
 		}
@@ -1724,6 +1796,7 @@ func stackFramesFromObservations(observations []Observation) []StackFrame {
 		if len(frames) >= 50 {
 			return frames[:50]
 		}
+
 		for _, key := range []string{"stacktrace", "stack_trace", "exception.stacktrace", "exception.stack_trace", "error.stack", "error.stacktrace", "error.stack_trace"} {
 			frames = append(frames, stackFramesFromAny(observations[i].Fields[key])...)
 			if len(frames) >= 50 {
@@ -1752,6 +1825,7 @@ func kubernetesEventPayload(root map[string]any) bool {
 	}
 
 	kind := strings.ToLower(stringValue(root, "kind"))
+
 	apiVersion := strings.ToLower(stringValue(root, "apiVersion", "api_version"))
 	if !strings.Contains(kind, "event") && !strings.Contains(apiVersion, "events.k8s.io") {
 		return false
@@ -1788,6 +1862,7 @@ func lokiObservationsFromStreams(value any) []Observation {
 			return observations[:50]
 		}
 	}
+
 	if len(observations) > 0 {
 		return observations
 	}
@@ -1797,6 +1872,7 @@ func lokiObservationsFromStreams(value any) []Observation {
 
 func lokiObservationsFromStream(root map[string]any) []Observation {
 	labels := stringMapFromAny(root["stream"])
+
 	values := arrayValue(root["values"])
 	if len(labels) == 0 || len(values) == 0 {
 		return nil
@@ -1845,6 +1921,7 @@ func cloudWatchLogsInsightsObservationsFromAny(root map[string]any) []Observatio
 
 func cloudWatchLogsInsightsObservationsFromRows(value any) []Observation {
 	var observations []Observation
+
 	for _, row := range arrayValue(value) {
 		observation := cloudWatchLogsInsightsObservationFromRow(arrayValue(row))
 		if observation.Message == "" && len(observation.Fields) == 0 {
@@ -1862,16 +1939,20 @@ func cloudWatchLogsInsightsObservationsFromRows(value any) []Observation {
 
 func cloudWatchLogsInsightsObservationFromRow(row []any) Observation {
 	fields := make(map[string]string)
+
 	for _, value := range row {
 		root := objectValue(value)
+
 		field := stringValue(root, "field", "name")
 		if field == "" {
 			continue
 		}
+
 		if text := stringValue(root, "value"); text != "" {
 			fields[field] = text
 		}
 	}
+
 	if len(fields) == 0 {
 		return Observation{}
 	}
@@ -1907,6 +1988,7 @@ func prometheusMetricsFromResult(value any) []Observation {
 			return observations[:50]
 		}
 	}
+
 	if len(observations) > 0 {
 		return observations
 	}
@@ -1920,10 +2002,12 @@ func prometheusMetricsFromMap(root map[string]any) []Observation {
 	}
 
 	labels := stringMapFromAny(root["metric"])
+
 	var observations []Observation
 	if pair := arrayValue(root["value"]); len(pair) >= 2 {
 		observations = append(observations, prometheusMetricObservation(labels, pair[0], pair[1]))
 	}
+
 	for _, value := range arrayValue(root["values"]) {
 		pair := arrayValue(value)
 		if len(pair) < 2 {
@@ -1941,11 +2025,13 @@ func prometheusMetricsFromMap(root map[string]any) []Observation {
 
 func prometheusMetricObservation(labels map[string]string, timestamp, value any) Observation {
 	fields := copyStringMap(labels)
+
 	metricValue := anyString(value)
 	if metricValue != "" {
 		if fields == nil {
 			fields = make(map[string]string)
 		}
+
 		fields["value"] = metricValue
 	}
 
@@ -1966,6 +2052,7 @@ func applyObservationServiceHints(inc *Context) {
 	if inc.Service == "" {
 		inc.Service = firstObservationField(inc.Logs, "service.name", "service", "service_name", "job", "app", "container", "pod", "involvedObject.name", "regarding.name")
 	}
+
 	if inc.Environment == "" {
 		inc.Environment = firstObservationField(inc.Logs, "environment", "env", "namespace", "involvedObject.namespace", "regarding.namespace", "metadata.namespace")
 	}
@@ -1979,6 +2066,7 @@ func applyMetricServiceHints(inc *Context) {
 	if inc.Service == "" {
 		inc.Service = firstObservationField(inc.Metrics, "service.name", "service", "service_name", "job", "app")
 	}
+
 	if inc.Environment == "" {
 		inc.Environment = firstObservationField(inc.Metrics, "environment", "env", "namespace", "kubernetes_namespace")
 	}
@@ -1992,6 +2080,7 @@ func applyTraceServiceHints(inc *Context) {
 	if inc.Service == "" {
 		inc.Service = firstObservationField(inc.Traces, "service.name", "service", "service_name", "resource.service.name", "job", "app")
 	}
+
 	if inc.Environment == "" {
 		inc.Environment = firstObservationField(inc.Traces, "deployment.environment.name", "deployment.environment", "environment", "env", "namespace")
 	}
@@ -2031,6 +2120,7 @@ func stackFrameFromTextLine(line string) (StackFrame, bool) {
 			InApp:    true,
 		}, true
 	}
+
 	if match := javaStackFramePattern.FindStringSubmatch(line); len(match) > 0 {
 		function := strings.TrimSpace(match[1])
 		file := match[2]
@@ -2043,6 +2133,7 @@ func stackFrameFromTextLine(line string) (StackFrame, bool) {
 			InApp:    true,
 		}, true
 	}
+
 	if match := jsStackFramePattern.FindStringSubmatch(line); len(match) > 0 {
 		function := strings.TrimSpace(match[1])
 		file := match[2]
@@ -2056,6 +2147,7 @@ func stackFrameFromTextLine(line string) (StackFrame, bool) {
 			InApp:    true,
 		}, true
 	}
+
 	if match := jsAnonymousFramePattern.FindStringSubmatch(line); len(match) > 0 {
 		return StackFrame{
 			File:   match[1],
@@ -2064,6 +2156,7 @@ func stackFrameFromTextLine(line string) (StackFrame, bool) {
 			InApp:  true,
 		}, true
 	}
+
 	if match := pythonStackFramePattern.FindStringSubmatch(line); len(match) > 0 {
 		return StackFrame{
 			File:     match[1],
@@ -2072,6 +2165,7 @@ func stackFrameFromTextLine(line string) (StackFrame, bool) {
 			InApp:    true,
 		}, true
 	}
+
 	if match := plainStackFramePattern.FindStringSubmatch(line); len(match) > 0 {
 		return StackFrame{
 			File:   match[1],
@@ -2086,12 +2180,14 @@ func stackFrameFromTextLine(line string) (StackFrame, bool) {
 
 func inferredJVMFramePath(file, function string) string {
 	file = strings.TrimSpace(file)
+
 	function = strings.TrimSpace(function)
 	if !strings.HasSuffix(file, ".java") || strings.Contains(file, "/") || function == "" {
 		return ""
 	}
 
 	className := strings.TrimSuffix(file, ".java")
+
 	parts := strings.Split(function, ".")
 	for i, part := range parts {
 		if part != className && !strings.HasPrefix(part, className+"$") {
@@ -2144,6 +2240,7 @@ func observationsFromAny(value any, defaultSource string) []Observation {
 			observations = append(observations, observationFromMap(root, defaultSource))
 			continue
 		}
+
 		if message := anyString(value); message != "" {
 			observations = append(observations, Observation{Source: defaultSource, Message: message})
 		}
@@ -2157,6 +2254,7 @@ func observationFromMap(root map[string]any, defaultSource string) Observation {
 	if len(fields) == 0 {
 		fields = scalarFields(root, "source", "provider", "backend", "name", "metric", "span", "trace_id", "id", "message", "msg", "description", "value", "status", "timestamp", "time", "ts")
 	}
+
 	fields = mergeStringMaps(fields, nestedObservationFields(root))
 
 	return Observation{
@@ -2226,6 +2324,7 @@ func deploymentsFromAny(value any) []Deployment {
 			deployments = append(deployments, deploymentFromMap(root))
 			continue
 		}
+
 		if version := anyString(value); version != "" {
 			deployments = append(deployments, Deployment{Version: version})
 		}
@@ -2254,8 +2353,10 @@ func decodeJSONObject(raw []byte) (map[string]any, error) {
 	}
 
 	var root map[string]any
+
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
+
 	if err := decoder.Decode(&root); err != nil {
 		return nil, fmt.Errorf("incident: parse JSON payload: %w", err)
 	}
@@ -2270,12 +2371,15 @@ func decodeJSONObject(raw []byte) (map[string]any, error) {
 func sentryEnvelope(root map[string]any) (issue, event map[string]any, ok bool) {
 	issue = objectValue(root["issue"])
 	event = objectValue(root["event"])
+
 	if issue != nil && !looksLikeSentryPayload(issue) {
 		issue = nil
 	}
+
 	if event != nil && !looksLikeSentryPayload(event) {
 		event = nil
 	}
+
 	if issue != nil || event != nil {
 		return issue, event, true
 	}
@@ -2496,6 +2600,7 @@ func timestampFromAny(value any) time.Time {
 		if parsed := parseTimestamp(typed.String()); !parsed.IsZero() {
 			return parsed
 		}
+
 		if seconds, err := typed.Float64(); err == nil {
 			return unixSeconds(seconds)
 		}
@@ -2532,17 +2637,20 @@ func unixTimestampString(raw string) (time.Time, bool) {
 	}
 
 	allDigits := true
+
 	for _, r := range raw {
 		if r < '0' || r > '9' {
 			allDigits = false
 			break
 		}
 	}
+
 	if allDigits {
 		value, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil || value <= 0 {
 			return time.Time{}, false
 		}
+
 		switch {
 		case value > 1e17:
 			return time.Unix(0, value).UTC(), true
@@ -2567,6 +2675,7 @@ func unixSeconds(seconds float64) time.Time {
 	if seconds <= 0 {
 		return time.Time{}
 	}
+
 	switch {
 	case seconds > 1e17:
 		return time.Unix(0, int64(seconds)).UTC()
@@ -2609,6 +2718,7 @@ func firstAnyCase(root map[string]any, keys ...string) any {
 	if value := firstAny(root, keys...); value != nil {
 		return value
 	}
+
 	if len(root) == 0 {
 		return nil
 	}
@@ -2626,10 +2736,12 @@ func firstAnyCase(root map[string]any, keys ...string) any {
 
 func tagsFromArray(values []any) map[string]string {
 	out := make(map[string]string)
+
 	for _, value := range values {
 		switch typed := value.(type) {
 		case map[string]any:
 			key := stringValue(typed, "key", "name", "Name")
+
 			val := stringValue(typed, "value", "Value")
 			if key != "" && val != "" {
 				out[key] = val
@@ -2637,6 +2749,7 @@ func tagsFromArray(values []any) map[string]string {
 		case []any:
 			if len(typed) >= 2 {
 				key := anyString(typed[0])
+
 				val := anyString(typed[1])
 				if key != "" && val != "" {
 					out[key] = val
@@ -2668,7 +2781,9 @@ func splitTagString(raw string) (key, value string) {
 		if !ok {
 			continue
 		}
+
 		before = strings.TrimSpace(before)
+
 		after = strings.TrimSpace(after)
 		if before != "" && after != "" {
 			return before, after
@@ -2740,10 +2855,12 @@ func scalarFields(values map[string]any, skipKeys ...string) map[string]string {
 	}
 
 	out := make(map[string]string)
+
 	for key, value := range values {
 		if skip[strings.ToLower(key)] {
 			continue
 		}
+
 		if text := anyString(value); text != "" {
 			out[key] = text
 		}

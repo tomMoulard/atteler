@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Memory CLI scope/policy helpers use compact guard clauses for readability.
 package main
 
 import (
@@ -444,6 +443,7 @@ func runAgentMemoryCommandWithAutonomy(
 	if agentName == "" && agentMemoryCommandNeedsAgent(input) {
 		return errors.New("agent memory: --agent-memory-agent or --agent is required")
 	}
+
 	if agentMemoryCommandWritesFiles(input) && !autonomy.Normalize(level).Allows(autonomy.ActionFileWrite) {
 		return fmt.Errorf("%s", autonomy.DenialMessage(level, autonomy.ActionFileWrite, agentMemoryAutonomyContext(input)))
 	}
@@ -653,6 +653,7 @@ func indexAgentMemoryFiles(
 	ttlSeconds int,
 ) (string, error) {
 	opts := agentMemoryIndexOptions(ttlSeconds)
+
 	for _, path := range paths {
 		if err := authorizeReadPermission(ctx, "read agent memory index file", "atteler.agent_memory", path); err != nil {
 			return "", fmt.Errorf("agent memory: authorize index file read: %w", err)
@@ -684,6 +685,7 @@ func agentMemoryStorePath(root, agentName, explicitPath string, cfg appconfig.Ve
 	}
 
 	storeConfig := scopedVectorizerConfig(cfg.Stores, agentMemoryVectorStore)
+
 	agentConfig := scopedVectorizerConfig(cfg.Agents, agentName)
 	if path := firstNonEmpty(agentConfig.IndexPath, storeConfig.IndexPath); path != "" {
 		return rootRelativePath(root, path)
@@ -823,6 +825,7 @@ func loadAgentMemoryStore(
 	} else {
 		store, err = agentmemory.LoadWithOptionsContext(ctx, path, loadOptions)
 	}
+
 	if err != nil {
 		return nil, 0, fmt.Errorf("agent memory: load store: %w", err)
 	}
@@ -942,10 +945,12 @@ func runRetrievalCommand(ctx context.Context, state appState, input retrievalCom
 	if err != nil {
 		return err
 	}
+
 	if retrievalUsesWorkspaceVectorIndex(input, sources, state.vectorConfig) &&
 		!autonomy.Normalize(state.autonomy).Allows(autonomy.ActionFileWrite) {
 		return fmt.Errorf("%s", autonomy.DenialMessage(state.autonomy, autonomy.ActionFileWrite, "--retrieval-source vector"))
 	}
+
 	if retrievalUsesSessionSearchIndex(sources) &&
 		!autonomy.Normalize(state.autonomy).Allows(autonomy.ActionFileWrite) {
 		return fmt.Errorf("%s", autonomy.DenialMessage(state.autonomy, autonomy.ActionFileWrite, "--retrieval-source session"))
@@ -1736,6 +1741,7 @@ func sourceVectorIndexGuardJSONFieldIsArray(raw json.RawMessage) bool {
 func normalizeVectorSourceKindForCompare(kind string) string {
 	kind = strings.ToLower(strings.TrimSpace(kind))
 	kind = strings.ReplaceAll(kind, "-", "_")
+
 	kind = strings.ReplaceAll(kind, " ", "_")
 	if kind == "" {
 		return vector.SourceKindFile
@@ -1806,6 +1812,7 @@ func sessionVectorSources(store *session.Store) ([]vector.Source, error) {
 	sources := make([]vector.Source, 0, len(summaries))
 	for i := range summaries {
 		summary := &summaries[i]
+
 		saved, err := store.Load(summary.Path)
 		if err != nil {
 			return nil, fmt.Errorf("retrieval: load session %s for vector index: %w", summary.ID, err)
@@ -1864,6 +1871,7 @@ func sessionVectorText(saved session.Session) string {
 	writeSourceVectorLine(&b, "title", saved.Title)
 	writeSourceVectorLine(&b, "agent", saved.DefaultAgent)
 	writeSourceVectorLine(&b, "model", saved.DefaultModel)
+
 	if len(saved.Tags) > 0 {
 		writeSourceVectorLine(&b, "tags", strings.Join(saved.Tags, ", "))
 	}
@@ -1946,24 +1954,30 @@ func gitHistoryVectorText(commit githistory.Commit) string {
 
 	writeSourceVectorLine(&b, "commit", commit.Hash)
 	writeSourceVectorLine(&b, "author", strings.TrimSpace(strings.TrimSpace(commit.AuthorName)+" "+strings.TrimSpace(commit.AuthorEmail)))
+
 	if !commit.Date.IsZero() {
 		writeSourceVectorLine(&b, "date", commit.Date.UTC().Format(time.RFC3339))
 	}
 
 	writeSourceVectorLine(&b, "subject", commit.Subject)
 	writeSourceVectorLine(&b, "body", commit.Body)
+
 	if len(commit.Files) > 0 {
 		writeSourceVectorLine(&b, "files", strings.Join(commit.Files, "\n"))
 	}
+
 	if len(commit.Changes) > 0 {
 		writeSourceVectorLine(&b, "changes", gitHistoryChangedFilesSummary(commit.Changes))
 	}
+
 	if relations := gitHistoryRelationsSummary(commit.Relations); relations != "" {
 		writeSourceVectorLine(&b, "relations", relations)
 	}
+
 	if len(commit.Refs) > 0 {
 		writeSourceVectorLine(&b, "refs", strings.Join(commit.Refs, "\n"))
 	}
+
 	if commit.Diff != "" {
 		writeSourceVectorLine(&b, "diff", commit.Diff)
 	}
@@ -1976,15 +1990,19 @@ func gitHistoryRelationsSummary(relations githistory.CommitRelations) string {
 	if relations.Fixup {
 		parts = append(parts, "fixup")
 	}
+
 	if relations.Squash {
 		parts = append(parts, "squash")
 	}
+
 	if len(relations.Reverts) > 0 {
 		parts = append(parts, "reverts="+strings.Join(relations.Reverts, ","))
 	}
+
 	if len(relations.IssueRefs) > 0 {
 		parts = append(parts, "issues="+strings.Join(relations.IssueRefs, ","))
 	}
+
 	if len(relations.PRRefs) > 0 {
 		parts = append(parts, "prs="+strings.Join(relations.PRRefs, ","))
 	}
@@ -1996,6 +2014,7 @@ func adrVectorSources(ctx context.Context, root string) ([]vector.Source, error)
 	root = cleanADRSourceRoot(root)
 
 	seen := make(map[string]struct{})
+
 	sources := make([]vector.Source, 0)
 	for _, dir := range adrSourceDirectories {
 		if err := appendADRVectorSourcesFromDir(ctx, root, dir, seen, &sources); err != nil {
@@ -2095,10 +2114,12 @@ func appendADRVectorSource(
 	if err != nil {
 		return fmt.Errorf("compute ADR source path for %s: %w", path, err)
 	}
+
 	relPath = filepath.ToSlash(filepath.Clean(relPath))
 	if _, ok := seen[relPath]; ok {
 		return nil
 	}
+
 	seen[relPath] = struct{}{}
 
 	source, err := vector.SourceFromFile(path)
@@ -2109,10 +2130,12 @@ func appendADRVectorSource(
 	adrID := strings.TrimSuffix(filepath.Base(relPath), filepath.Ext(relPath))
 	source.Kind = vector.SourceKindADR
 	source.Path = relPath
+
 	metadata := maps.Clone(source.Metadata)
 	if metadata == nil {
 		metadata = make(map[string]string, 3)
 	}
+
 	metadata["adr_id"] = adrID
 	metadata["path"] = relPath
 	source.Metadata = metadata
@@ -2439,6 +2462,7 @@ func formatRetrievalResult(result retrieval.Result, explain bool) string {
 	}
 
 	parts = appendRetrievalSourceParts(parts, result.Source)
+
 	parts = appendRetrievalSourceQualityParts(parts, result.Quality)
 	if warning := result.Metadata[retrieval.MetadataSourceQualityWarnings]; warning != "" {
 		parts = append(parts, "source_warning="+warning)
@@ -2494,15 +2518,19 @@ func appendRetrievalSourceQualityParts(parts []string, quality retrieval.SourceQ
 	if quality.SourceType != "" {
 		parts = append(parts, "source_type="+quality.SourceType)
 	}
+
 	if quality.TrustLevel != "" {
 		parts = append(parts, "trust_level="+quality.TrustLevel)
 	}
+
 	if quality.TrustScore != 0 {
 		parts = append(parts, fmt.Sprintf("trust_score=%.3f", quality.TrustScore))
 	}
+
 	if quality.Domain != "" {
 		parts = append(parts, "domain="+quality.Domain)
 	}
+
 	if quality.PolicyMatch != "" {
 		parts = append(parts, "policy_match="+quality.PolicyMatch)
 	}
@@ -2560,18 +2588,23 @@ func retrievalScorerDetailField(key string) string {
 	}
 
 	var out strings.Builder
+
 	previousSeparator := false
+
 	for _, r := range key {
 		switch {
 		case r >= 'a' && r <= 'z':
 			out.WriteRune(r)
+
 			previousSeparator = false
 		case r >= '0' && r <= '9':
 			out.WriteRune(r)
+
 			previousSeparator = false
 		case r == '_' || r == '-' || r == '.':
 			if out.Len() > 0 && !previousSeparator {
 				out.WriteByte('_')
+
 				previousSeparator = true
 			}
 		}
@@ -2618,10 +2651,12 @@ func addRetrievalSessionMemory(mem *memory.Store, store *session.Store) error {
 
 	for i := range summaries {
 		summary := &summaries[i]
+
 		saved, err := store.Load(summary.Path)
 		if err != nil {
 			return fmt.Errorf("retrieval: load session %s: %w", summary.ID, err)
 		}
+
 		if err := mem.AddSession(saved); err != nil {
 			return fmt.Errorf("retrieval: index session %s: %w", saved.ID, err)
 		}
@@ -2645,6 +2680,7 @@ func runMemoryCommandWithAutonomy(ctx context.Context, store *session.Store, opt
 
 		return redactMemoryCommandError(fallbackRedactor, fmt.Errorf("memory: configure redaction: %w", err))
 	}
+
 	defer func() {
 		err = redactMemoryCommandError(redactor, err)
 	}()
@@ -2652,12 +2688,15 @@ func runMemoryCommandWithAutonomy(ctx context.Context, store *session.Store, opt
 	if memoryRetentionRequestedOnly(opts) && strings.TrimSpace(opts.memoryStorePath) == "" {
 		return errors.New("memory: --memory-store is required for retention-only")
 	}
+
 	if memoryIndexRequiresStore(opts) {
 		return errors.New("memory: --memory-store is required for memory indexing without --memory-search")
 	}
+
 	if strings.TrimSpace(opts.memoryPurgeSpec) != "" && opts.memoryRebuild {
 		return errors.New("memory: --memory-purge cannot be combined with --memory-rebuild")
 	}
+
 	if memoryCommandWritesFiles(opts) && !autonomy.Normalize(level).Allows(autonomy.ActionFileWrite) {
 		return fmt.Errorf("%s", autonomy.DenialMessage(level, autonomy.ActionFileWrite, memoryCommandAutonomyContext(opts)))
 	}
@@ -2675,6 +2714,7 @@ func runMemoryCommandWithAutonomy(ctx context.Context, store *session.Store, opt
 		if purgeErr != nil {
 			return purgeErr
 		}
+
 		mem.SetRedactor(redactor)
 
 		filter, parseErr := parseMemoryPurgeSpec(ctx, opts.memoryPurgeSpec)
@@ -2689,12 +2729,14 @@ func runMemoryCommandWithAutonomy(ctx context.Context, store *session.Store, opt
 
 		fmt.Printf("Purged %d memory document(s) from %s\n", removed, redactMemoryDisplay(redactor, opts.memoryStorePath))
 		printAttelerArtifactPrivacyHint(opts.memoryStorePath)
+
 		if memoryPurgeOnly(opts) {
 			return nil
 		}
 	}
 
 	var mem *memory.Store
+
 	if opts.memoryRebuild {
 		if strings.TrimSpace(opts.memoryStorePath) == "" {
 			return errors.New("memory: --memory-store is required for --memory-rebuild")
@@ -2712,6 +2754,7 @@ func runMemoryCommandWithAutonomy(ctx context.Context, store *session.Store, opt
 		fmt.Printf("Rebuilt memory store at %s\n", redactMemoryDisplay(redactor, opts.memoryStorePath))
 		printAttelerArtifactPrivacyHint(opts.memoryStorePath)
 		fmt.Print(formatMemoryCorpusWithRedactor(mem, redactor))
+
 		if strings.TrimSpace(opts.memorySearch) == "" {
 			return nil
 		}
@@ -2730,6 +2773,7 @@ func runMemoryCommandWithAutonomy(ctx context.Context, store *session.Store, opt
 		if err != nil {
 			return err
 		}
+
 		if saveErr := maintenanceMem.Save(opts.memoryStorePath); saveErr != nil {
 			return fmt.Errorf("memory: save store: %w", saveErr)
 		}
@@ -2737,6 +2781,7 @@ func runMemoryCommandWithAutonomy(ctx context.Context, store *session.Store, opt
 		if shouldReturnAfterMemoryRetention(opts) {
 			fmt.Printf("Applied %s memory retention to %s\n", memoryRetentionStatusText(maintenanceMem, opts), redactMemoryDisplay(redactor, opts.memoryStorePath))
 			printAttelerArtifactPrivacyHint(opts.memoryStorePath)
+
 			return nil
 		}
 	}
@@ -2748,6 +2793,7 @@ func runMemoryCommandWithAutonomy(ctx context.Context, store *session.Store, opt
 				return err
 			}
 		}
+
 		if saveErr := maintenanceMem.Save(opts.memoryStorePath); saveErr != nil {
 			return fmt.Errorf("memory: save store: %w", saveErr)
 		}
@@ -2755,12 +2801,14 @@ func runMemoryCommandWithAutonomy(ctx context.Context, store *session.Store, opt
 		if opts.memorySearch == "" && !opts.memoryListCorpus {
 			fmt.Printf("Indexed %d document(s) into %s\n", len(opts.memoryIndexFiles), redactMemoryDisplay(redactor, opts.memoryStorePath))
 			printAttelerArtifactPrivacyHint(opts.memoryStorePath)
+
 			return nil
 		}
 	}
 
 	if opts.memoryListCorpus {
 		fmt.Print(formatMemoryCorpusWithRedactor(mem, redactor))
+
 		if strings.TrimSpace(opts.memorySearch) == "" {
 			return nil
 		}
@@ -2845,6 +2893,7 @@ func buildMemoryMaintenanceStore(ctx context.Context, opts cliOptions, redactor 
 	if err != nil {
 		return nil, err
 	}
+
 	mem.SetRedactor(redactor)
 
 	plan, err := memoryPlan(ctx, opts)
@@ -2853,10 +2902,13 @@ func buildMemoryMaintenanceStore(ctx context.Context, opts cliOptions, redactor 
 	}
 
 	applyMemoryRetentionPolicy(mem, plan)
+
 	if err := addMemoryIndexFiles(ctx, mem, opts.memoryIndexFiles); err != nil {
 		return nil, err
 	}
+
 	applyMemoryRetentionPolicy(mem, plan)
+
 	if explicitMemoryScopeRequested(opts) {
 		updateMemoryCorpus(mem, plan, memoryStoreSessionIDs(mem))
 	}
@@ -2869,12 +2921,14 @@ func memorySearchStore(ctx context.Context, mem *memory.Store, opts cliOptions, 
 	if err != nil {
 		return nil, err
 	}
+
 	if !implicitStoreBackedSearchShouldUseRepoScope(opts, plan) {
 		return mem, nil
 	}
 
 	searchMem := cloneMemoryStore(mem)
 	constrainMemoryStore(searchMem, plan, nil, redactor)
+
 	if err := addExplicitMemoryIndexDocuments(searchMem, mem, opts.memoryIndexFiles, redactor); err != nil {
 		return nil, err
 	}
@@ -2936,6 +2990,7 @@ func memoryDocumentMatchesIndexedPath(doc memory.Document, indexed map[string]st
 			return true
 		}
 	}
+
 	if doc.Provenance != nil {
 		if _, ok := indexed[filepath.Clean(strings.TrimSpace(doc.Provenance.Path))]; ok {
 			return true
@@ -2952,6 +3007,7 @@ func cloneMemoryStore(mem *memory.Store) *memory.Store {
 
 	copied := *mem
 	copied.Corpus = cloneMemoryCorpus(mem.Corpus)
+
 	copied.Documents = make([]memory.Document, len(mem.Documents))
 	for i := range mem.Documents {
 		copied.Documents[i] = cloneMemoryDocument(mem.Documents[i])
@@ -2974,11 +3030,13 @@ func cloneMemoryDocument(doc memory.Document) memory.Document {
 	if doc.Metadata != nil {
 		copied.Metadata = maps.Clone(doc.Metadata)
 	}
+
 	if doc.Provenance != nil {
 		provenance := *doc.Provenance
 		provenance.Tags = append([]string(nil), doc.Provenance.Tags...)
 		copied.Provenance = &provenance
 	}
+
 	if doc.Policy != nil {
 		policy := *doc.Policy
 		policy.RedactionRules = append([]string(nil), doc.Policy.RedactionRules...)
@@ -3039,25 +3097,30 @@ func buildMemoryStoreWithRedactor(ctx context.Context, store *session.Store, opt
 		mem = memory.NewStore()
 	} else {
 		var err error
+
 		mem, err = loadMemoryStore(ctx, opts.memoryStorePath)
 		if err != nil {
 			return nil, err
 		}
 	}
+
 	mem.SetRedactor(redactor)
 
 	plan, err := memoryPlan(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
+
 	if buildErr := validateMemoryBuildRequest(opts, plan, rebuild); buildErr != nil {
 		return nil, buildErr
 	}
+
 	applyMemoryRetentionPolicy(mem, plan)
 
 	if addErr := addMemoryIndexFiles(ctx, mem, opts.memoryIndexFiles); addErr != nil {
 		return nil, addErr
 	}
+
 	var indexedFileSource *memory.Store
 	if len(opts.memoryIndexFiles) > 0 {
 		indexedFileSource = cloneMemoryStore(mem)
@@ -3067,12 +3130,14 @@ func buildMemoryStoreWithRedactor(ctx context.Context, store *session.Store, opt
 	if err != nil {
 		return nil, err
 	}
+
 	sessionIDs = selectedMemorySessionIDs(plan, sessionIDs)
 
 	applyMemoryRetentionPolicy(mem, plan)
 
 	if shouldConstrainMemoryCorpus(opts, plan) && !purgeLeftEmptyMemoryStore(opts, mem) {
 		constrainMemoryStore(mem, plan, sessionIDs, redactor)
+
 		if addErr := addExplicitMemoryIndexDocuments(mem, indexedFileSource, opts.memoryIndexFiles, redactor); addErr != nil {
 			return nil, addErr
 		}
@@ -3091,6 +3156,7 @@ func validateMemoryBuildRequest(opts cliOptions, plan memoryCorpusPlan, rebuild 
 	if plan.scope == memoryScopeStore && strings.TrimSpace(opts.memoryStorePath) == "" {
 		return errors.New("memory: --memory-store is required for --memory-scope store")
 	}
+
 	if rebuild && plan.scope == memoryScopeStore {
 		return errors.New("memory: --memory-scope store cannot be used with --memory-rebuild")
 	}
@@ -3112,6 +3178,7 @@ func addMemoryIndexFiles(ctx context.Context, mem *memory.Store, paths []string)
 	if err := mem.AddFiles(paths...); err != nil {
 		return fmt.Errorf("memory: index files: %w", err)
 	}
+
 	mem.Corpus.FileCount = memoryFileDocumentCount(mem)
 
 	return nil
@@ -3126,6 +3193,7 @@ func indexMemorySessionsForPlan(mem *memory.Store, store *session.Store, opts cl
 	if err == nil {
 		return sessionIDs, nil
 	}
+
 	if canUseStoredSessionOnly(opts, plan, err) {
 		return []string{memorySessionIDFromRef(plan.sessionRef)}, nil
 	}
@@ -3216,6 +3284,7 @@ func addSessionMemory(mem *memory.Store, store *session.Store, plan memoryCorpus
 			memorySessionRepoMatches(saved, sessions[i].path, plan) {
 			saved.WorktreePath = plan.repoPath
 		}
+
 		sessionIDs = append(sessionIDs, saved.ID)
 
 		if err := mem.AddSessionWithOptions(saved, memory.SessionIndexOptions{
@@ -3365,9 +3434,11 @@ func memorySummaryDateMatches(summary session.Summary, plan memoryCorpusPlan) bo
 	if activity.IsZero() {
 		activity = summary.CreatedAt
 	}
+
 	if plan.hasSince && (activity.IsZero() || activity.Before(plan.since)) {
 		return false
 	}
+
 	if plan.hasUntil && (activity.IsZero() || activity.After(plan.until)) {
 		return false
 	}
@@ -3404,6 +3475,7 @@ func memoryRetentionStatusText(mem *memory.Store, opts cliOptions) string {
 	if mem != nil && strings.TrimSpace(mem.Corpus.Retention) != "" {
 		return mem.Corpus.Retention
 	}
+
 	if opts.memoryRetentionDays.value > 0 {
 		return fmt.Sprintf("%d days", opts.memoryRetentionDays.value)
 	}
@@ -3577,6 +3649,7 @@ func memoryPlan(ctx context.Context, opts cliOptions) (memoryCorpusPlan, error) 
 		if err != nil {
 			return memoryCorpusPlan{}, fmt.Errorf("memory: resolve cwd for repo scope: %w", err)
 		}
+
 		plan.repoPath = repoPath
 		if err := authorizeReadPermission(ctx, "memory: authorize repo scope read", "atteler.memory", plan.repoPath); err != nil {
 			return memoryCorpusPlan{}, err
@@ -3589,17 +3662,22 @@ func memoryPlan(ctx context.Context, opts cliOptions) (memoryCorpusPlan, error) 
 		if err != nil {
 			return memoryCorpusPlan{}, err
 		}
+
 		plan.hasSince = true
 	}
+
 	if strings.TrimSpace(opts.memoryUntil) != "" {
 		plan.until, err = parseMemoryTime(opts.memoryUntil, true)
 		if err != nil {
 			return memoryCorpusPlan{}, err
 		}
+
 		plan.hasUntil = true
 	}
+
 	if plan.retentionDays > 0 {
 		plan.retentionText = fmt.Sprintf("%d days", plan.retentionDays)
+
 		cutoff := time.Now().UTC().AddDate(0, 0, -plan.retentionDays)
 		if !plan.hasSince || cutoff.After(plan.since) {
 			plan.since = cutoff
@@ -3618,6 +3696,7 @@ func memoryPlanAgent(opts cliOptions, scope string) string {
 	if agent := strings.TrimSpace(opts.memoryAgent); agent != "" {
 		return agent
 	}
+
 	if scope == memory.ScopeAgent {
 		return strings.TrimSpace(opts.agentName)
 	}
@@ -3712,6 +3791,7 @@ func normalizeExplicitMemoryRepoPath(path string) string {
 	if _, err := os.Stat(path); err == nil {
 		return findMemoryRepoRoot(path)
 	}
+
 	if abs, err := filepath.Abs(path); err == nil {
 		if _, statErr := os.Stat(abs); statErr == nil {
 			return findMemoryRepoRoot(abs)
@@ -3726,9 +3806,11 @@ func findMemoryRepoRoot(path string) string {
 	if path == "" {
 		return ""
 	}
+
 	if abs, err := filepath.Abs(path); err == nil {
 		path = abs
 	}
+
 	path = filepath.Clean(path)
 
 	for dir := path; ; dir = filepath.Dir(dir) {
@@ -3757,6 +3839,7 @@ func parseMemoryTime(raw string, endOfDay bool) (time.Time, error) {
 	if err != nil {
 		return time.Time{}, fmt.Errorf("memory: parse date %q as YYYY-MM-DD or RFC3339: %w", raw, err)
 	}
+
 	if endOfDay {
 		parsed = parsed.Add(24*time.Hour - time.Nanosecond)
 	}
@@ -3805,9 +3888,11 @@ func memorySessionRefMatches(sessionID, sessionPath, sessionRef string) bool {
 	if strings.TrimSpace(sessionID) == sessionRef {
 		return true
 	}
+
 	if refID := memorySessionIDFromRef(sessionRef); refID != "" && strings.TrimSpace(sessionID) == refID {
 		return true
 	}
+
 	if strings.TrimSpace(sessionPath) != "" && sameMemoryPath(sessionPath, sessionRef) {
 		return true
 	}
@@ -3820,9 +3905,11 @@ func memorySessionDateMatches(saved session.Session, plan memoryCorpusPlan) bool
 	if activity.IsZero() {
 		activity = saved.CreatedAt
 	}
+
 	if plan.hasSince && (activity.IsZero() || activity.Before(plan.since)) {
 		return false
 	}
+
 	if plan.hasUntil && (activity.IsZero() || activity.After(plan.until)) {
 		return false
 	}
@@ -3842,6 +3929,7 @@ func cleanMemoryPath(path string) string {
 	if path == "" {
 		return ""
 	}
+
 	if abs, err := filepath.Abs(path); err == nil {
 		path = abs
 	}
@@ -3856,7 +3944,9 @@ func evalMemoryPathSymlinks(path string) string {
 	}
 
 	parent := path
+
 	var suffix []string
+
 	for {
 		next := filepath.Dir(parent)
 		if next == parent {
@@ -3864,6 +3954,7 @@ func evalMemoryPathSymlinks(path string) string {
 		}
 
 		suffix = append(suffix, filepath.Base(parent))
+
 		parent = next
 		if evaluated, err := filepath.EvalSymlinks(parent); err == nil {
 			out := filepath.Clean(evaluated)
@@ -3878,6 +3969,7 @@ func evalMemoryPathSymlinks(path string) string {
 
 func memoryPathWithin(path, root string) bool {
 	path = cleanMemoryPath(path)
+
 	root = cleanMemoryPath(root)
 	if path == "" || root == "" {
 		return false
@@ -3928,12 +4020,14 @@ func sessionHasMemoryAgent(saved session.Session, agent string) bool {
 			return true
 		}
 	}
+
 	for i := range saved.Evaluations {
 		entry := &saved.Evaluations[i]
 		if strings.ToLower(strings.TrimSpace(entry.Agent)) == agent {
 			return true
 		}
 	}
+
 	for i := range saved.Artifacts {
 		entry := &saved.Artifacts[i]
 		if strings.ToLower(strings.TrimSpace(entry.SourceAgent)) == agent {
@@ -3946,12 +4040,14 @@ func sessionHasMemoryAgent(saved session.Session, agent string) bool {
 
 func memoryFileDocumentCount(mem *memory.Store) int {
 	count := 0
+
 	for i := range mem.Documents {
 		doc := &mem.Documents[i]
 		if doc.Provenance != nil && doc.Provenance.SourceType == memory.ScopeFile {
 			count++
 			continue
 		}
+
 		if doc.Metadata["source_type"] == memory.ScopeFile || doc.Metadata["kind"] == memory.ScopeFile {
 			count++
 		}
@@ -3963,6 +4059,7 @@ func memoryFileDocumentCount(mem *memory.Store) int {
 func constrainMemoryStore(mem *memory.Store, plan memoryCorpusPlan, selectedSessionIDs []string, redactor *memory.Redactor) {
 	matchPlan := redactedMemoryMatchPlan(plan, redactor)
 	selectedSessionIDs = selectedMemorySessionIDs(plan, selectedSessionIDs)
+
 	selected := memoryStringSet(selectedSessionIDs)
 	for _, sessionID := range redactedMemorySessionIDs(selectedSessionIDs, redactor) {
 		if sessionID = strings.TrimSpace(sessionID); sessionID != "" {
@@ -3979,10 +4076,12 @@ func constrainMemoryStore(mem *memory.Store, plan memoryCorpusPlan, selectedSess
 	}
 
 	mem.Documents = kept
+
 	sessionIDs := memoryStoreSessionIDs(mem)
 	if plan.scope == memory.ScopeSession && len(sessionIDs) == 0 {
 		sessionIDs = selectedMemorySessionIDs(plan, selectedSessionIDs)
 	}
+
 	updateMemoryCorpus(mem, plan, sessionIDs)
 }
 
@@ -3994,6 +4093,7 @@ func redactedMemoryMatchPlan(plan memoryCorpusPlan, redactor *memory.Redactor) m
 	plan.tags = append([]string(nil), plan.tags...)
 	plan.repoPath, _ = redactor.RedactIdentifier(plan.repoPath)
 	plan.sessionRef, _ = redactor.RedactIdentifier(plan.sessionRef)
+
 	plan.agent, _ = redactor.RedactIdentifier(plan.agent)
 	for i := range plan.tags {
 		plan.tags[i], _ = redactor.RedactIdentifier(plan.tags[i])
@@ -4094,6 +4194,7 @@ func memoryDocumentSessionRefMatches(doc memory.Document, sessionRef string) boo
 	}
 
 	sessionID := memoryDocumentSessionID(doc)
+
 	return sessionID != "" && memorySessionRefMatches(sessionID, "", sessionRef)
 }
 
@@ -4111,6 +4212,7 @@ func memoryStringSet(values []string) map[string]struct{} {
 
 func memoryStoreSessionIDs(mem *memory.Store) []string {
 	seen := make(map[string]struct{})
+
 	for i := range mem.Documents {
 		if sessionID := memoryDocumentSessionID(mem.Documents[i]); sessionID != "" {
 			seen[sessionID] = struct{}{}
@@ -4121,6 +4223,7 @@ func memoryStoreSessionIDs(mem *memory.Store) []string {
 	for sessionID := range seen {
 		sessionIDs = append(sessionIDs, sessionID)
 	}
+
 	sort.Strings(sessionIDs)
 
 	return sessionIDs
@@ -4130,9 +4233,11 @@ func memoryDocumentSessionID(doc memory.Document) string {
 	if doc.Provenance != nil && strings.TrimSpace(doc.Provenance.SessionID) != "" {
 		return strings.TrimSpace(doc.Provenance.SessionID)
 	}
+
 	if sessionID := strings.TrimSpace(doc.Metadata["session_id"]); sessionID != "" {
 		return sessionID
 	}
+
 	if strings.HasPrefix(doc.ID, "session/") {
 		parts := strings.Split(doc.ID, "/")
 		if len(parts) >= 2 {
@@ -4151,6 +4256,7 @@ func memoryDocumentRepoMatches(doc memory.Document, repoPath string) bool {
 	if doc.Provenance != nil {
 		candidates = append(candidates, doc.Provenance.RepoPath)
 	}
+
 	for _, candidate := range candidates {
 		if sameMemoryPath(candidate, repoPath) {
 			return true
@@ -4172,6 +4278,7 @@ func memoryDocumentRepoPathCandidates(doc memory.Document) []string {
 	}
 
 	candidates := []string{doc.Metadata["path"], doc.Path}
+
 	candidates = appendMemoryDocumentProvenanceFilePaths(candidates, doc)
 	if memoryDocumentIsFile(doc) {
 		candidates = append(candidates, doc.ID, doc.Metadata["source_id"])
@@ -4202,6 +4309,7 @@ func memoryDocumentIsSession(doc memory.Document) bool {
 			return true
 		}
 	}
+
 	switch doc.Metadata["source_type"] {
 	case memory.ScopeFile:
 		return false
@@ -4252,6 +4360,7 @@ func memoryDocumentTags(doc memory.Document) []string {
 	if doc.Provenance != nil {
 		tags = append(tags, doc.Provenance.Tags...)
 	}
+
 	for tag := range strings.SplitSeq(doc.Metadata["tags"], ",") {
 		if tag = strings.TrimSpace(tag); tag != "" {
 			tags = append(tags, tag)
@@ -4266,9 +4375,11 @@ func memoryDocumentInDateRange(doc memory.Document, plan memoryCorpusPlan) bool 
 	if !ok {
 		return false
 	}
+
 	if plan.hasSince && activity.Before(plan.since) {
 		return false
 	}
+
 	if plan.hasUntil && activity.After(plan.until) {
 		return false
 	}
@@ -4317,6 +4428,7 @@ func updateMemoryCorpus(mem *memory.Store, plan memoryCorpusPlan, sessionIDs []s
 	mem.Corpus.RepoPath = memoryCorpusRepoPath(plan.repoPath)
 	mem.Corpus.Tags = append([]string(nil), plan.tags...)
 	mem.Corpus.Agent = plan.agent
+
 	mem.Corpus.SessionIDs = append([]string(nil), sessionIDs...)
 	mem.Corpus.SessionCount = len(sessionIDs)
 	mem.Corpus.FileCount = memoryFileDocumentCount(mem)
@@ -4324,10 +4436,12 @@ func updateMemoryCorpus(mem *memory.Store, plan memoryCorpusPlan, sessionIDs []s
 	mem.Corpus.Global = plan.global
 	mem.Corpus.Retention = plan.retentionText
 	mem.Corpus.DateStart = ""
+
 	mem.Corpus.DateEnd = ""
 	if plan.hasSince {
 		mem.Corpus.DateStart = plan.since.UTC().Format(time.RFC3339)
 	}
+
 	if plan.hasUntil {
 		mem.Corpus.DateEnd = plan.until.UTC().Format(time.RFC3339)
 	}
@@ -4336,9 +4450,11 @@ func updateMemoryCorpus(mem *memory.Store, plan memoryCorpusPlan, sessionIDs []s
 	if len(sessionIDs) > 0 {
 		sources = append(sources, "sessions")
 	}
+
 	if mem.Corpus.FileCount > 0 {
 		sources = append(sources, "files")
 	}
+
 	mem.Corpus.CreatedFrom = sources
 	mem.Corpus.Description = memoryCorpusDescription(mem.Corpus)
 }
@@ -4348,6 +4464,7 @@ func memoryCorpusRepoPath(repoPath string) string {
 	if repoPath == "" {
 		return ""
 	}
+
 	if _, err := os.Stat(repoPath); err == nil {
 		return cleanMemoryPath(repoPath)
 	}
@@ -4360,21 +4477,27 @@ func memoryCorpusDescription(corpus memory.CorpusMetadata) string {
 	if corpus.Global {
 		parts = append(parts, "global=opt-in")
 	}
+
 	if corpus.RepoPath != "" {
 		parts = append(parts, "repo="+corpus.RepoPath)
 	}
+
 	if corpus.Agent != "" {
 		parts = append(parts, "agent="+corpus.Agent)
 	}
+
 	if len(corpus.Tags) > 0 {
 		parts = append(parts, "tags="+strings.Join(corpus.Tags, ","))
 	}
+
 	if len(corpus.SessionIDs) > 0 {
 		parts = append(parts, "session_ids="+strings.Join(corpus.SessionIDs, ","))
 	}
+
 	if corpus.DateStart != "" || corpus.DateEnd != "" {
 		parts = append(parts, "date_range="+fallbackMemoryValue(corpus.DateStart, "*")+".."+fallbackMemoryValue(corpus.DateEnd, "*"))
 	}
+
 	if corpus.Retention != "" {
 		parts = append(parts, "retention="+corpus.Retention)
 	}
@@ -4387,6 +4510,7 @@ func parseMemoryPurgeSpec(ctx context.Context, raw string) (memory.PurgeFilter, 
 	if raw == "" {
 		return memory.PurgeFilter{}, errors.New("memory: --memory-purge requires all, session:<id>, tag:<tag>, or repo:<path>")
 	}
+
 	if strings.EqualFold(raw, memoryPurgeAll) {
 		return memory.PurgeFilter{All: true}, nil
 	}
@@ -4395,6 +4519,7 @@ func parseMemoryPurgeSpec(ctx context.Context, raw string) (memory.PurgeFilter, 
 	if !ok {
 		key, value, ok = strings.Cut(raw, "=")
 	}
+
 	if !ok || strings.TrimSpace(value) == "" {
 		return memory.PurgeFilter{}, fmt.Errorf("memory: invalid purge selector %q; use all, session:<id>, tag:<tag>, or repo:<path>", raw)
 	}
@@ -4418,6 +4543,7 @@ func parseMemoryPurgeSpec(ctx context.Context, raw string) (memory.PurgeFilter, 
 
 func formatMemoryCorpusStatement(mem *memory.Store, redactor *memory.Redactor, storePath string) string {
 	corpus := mem.Corpus
+
 	parts := []string{
 		"Searched corpus:",
 		"scope=" + fallbackMemoryValue(corpus.Scope, "manual"),
@@ -4428,24 +4554,31 @@ func formatMemoryCorpusStatement(mem *memory.Store, redactor *memory.Redactor, s
 	if strings.TrimSpace(storePath) != "" {
 		parts = append(parts, "store="+filepath.Clean(storePath))
 	}
+
 	if corpus.Global {
 		parts = append(parts, "global=opt-in")
 	}
+
 	if corpus.RepoPath != "" {
 		parts = append(parts, "repo="+corpus.RepoPath)
 	}
+
 	if corpus.Agent != "" {
 		parts = append(parts, "agent="+corpus.Agent)
 	}
+
 	if len(corpus.Tags) > 0 {
 		parts = append(parts, "tags="+strings.Join(corpus.Tags, ","))
 	}
+
 	if len(corpus.SessionIDs) > 0 {
 		parts = append(parts, "session_ids="+strings.Join(corpus.SessionIDs, ","))
 	}
+
 	if corpus.DateStart != "" || corpus.DateEnd != "" {
 		parts = append(parts, "date_range="+fallbackMemoryValue(corpus.DateStart, "*")+".."+fallbackMemoryValue(corpus.DateEnd, "*"))
 	}
+
 	if corpus.Retention != "" {
 		parts = append(parts, "retention="+corpus.Retention)
 	}
@@ -4460,6 +4593,7 @@ func formatMemoryCorpusStatement(mem *memory.Store, redactor *memory.Redactor, s
 
 func formatMemoryCorpusWithRedactor(mem *memory.Store, redactor *memory.Redactor) string {
 	corpus := mem.Corpus
+
 	var b strings.Builder
 	fmt.Fprintf(&b, "Memory corpus:\tschema=%d\tscope=%s\tdocuments=%d\tsessions=%d\tfiles=%d\n",
 		mem.SchemaVersion,
@@ -4468,36 +4602,47 @@ func formatMemoryCorpusWithRedactor(mem *memory.Store, redactor *memory.Redactor
 		corpus.SessionCount,
 		corpus.FileCount,
 	)
+
 	if !mem.CreatedAt.IsZero() {
 		fmt.Fprintf(&b, "  created_at=%s\n", mem.CreatedAt.UTC().Format(time.RFC3339))
 	}
+
 	if !mem.UpdatedAt.IsZero() {
 		fmt.Fprintf(&b, "  updated_at=%s\n", mem.UpdatedAt.UTC().Format(time.RFC3339))
 	}
+
 	if corpus.Description != "" {
 		fmt.Fprintf(&b, "  policy=%s\n", corpus.Description)
 	}
+
 	if len(corpus.CreatedFrom) > 0 {
 		fmt.Fprintf(&b, "  created_from=%s\n", strings.Join(corpus.CreatedFrom, ", "))
 	}
+
 	if corpus.RepoPath != "" {
 		fmt.Fprintf(&b, "  repo=%s\n", corpus.RepoPath)
 	}
+
 	if corpus.Agent != "" {
 		fmt.Fprintf(&b, "  agent=%s\n", corpus.Agent)
 	}
+
 	if len(corpus.Tags) > 0 {
 		fmt.Fprintf(&b, "  tags=%s\n", strings.Join(corpus.Tags, ", "))
 	}
+
 	if len(corpus.SessionIDs) > 0 {
 		fmt.Fprintf(&b, "  sessions=%s\n", strings.Join(corpus.SessionIDs, ", "))
 	}
+
 	if corpus.DateStart != "" || corpus.DateEnd != "" {
 		fmt.Fprintf(&b, "  date_range=%s..%s\n", fallbackMemoryValue(corpus.DateStart, "*"), fallbackMemoryValue(corpus.DateEnd, "*"))
 	}
+
 	if corpus.Retention != "" {
 		fmt.Fprintf(&b, "  retention=%s\n", corpus.Retention)
 	}
+
 	if corpus.Global {
 		b.WriteString("  global=opt-in\n")
 	}
@@ -4555,6 +4700,7 @@ func formatMemoryResultWithRedactor(result memory.Result, redactor *memory.Redac
 	}
 
 	line := strings.Join(parts, "\t")
+
 	if result.Snippet == "" {
 		if redactor != nil {
 			line, _ = redactor.Redact(line)
@@ -4564,6 +4710,7 @@ func formatMemoryResultWithRedactor(result memory.Result, redactor *memory.Redac
 	}
 
 	snippet := result.Snippet
+
 	if redactor != nil {
 		line, _ = redactor.Redact(line)
 		snippet, _ = redactor.Redact(snippet)

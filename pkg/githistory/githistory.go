@@ -1,7 +1,7 @@
 // Package githistory provides git-backed history collection plus parsing and
 // explainable search over collected commits.
 //
-//nolint:cyclop,govet,wsl_v5 // Retrieval result assembly and exported structs prioritize contract readability.
+//nolint:cyclop,govet // Retrieval result assembly and exported structs prioritize contract readability.
 package githistory
 
 import (
@@ -288,9 +288,11 @@ func gitRetrievalResult(result Result, query retrieval.Query) retrieval.Result {
 	if len(commit.Files) > 0 {
 		metadata["files"] = sanitizedGitMetadata(strings.Join(commit.Files, "\n"), source, documentID, "files", &safety)
 	}
+
 	if len(commit.Refs) > 0 {
 		metadata["refs"] = sanitizedGitMetadata(strings.Join(commit.Refs, "\n"), source, documentID, "refs", &safety)
 	}
+
 	if commit.DiffTruncated {
 		metadata["diff_truncated"] = "true"
 	}
@@ -298,24 +300,31 @@ func gitRetrievalResult(result Result, query retrieval.Query) retrieval.Result {
 	if len(result.Snippets) > 0 {
 		metadata["matched_field"] = result.Snippets[0].Field
 	}
+
 	if fields := matchedFields(result.Matches); fields != "" {
 		metadata["matched_fields"] = fields
 	}
+
 	if result.RangeContext != "" {
 		metadata["range_context"] = result.RangeContext
 	}
+
 	if result.Confidence > 0 {
 		metadata["confidence"] = fmt.Sprintf("%.2f", result.Confidence)
 	}
+
 	if len(commit.Changes) > 0 {
 		metadata["changed_files"] = sanitizedGitMetadata(changedFilesMetadata(commit.Changes), source, documentID, "changed_files", &safety)
 	}
+
 	if len(commit.Relations.Reverts) > 0 {
 		metadata["reverts"] = strings.Join(commit.Relations.Reverts, "\n")
 	}
+
 	if len(commit.Relations.IssueRefs) > 0 {
 		metadata["issue_refs"] = strings.Join(commit.Relations.IssueRefs, "\n")
 	}
+
 	if len(commit.Relations.PRRefs) > 0 {
 		metadata["pr_refs"] = strings.Join(commit.Relations.PRRefs, "\n")
 	}
@@ -385,12 +394,15 @@ func commitText(commit Commit) string {
 	if len(commit.Files) > 0 {
 		parts = append(parts, strings.Join(commit.Files, "\n"))
 	}
+
 	if len(commit.Changes) > 0 {
 		parts = append(parts, changedFilesMetadata(commit.Changes))
 	}
+
 	if commit.Diff != "" {
 		parts = append(parts, commit.Diff)
 	}
+
 	if relations := relationsText(commit.Relations); relations != "" {
 		parts = append(parts, relations)
 	}
@@ -585,5 +597,6 @@ func cloneCommit(commit Commit) Commit {
 	commit.Relations.IssueRefs = append([]string(nil), commit.Relations.IssueRefs...)
 	commit.Relations.PRRefs = append([]string(nil), commit.Relations.PRRefs...)
 	commit.Refs = append([]string(nil), commit.Refs...)
+
 	return commit
 }

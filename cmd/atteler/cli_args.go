@@ -137,7 +137,7 @@ func translateDomainCommandArgs(prefix []string, domain cliHelpDomain, rest []st
 	return cliArgPlan{Args: appendCLIArgs(prefix, commandArgsWithFlagSet(command, prefix, rest[2:], fs)...)}
 }
 
-//nolint:cyclop,gocognit,wsl_v5 // Command-specific flag translation keeps --once from colliding with chat once.
+//nolint:cyclop,gocognit // Command-specific flag translation keeps --once from colliding with chat once.
 func translateIssueWatchCommandArgs(prefix, tail []string, fs *flag.FlagSet, forceListCandidates bool) cliArgPlan {
 	out := []string{"--issue-watch"}
 
@@ -158,6 +158,7 @@ func translateIssueWatchCommandArgs(prefix, tail []string, fs *flag.FlagSet, for
 			if err != nil {
 				return cliArgPlan{Err: err}
 			}
+
 			out = append(out, "--issue-watch-github", next)
 			i = nextIndex
 		case "label":
@@ -165,6 +166,7 @@ func translateIssueWatchCommandArgs(prefix, tail []string, fs *flag.FlagSet, for
 			if err != nil {
 				return cliArgPlan{Err: err}
 			}
+
 			out = append(out, "--issue-watch-label", next)
 			i = nextIndex
 		case "github-api-url":
@@ -172,6 +174,7 @@ func translateIssueWatchCommandArgs(prefix, tail []string, fs *flag.FlagSet, for
 			if err != nil {
 				return cliArgPlan{Err: err}
 			}
+
 			out = append(out, "--issue-watch-github-api-url", next)
 			i = nextIndex
 		case "github-token":
@@ -179,6 +182,7 @@ func translateIssueWatchCommandArgs(prefix, tail []string, fs *flag.FlagSet, for
 			if err != nil {
 				return cliArgPlan{Err: err}
 			}
+
 			out = append(out, "--issue-watch-github-token", next)
 			i = nextIndex
 		case "interval-seconds":
@@ -186,6 +190,7 @@ func translateIssueWatchCommandArgs(prefix, tail []string, fs *flag.FlagSet, for
 			if err != nil {
 				return cliArgPlan{Err: err}
 			}
+
 			out = append(out, "--issue-watch-interval-seconds", next)
 			i = nextIndex
 		case issueWatchCommandFlagName:
@@ -193,6 +198,7 @@ func translateIssueWatchCommandArgs(prefix, tail []string, fs *flag.FlagSet, for
 			if err != nil {
 				return cliArgPlan{Err: err}
 			}
+
 			out = append(out, "--issue-watch-command", next)
 			i = nextIndex
 		case "validation-command":
@@ -200,6 +206,7 @@ func translateIssueWatchCommandArgs(prefix, tail []string, fs *flag.FlagSet, for
 			if err != nil {
 				return cliArgPlan{Err: err}
 			}
+
 			out = append(out, "--issue-watch-validation-command", next)
 			i = nextIndex
 		case "command-timeout-seconds":
@@ -207,6 +214,7 @@ func translateIssueWatchCommandArgs(prefix, tail []string, fs *flag.FlagSet, for
 			if err != nil {
 				return cliArgPlan{Err: err}
 			}
+
 			out = append(out, "--issue-watch-command-timeout-seconds", next)
 			i = nextIndex
 		case onceCommandName:
@@ -216,6 +224,7 @@ func translateIssueWatchCommandArgs(prefix, tail []string, fs *flag.FlagSet, for
 		default:
 			if strings.HasPrefix(arg, "-") {
 				var ok bool
+
 				out, i, ok = appendKnownIssueWatchFlag(out, tail, i, fs)
 				if ok {
 					continue
@@ -235,7 +244,7 @@ func translateIssueWatchCommandArgs(prefix, tail []string, fs *flag.FlagSet, for
 	return cliArgPlan{Args: appendCLIArgs(prefix, out...)}
 }
 
-//nolint:cyclop,gocognit,wsl_v5 // Command-specific flag translation keeps GitHub issue refs and watch flags unambiguous.
+//nolint:cyclop,gocognit // Command-specific flag translation keeps GitHub issue refs and watch flags unambiguous.
 func translateIssueRunCommandArgs(prefix, tail []string, fs *flag.FlagSet) cliArgPlan {
 	out := []string{"--issue-watch", "--issue-watch-once"}
 	runRef := ""
@@ -246,6 +255,7 @@ func translateIssueRunCommandArgs(prefix, tail []string, fs *flag.FlagSet) cliAr
 			if i+1 >= len(tail) {
 				break
 			}
+
 			if runRef != "" {
 				return cliArgPlan{Err: fmt.Errorf("issue run accepts exactly one issue reference; got extra argument %q", tail[i+1])}
 			}
@@ -265,6 +275,7 @@ func translateIssueRunCommandArgs(prefix, tail []string, fs *flag.FlagSet) cliAr
 			if err != nil {
 				return cliArgPlan{Err: err}
 			}
+
 			out = append(out, "--issue-watch-github", next)
 			i = nextIndex
 		case "label":
@@ -272,6 +283,7 @@ func translateIssueRunCommandArgs(prefix, tail []string, fs *flag.FlagSet) cliAr
 			if err != nil {
 				return cliArgPlan{Err: err}
 			}
+
 			out = append(out, "--issue-watch-label", next)
 			i = nextIndex
 		case "github-api-url":
@@ -279,6 +291,7 @@ func translateIssueRunCommandArgs(prefix, tail []string, fs *flag.FlagSet) cliAr
 			if err != nil {
 				return cliArgPlan{Err: err}
 			}
+
 			out = append(out, "--issue-watch-github-api-url", next)
 			i = nextIndex
 		case "github-token":
@@ -286,6 +299,7 @@ func translateIssueRunCommandArgs(prefix, tail []string, fs *flag.FlagSet) cliAr
 			if err != nil {
 				return cliArgPlan{Err: err}
 			}
+
 			out = append(out, "--issue-watch-github-token", next)
 			i = nextIndex
 		case issueWatchCommandFlagName:
@@ -293,6 +307,7 @@ func translateIssueRunCommandArgs(prefix, tail []string, fs *flag.FlagSet) cliAr
 			if err != nil {
 				return cliArgPlan{Err: err}
 			}
+
 			out = append(out, "--issue-watch-command", next)
 			i = nextIndex
 		case "validation-command":
@@ -300,6 +315,7 @@ func translateIssueRunCommandArgs(prefix, tail []string, fs *flag.FlagSet) cliAr
 			if err != nil {
 				return cliArgPlan{Err: err}
 			}
+
 			out = append(out, "--issue-watch-validation-command", next)
 			i = nextIndex
 		case "command-timeout-seconds":
@@ -307,6 +323,7 @@ func translateIssueRunCommandArgs(prefix, tail []string, fs *flag.FlagSet) cliAr
 			if err != nil {
 				return cliArgPlan{Err: err}
 			}
+
 			out = append(out, "--issue-watch-command-timeout-seconds", next)
 			i = nextIndex
 		case onceCommandName:
@@ -317,6 +334,7 @@ func translateIssueRunCommandArgs(prefix, tail []string, fs *flag.FlagSet) cliAr
 		default:
 			if strings.HasPrefix(arg, "-") {
 				var ok bool
+
 				out, i, ok = appendKnownIssueWatchFlag(out, tail, i, fs)
 				if ok {
 					continue
@@ -324,6 +342,7 @@ func translateIssueRunCommandArgs(prefix, tail []string, fs *flag.FlagSet) cliAr
 
 				return cliArgPlan{Err: fmt.Errorf("unknown issue run flag %q; run `atteler help issue`", arg)}
 			}
+
 			if runRef != "" {
 				return cliArgPlan{Err: fmt.Errorf("issue run accepts exactly one issue reference; got extra argument %q", arg)}
 			}

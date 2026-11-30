@@ -1,6 +1,4 @@
 // Package sourcepolicy classifies and enforces research/retrieval source trust policy.
-//
-//nolint:wsl_v5 // Classifier helpers stay compact to keep source-type rules near their scores.
 package sourcepolicy
 
 import (
@@ -158,9 +156,11 @@ func Normalize(policy Policy) Policy {
 	if policy.TrustedDomains != nil {
 		policy.TrustedDomains = NormalizeDomains(policy.TrustedDomains)
 	}
+
 	if policy.DeniedDomains != nil {
 		policy.DeniedDomains = NormalizeDomains(policy.DeniedDomains)
 	}
+
 	if policy.PreferSourceTypes != nil {
 		policy.PreferSourceTypes = NormalizeSourceTypes(policy.PreferSourceTypes)
 	}
@@ -191,18 +191,23 @@ func Merge(base, override Policy) Policy {
 	if override.TrustedDomains != nil {
 		out.TrustedDomains = cloneStrings(override.TrustedDomains)
 	}
+
 	if override.DeniedDomains != nil {
 		out.DeniedDomains = cloneStrings(override.DeniedDomains)
 	}
+
 	if override.PreferSourceTypes != nil {
 		out.PreferSourceTypes = cloneStrings(override.PreferSourceTypes)
 	}
+
 	if override.AllowLowTrustSources != nil {
 		out.AllowLowTrustSources = cloneBool(override.AllowLowTrustSources)
 	}
+
 	if override.WarnOnLowTrustSources != nil {
 		out.WarnOnLowTrustSources = cloneBool(override.WarnOnLowTrustSources)
 	}
+
 	if override.RequireEvidenceForHighImpactClaims != nil {
 		out.RequireEvidenceForHighImpactClaims = cloneBool(override.RequireEvidenceForHighImpactClaims)
 	}
@@ -215,13 +220,16 @@ func Extend(base, extra Policy) Policy {
 	out := Clone(base)
 	out.TrustedDomains = appendUnique(out.TrustedDomains, extra.TrustedDomains, NormalizeDomain)
 	out.DeniedDomains = appendUnique(out.DeniedDomains, extra.DeniedDomains, NormalizeDomain)
+
 	out.PreferSourceTypes = appendUnique(out.PreferSourceTypes, extra.PreferSourceTypes, NormalizeSourceType)
 	if extra.AllowLowTrustSources != nil {
 		out.AllowLowTrustSources = cloneBool(extra.AllowLowTrustSources)
 	}
+
 	if extra.WarnOnLowTrustSources != nil {
 		out.WarnOnLowTrustSources = cloneBool(extra.WarnOnLowTrustSources)
 	}
+
 	if extra.RequireEvidenceForHighImpactClaims != nil {
 		out.RequireEvidenceForHighImpactClaims = cloneBool(extra.RequireEvidenceForHighImpactClaims)
 	}
@@ -248,6 +256,7 @@ func Evaluate(source Source, policy Policy) Evaluation {
 		quality.PolicyMatch = PolicyMatchTrustedDomain
 	} else if sourceTypePreferred(quality.SourceType, effective.PreferSourceTypes) {
 		quality.TrustScore = maxScore(quality.TrustScore, preferredTypeScore(quality.SourceType))
+
 		quality.TrustLevel = trustLevelForScore(quality.TrustScore)
 		if quality.PolicyMatch == "" || quality.PolicyMatch == PolicyMatchNone || quality.PolicyMatch == PolicyMatchBuiltInClassifier {
 			quality.PolicyMatch = PolicyMatchPreferredType
@@ -256,13 +265,16 @@ func Evaluate(source Source, policy Policy) Evaluation {
 
 	allowed := true
 	warnings := []string(nil)
+
 	if quality.TrustLevel == TrustLevelLow {
 		if effective.WarnOnLowTrustSources {
 			warnings = append(warnings, "low-trust source; corroborate before relying on high-impact claims")
 		}
+
 		if !effective.AllowLowTrustSources {
 			quality.PolicyMatch = PolicyMatchLowTrustDisallowed
 			allowed = false
+
 			warnings = append(warnings, "low-trust source excluded by source policy")
 		}
 	}
@@ -275,6 +287,7 @@ func Evaluate(source Source, policy Policy) Evaluation {
 // to understand arbitrary natural language perfectly.
 func PolicyFromGuidance(path, content string) Policy {
 	var policy Policy
+
 	for rawLine := range strings.SplitSeq(content, "\n") {
 		line := strings.TrimSpace(rawLine)
 		if line == "" {
@@ -291,6 +304,7 @@ func PolicyFromGuidance(path, content string) Policy {
 
 func extendPolicyFromGuidanceLine(policy Policy, line string) Policy {
 	lower := strings.ToLower(line)
+
 	deniedDomains := domainsMatchingGuidanceIntent(line, mentionsDeny)
 	if len(deniedDomains) > 0 {
 		policy.DeniedDomains = append(policy.DeniedDomains, deniedDomains...)
@@ -321,15 +335,18 @@ func extendPolicyFromGuidanceLine(policy Policy, line string) Policy {
 // NormalizeDomains canonicalizes and sorts domains.
 func NormalizeDomains(values []string) []string {
 	out := make([]string, 0, len(values))
+
 	seen := make(map[string]bool, len(values))
 	for _, value := range values {
 		domain := NormalizeDomain(value)
 		if domain == "" || seen[domain] {
 			continue
 		}
+
 		seen[domain] = true
 		out = append(out, domain)
 	}
+
 	sort.Strings(out)
 
 	return out
@@ -355,6 +372,7 @@ func RemoveDomains(values, remove []string) []string {
 		if removeSet[value] || domainConflictsAny(value, removeSet) {
 			continue
 		}
+
 		filtered = append(filtered, value)
 	}
 
@@ -373,6 +391,7 @@ func domainConflictsAny(domain string, domains map[string]bool) bool {
 
 func domainsOverlap(left, right string) bool {
 	left = NormalizeDomain(left)
+
 	right = NormalizeDomain(right)
 	if left == "" || right == "" {
 		return false
@@ -393,10 +412,12 @@ func NormalizeDomain(value string) string {
 	}
 
 	value = strings.TrimPrefix(value, "www.")
+
 	value = strings.Trim(value, " /\t\r\n")
 	if host, _, ok := strings.Cut(value, "/"); ok {
 		value = host
 	}
+
 	if host, _, ok := strings.Cut(value, ":"); ok {
 		value = host
 	}
@@ -407,15 +428,18 @@ func NormalizeDomain(value string) string {
 // NormalizeSourceTypes canonicalizes source type names and sorts them.
 func NormalizeSourceTypes(values []string) []string {
 	out := make([]string, 0, len(values))
+
 	seen := make(map[string]bool, len(values))
 	for _, value := range values {
 		typeName := NormalizeSourceType(value)
 		if typeName == "" || seen[typeName] {
 			continue
 		}
+
 		seen[typeName] = true
 		out = append(out, typeName)
 	}
+
 	sort.Strings(out)
 
 	return out
@@ -425,6 +449,7 @@ func NormalizeSourceTypes(values []string) []string {
 func NormalizeSourceType(value string) string {
 	value = strings.ToLower(strings.TrimSpace(value))
 	value = strings.ReplaceAll(value, "-", "_")
+
 	value = strings.ReplaceAll(value, " ", "_")
 	switch value {
 	case "official", "official_doc", "official_docs", "official_documentation", "documentation", "docs":
@@ -507,6 +532,7 @@ func domainForSource(source Source) string {
 func classifySourceType(domain, rawURL, path string) string {
 	domain = NormalizeDomain(domain)
 	pathLower := strings.ToLower(path)
+
 	if rawURL != "" {
 		if parsed, err := url.Parse(rawURL); err == nil {
 			pathLower = strings.ToLower(parsed.Path)
@@ -520,24 +546,31 @@ func classifySourceType(domain, rawURL, path string) string {
 	if isOfficialDocs(domain, pathLower) {
 		return SourceTypeOfficialDocs
 	}
+
 	if isIssueDiscussion(domain, pathLower) {
 		return SourceTypeIssueDiscussion
 	}
+
 	if isSourceRepository(domain, pathLower) {
 		return SourceTypeSourceCode
 	}
+
 	if isStandardHost(domain) {
 		return SourceTypeStandardOrSpec
 	}
+
 	if isAcademicHost(domain) {
 		return SourceTypeAcademic
 	}
+
 	if isForumHost(domain) {
 		return SourceTypeForum
 	}
+
 	if isNewsHost(domain) {
 		return SourceTypeNews
 	}
+
 	if strings.Contains(domain, "blog") || strings.Contains(pathLower, "/blog") || strings.Contains(pathLower, "/posts/") {
 		return SourceTypeVendorBlog
 	}
@@ -553,6 +586,7 @@ func scoreForType(sourceType, domain, path string) float64 {
 		if path != "" && domain == "" {
 			return 0.80
 		}
+
 		return 0.85
 	case SourceTypeStandardOrSpec:
 		return 0.90
@@ -605,6 +639,7 @@ func isOfficialDocs(domain, path string) bool {
 	if strings.HasPrefix(domain, "docs.") || strings.Contains(domain, ".docs.") || strings.HasPrefix(domain, "developer.") {
 		return true
 	}
+
 	switch domain {
 	case "go.dev", "pkg.go.dev", "docs.github.com", "developer.mozilla.org", "docs.anthropic.com", "platform.openai.com", "docs.aws.amazon.com", "learn.microsoft.com":
 		return true
@@ -663,11 +698,13 @@ func domainMatches(domain string, policyDomains []string) bool {
 	if domain == "" {
 		return false
 	}
+
 	for _, policyDomain := range policyDomains {
 		policyDomain = NormalizeDomain(policyDomain)
 		if policyDomain == "" {
 			continue
 		}
+
 		if domain == policyDomain || strings.HasSuffix(domain, "."+policyDomain) {
 			return true
 		}
@@ -694,6 +731,7 @@ func domainsInText(text string) []string {
 
 func domainsMatchingGuidanceIntent(line string, matches func(string) bool) []string {
 	var domains []string
+
 	for _, clause := range guidanceClauses(line) {
 		if !matches(strings.ToLower(clause)) {
 			continue
@@ -758,6 +796,7 @@ func withoutDomains(values, denied []string) []string {
 		if deniedSet[domain] {
 			continue
 		}
+
 		filtered = append(filtered, domain)
 	}
 
@@ -790,15 +829,19 @@ func sourceTypesMentioned(lower string) []string {
 	if strings.Contains(lower, "official doc") || strings.Contains(lower, "official documentation") || strings.Contains(lower, "first-party doc") {
 		out = append(out, SourceTypeOfficialDocs)
 	}
+
 	if strings.Contains(lower, "source code") || strings.Contains(lower, "source repos") || strings.Contains(lower, "source repositories") || strings.Contains(lower, "repository") {
 		out = append(out, SourceTypeSourceCode)
 	}
+
 	if strings.Contains(lower, "standard") || strings.Contains(lower, "specification") || strings.Contains(lower, "spec ") || strings.Contains(lower, "rfc") {
 		out = append(out, SourceTypeStandardOrSpec)
 	}
+
 	if strings.Contains(lower, "issue discussion") || strings.Contains(lower, "issue tracker") || strings.Contains(lower, "pull request") || strings.Contains(lower, "github issue") {
 		out = append(out, SourceTypeIssueDiscussion)
 	}
+
 	if strings.Contains(lower, "academic") || strings.Contains(lower, "paper") || strings.Contains(lower, "journal") {
 		out = append(out, SourceTypeAcademic)
 	}
@@ -810,6 +853,7 @@ func maxScore(left, right float64) float64 {
 	if right > left {
 		return right
 	}
+
 	return left
 }
 
@@ -817,6 +861,7 @@ func boolValue(value *bool, fallback bool) bool {
 	if value == nil {
 		return fallback
 	}
+
 	return *value
 }
 
@@ -824,7 +869,9 @@ func cloneBool(value *bool) *bool {
 	if value == nil {
 		return nil
 	}
+
 	v := *value
+
 	return &v
 }
 
@@ -832,8 +879,10 @@ func cloneStrings(values []string) []string {
 	if values == nil {
 		return nil
 	}
+
 	out := make([]string, len(values))
 	copy(out, values)
+
 	return out
 }
 
@@ -843,23 +892,28 @@ func appendUnique(values, extra []string, normalize func(string) string) []strin
 	}
 
 	seen := make(map[string]bool, len(values)+len(extra))
+
 	out := make([]string, 0, len(values)+len(extra))
 	for _, value := range values {
 		normalized := normalize(value)
 		if normalized == "" || seen[normalized] {
 			continue
 		}
+
 		seen[normalized] = true
 		out = append(out, normalized)
 	}
+
 	for _, value := range extra {
 		normalized := normalize(value)
 		if normalized == "" || seen[normalized] {
 			continue
 		}
+
 		seen[normalized] = true
 		out = append(out, normalized)
 	}
+
 	sort.Strings(out)
 
 	return out

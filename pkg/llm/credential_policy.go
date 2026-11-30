@@ -316,9 +316,9 @@ func normalizeCredentialPolicyValue(value string) string {
 	return value
 }
 
-//nolint:wsl_v5 // Compact splitter keeps list parsing local and readable.
 func splitCredentialPolicyList(raw string) []string {
 	var out []string
+
 	for _, part := range strings.FieldsFunc(raw, func(r rune) bool {
 		return r == ',' || r == ';' || r == ' ' || r == '\t' || r == '\n' || r == '\r'
 	}) {
@@ -331,11 +331,11 @@ func splitCredentialPolicyList(raw string) []string {
 	return out
 }
 
-//nolint:wsl_v5 // Policy normalization and denial closure are easier to audit in one block.
 func authorizeCredentialSourcePolicy(ctx context.Context, cfg ProviderConfig, source credentialSource, action string) error {
 	policy := normalizeCredentialSourcePolicy(credentialPolicyForProvider(ctx, cfg))
 	source.Provider = normalizeProviderName(source.Provider)
 	source.Store = normalizeCredentialPolicyValue(source.Store)
+
 	action = strings.TrimSpace(action)
 	if action == "" {
 		action = credentialActionUse
@@ -411,21 +411,24 @@ type credentialProvenance struct {
 	BorrowedOAuth bool
 }
 
-//nolint:wsl_v5 // Compact rendering avoids spreading simple provenance formatting.
 func (p credentialProvenance) detail() string {
 	var parts []string
 	if p.Store != "" {
 		parts = append(parts, "store="+p.Store)
 	}
+
 	if p.Location != "" {
 		parts = append(parts, "location="+redactCredentialLocation(p.Location))
 	}
+
 	if p.Identifier != "" {
 		parts = append(parts, "identifier="+redactCredentialIdentifier(p.Identifier))
 	}
+
 	if p.BorrowedOAuth {
 		parts = append(parts, "borrowed_oauth=true")
 	}
+
 	if len(parts) == 0 {
 		return "credential source unavailable"
 	}
@@ -632,7 +635,6 @@ func credentialPolicySummary(policy CredentialSourcePolicy) string {
 	)
 }
 
-//nolint:wsl_v5 // Compact rendering avoids spreading simple summary formatting.
 func credentialPolicyListSummary(values []string, explicitlySet bool, defaultValue string) string {
 	if len(values) == 0 {
 		if explicitlySet {
@@ -649,6 +651,7 @@ func credentialPolicyListSummary(values []string, explicitlySet bool, defaultVal
 			cleaned = append(cleaned, value)
 		}
 	}
+
 	if len(cleaned) == 0 {
 		if explicitlySet {
 			return "[]"

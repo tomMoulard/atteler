@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Command flow keeps validation/fetch/render branches close for readability.
 package main
 
 import (
@@ -77,12 +76,14 @@ func runIncidentDiagnoseWithStateWriter(ctx context.Context, w io.Writer, state 
 	if err != nil {
 		return err
 	}
+
 	err = validateIncidentDiagnoseRun(input)
 	if err != nil {
 		return err
 	}
 
 	timeout := incidentTimeout(input.TimeoutSeconds)
+
 	fetched, err := fetchIncidentContext(ctx, cwd, input, timeout)
 	if err != nil {
 		return err
@@ -107,6 +108,7 @@ func runIncidentDiagnoseWithStateWriter(ctx context.Context, w io.Writer, state 
 	if artifactErr != nil {
 		return artifactErr
 	}
+
 	analysis.Warnings = append(analysis.Warnings, artifactWarnings...)
 
 	if input.OpenPR {
@@ -114,6 +116,7 @@ func runIncidentDiagnoseWithStateWriter(ctx context.Context, w io.Writer, state 
 		if openErr != nil {
 			return openErr
 		}
+
 		if prURL != "" {
 			analysis.Warnings = append(analysis.Warnings, "GitHub PR created: "+prURL)
 		}
@@ -153,6 +156,7 @@ func incidentDiagnosisOutputFormat(input incidentDiagnoseCommandInput) (string, 
 	if err != nil {
 		return "", err
 	}
+
 	if input.ApplyFix && outputFormat != outputFormatText {
 		return "", errors.New("incident apply fix currently supports --output text only because the agent repair loop streams its own response")
 	}
@@ -164,6 +168,7 @@ func validateIncidentDiagnoseRun(input incidentDiagnoseCommandInput) error {
 	if input.OpenPR && !input.ApplyFix {
 		return errors.New("--incident-open-pr requires --incident-apply-fix so the PR is created only after a repair attempt; use --incident-pr-body for a diagnose-only PR template")
 	}
+
 	if input.OpenPR && len(input.ValidationCommands) == 0 {
 		return errors.New("--incident-open-pr requires at least one --incident-validation-command so the PR includes harness-captured validation evidence")
 	}
@@ -194,13 +199,16 @@ func runIncidentRepairAndValidation(
 		}
 
 		var changeWarnings []string
+
 		worktreeChanges, changeWarnings = incidentWorktreeChanges(ctx, cwd)
 		warnings = append(warnings, changeWarnings...)
+
 		if len(baselineChanges) > 0 {
 			filteredChanges := incidentNewWorktreeChanges(worktreeChanges, baselineChanges)
 			if len(filteredChanges) < len(worktreeChanges) {
 				warnings = append(warnings, "worktree had pre-existing changes before repair; code-change summary omits unchanged pre-existing status/path entries")
 			}
+
 			worktreeChanges = filteredChanges
 		}
 	}
@@ -222,6 +230,7 @@ func writeIncidentDiagnosisOutput(w io.Writer, outputFormat string, analysis inc
 		if marshalErr != nil {
 			return fmt.Errorf("incident diagnose: marshal JSON: %w", marshalErr)
 		}
+
 		_, err := fmt.Fprintln(w, string(data))
 		if err != nil {
 			return fmt.Errorf("incident diagnose: write output: %w", err)
@@ -263,6 +272,7 @@ func buildIncidentAnalysis(
 	if err != nil {
 		return incident.Analysis{}, fmt.Errorf("incident diagnose: analyze incident: %w", err)
 	}
+
 	analysis.Warnings = append(analysis.Warnings, warnings...)
 
 	return analysis, nil
@@ -273,6 +283,7 @@ func fetchIncidentContext(ctx context.Context, cwd string, input incidentDiagnos
 		input.FilePath = resolveWorkspacePath(cwd, input.FilePath)
 		return fetchIncidentFromFile(input)
 	}
+
 	if strings.TrimSpace(input.MCPManifestPath) != "" {
 		input.MCPManifestPath = resolveWorkspacePath(cwd, input.MCPManifestPath)
 	}
@@ -294,6 +305,7 @@ func fetchIncidentFromFile(input incidentDiagnoseCommandInput) (incidentFetchRes
 	}
 
 	source := incident.SourceFile
+
 	reference := input.Reference
 	if input.SentryIssue != "" {
 		source = incident.SourceSentry
@@ -310,10 +322,12 @@ func fetchIncidentFromFile(input incidentDiagnoseCommandInput) (incidentFetchRes
 
 func fetchSentryIncident(ctx context.Context, input incidentDiagnoseCommandInput, timeout time.Duration) (incidentFetchResult, error) {
 	orgFromRef, issueID := sentryReferenceParts(input.SentryIssue)
+
 	org := firstNonEmpty(input.SentryOrg, orgFromRef, os.Getenv("SENTRY_ORG"))
 	if strings.TrimSpace(org) == "" {
 		return incidentFetchResult{}, errors.New("incident sentry: --incident-sentry-org or SENTRY_ORG is required")
 	}
+
 	if strings.TrimSpace(issueID) == "" {
 		return incidentFetchResult{}, errors.New("incident sentry: issue reference is required")
 	}
@@ -330,9 +344,11 @@ func fetchSentryIncident(ctx context.Context, input incidentDiagnoseCommandInput
 	if lookupErr != nil {
 		return incidentFetchResult{}, lookupErr
 	}
+
 	if canonicalIssueID != "" {
 		issueID = canonicalIssueID
 	}
+
 	eventID := firstNonEmpty(input.SentryEventID, sentryEventIDFromReference(input.SentryIssue))
 
 	issueURL := sentryIssueEndpoint(baseURL, org, issueID)
@@ -347,6 +363,7 @@ func fetchSentryIncident(ctx context.Context, input incidentDiagnoseCommandInput
 	}
 
 	eventRaw, eventErr := sentryEventPayload(ctx, client, baseURL, org, issueID, eventID, token)
+
 	var warnings []string
 	if eventErr != nil {
 		warnings = append(warnings, eventErr.Error())
@@ -356,6 +373,7 @@ func fetchSentryIncident(ctx context.Context, input incidentDiagnoseCommandInput
 	if err != nil {
 		return incidentFetchResult{}, fmt.Errorf("incident sentry: parse issue: %w", err)
 	}
+
 	inc.Reference = firstNonEmpty(inc.Reference, issueID, input.SentryIssue)
 
 	return incidentFetchResult{Context: inc, Warnings: warnings}, nil
@@ -413,6 +431,7 @@ func sentryReferenceBaseURL(raw string) string {
 	if err != nil || parsed.Host == "" {
 		return ""
 	}
+
 	if parsed.Scheme == "" {
 		parsed.Scheme = "https"
 	}
@@ -440,6 +459,7 @@ func resolveSentryIssueReference(ctx context.Context, client *http.Client, baseU
 
 func resolveSentryIssueReferenceBySearch(ctx context.Context, client *http.Client, baseURL, org, issueID, token string) (canonicalIssueID string, issueRaw []byte, err error) {
 	endpoint := sentryIssuesSearchEndpoint(baseURL, org, issueID)
+
 	raw, err := sentryGET(ctx, client, endpoint, token)
 	if err != nil {
 		return "", nil, fmt.Errorf("incident sentry: resolve short issue id: %w", err)
@@ -449,6 +469,7 @@ func resolveSentryIssueReferenceBySearch(ctx context.Context, client *http.Clien
 	if err := json.Unmarshal(raw, &issues); err != nil {
 		return "", nil, fmt.Errorf("incident sentry: parse short issue id lookup: %w", err)
 	}
+
 	if len(issues) == 0 {
 		return "", nil, fmt.Errorf("incident sentry: resolve short issue id %q: no matching issues", incident.RedactIdentifier(issueID))
 	}
@@ -476,6 +497,7 @@ func sentryShortIDLookupResult(raw []byte, issueID string) (canonicalIssueID str
 	}
 
 	group := sentryLookupMap(result, "group", "issue")
+
 	canonicalID := firstNonEmpty(
 		sentryLookupString(result, "groupId", "groupID", "id"),
 		sentryLookupString(group, "id"),
@@ -495,9 +517,11 @@ func fetchMCPIncident(ctx context.Context, input incidentDiagnoseCommandInput, t
 	if strings.TrimSpace(input.MCPManifestPath) == "" {
 		return incidentFetchResult{}, errors.New("incident mcp: --incident-mcp-manifest is required")
 	}
+
 	if strings.TrimSpace(input.MCPServerName) == "" {
 		return incidentFetchResult{}, errors.New("incident mcp: --incident-mcp-server is required")
 	}
+
 	if strings.TrimSpace(input.MCPToolName) == "" {
 		return incidentFetchResult{}, errors.New("incident mcp: --incident-mcp-tool is required")
 	}
@@ -506,6 +530,7 @@ func fetchMCPIncident(ctx context.Context, input incidentDiagnoseCommandInput, t
 	if err != nil {
 		return incidentFetchResult{}, fmt.Errorf("incident mcp: %s", incident.RedactText(err.Error()))
 	}
+
 	validateErr := manifest.Validate()
 	if validateErr != nil {
 		return incidentFetchResult{}, fmt.Errorf("incident mcp: validate manifest: %s", incident.RedactText(validateErr.Error()))
@@ -520,23 +545,28 @@ func fetchMCPIncident(ctx context.Context, input incidentDiagnoseCommandInput, t
 	if err != nil {
 		return incidentFetchResult{}, err
 	}
+
 	if args == nil {
 		args = make(map[string]any)
 	}
+
 	if strings.TrimSpace(input.Reference) != "" {
 		args["reference"] = input.Reference
 	}
+
 	argSecrets := incident.SensitiveValues(input.MCPToolArgsJSON)
 
 	response, err := mcp.CallTool(ctx, server, input.MCPToolName, args, timeout)
 	if err != nil {
 		return incidentFetchResult{}, fmt.Errorf("incident mcp: %s", redactedIncidentTextWithSensitiveValues(err.Error(), argSecrets))
 	}
+
 	if message := incidentMCPToolResultError(response.Result); message != "" {
 		return incidentFetchResult{}, fmt.Errorf("incident mcp: tool returned error result: %s", redactedIncidentTextWithSensitiveValues(message, argSecrets))
 	}
 
 	payload := incidentPayloadFromMCPResult(response.Result, input.Reference)
+
 	inc, err := incident.ParseJSONIncident(payload, incident.SourceMCP, input.Reference)
 	if err != nil {
 		return incidentFetchResult{}, fmt.Errorf("incident mcp: parse tool result: %w", err)
@@ -556,11 +586,13 @@ func incidentMCPToolResultError(raw json.RawMessage) string {
 	}
 
 	messages := make([]string, 0)
+
 	for _, content := range mcpContentItems(envelope["content"]) {
 		if text := mcpResultErrorContentText(content); text != "" {
 			messages = append(messages, text)
 		}
 	}
+
 	if len(messages) == 0 {
 		return "MCP tool returned isError=true without a text error message"
 	}
@@ -596,6 +628,7 @@ func sentryGET(ctx context.Context, client *http.Client, endpoint, token string)
 	if err != nil {
 		return nil, fmt.Errorf("incident sentry: build request: %s", redactedIncidentError(err))
 	}
+
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Authorization", "Bearer "+token)
 
@@ -609,6 +642,7 @@ func sentryGET(ctx context.Context, client *http.Client, endpoint, token string)
 	if err != nil {
 		return nil, fmt.Errorf("incident sentry: read response: %s", redactedIncidentError(err))
 	}
+
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, fmt.Errorf("incident sentry: fetch %s: status %s: %s", incident.RedactIdentifier(endpoint), resp.Status, redactedSentryText(string(body), token))
 	}
@@ -634,6 +668,7 @@ func redactedSentryText(text, token string) string {
 
 func sentryEventPayload(ctx context.Context, client *http.Client, baseURL, org, issueID, eventID, token string) ([]byte, error) {
 	endpoint := sentryEventsEndpoint(baseURL, org, issueID, eventID)
+
 	raw, err := sentryGET(ctx, client, endpoint, token)
 	if err != nil {
 		return nil, fmt.Errorf("incident sentry: event details unavailable: %w", err)
@@ -652,6 +687,7 @@ func sentryEventPayload(ctx context.Context, client *http.Client, baseURL, org, 
 
 		return nil, fmt.Errorf("incident sentry: parse issue events list: %w", err)
 	}
+
 	if len(events) == 0 {
 		return nil, errors.New("incident sentry: issue has no events")
 	}
@@ -668,6 +704,7 @@ func sentryReferenceParts(raw string) (org, issueID string) {
 	parsed, err := url.Parse(raw)
 	if err == nil && parsed.Host != "" {
 		org = firstNonEmpty(org, sentryOrgFromHost(parsed.Host))
+
 		parts := splitPathSegments(parsed.Path)
 		for i, part := range parts {
 			switch part {
@@ -681,6 +718,7 @@ func sentryReferenceParts(raw string) (org, issueID string) {
 				}
 			}
 		}
+
 		if issueID != "" {
 			return org, issueID
 		}
@@ -731,6 +769,7 @@ func sentryEventIDFromReference(raw string) string {
 
 func splitPathSegments(path string) []string {
 	var out []string
+
 	for part := range strings.SplitSeq(path, "/") {
 		if part = strings.TrimSpace(part); part != "" {
 			out = append(out, part)
@@ -876,6 +915,7 @@ func incidentPayloadFromMCPJSONPayload(raw json.RawMessage, reference string, pa
 	if jsonObjectPayload(payload) {
 		return payload
 	}
+
 	if jsonArrayPayload(payload) {
 		return mcpArrayIncidentPayload(raw, reference, payload)
 	}
@@ -909,6 +949,7 @@ func incidentPayloadFromMCPTextValue(raw json.RawMessage, reference, text string
 	if jsonObjectPayload(json.RawMessage(text)) {
 		return []byte(text)
 	}
+
 	if jsonArrayPayload(json.RawMessage(text)) {
 		return mcpArrayIncidentPayload(raw, reference, json.RawMessage(text))
 	}
@@ -986,6 +1027,7 @@ func incidentRecentChanges(ctx context.Context, cwd string, inc incident.Context
 	queries := incidentHistoryQueries(inc)
 	seen := make(map[string]bool)
 	changes = make([]incident.Change, 0)
+
 	for _, query := range queries {
 		results := idx.Search(query, incidentHistorySearchLimit(query))
 		for i := range results {
@@ -998,7 +1040,9 @@ func incidentRecentChanges(ctx context.Context, cwd string, inc incident.Context
 			if seen[hash] {
 				continue
 			}
+
 			seen[hash] = true
+
 			changes = append(changes, incidentHistoryChange(result, query))
 			if len(changes) >= 5 {
 				return changes, nil
@@ -1011,6 +1055,7 @@ func incidentRecentChanges(ctx context.Context, cwd string, inc incident.Context
 
 func incidentHistoryChange(result githistory.Result, query string) incident.Change {
 	subject := incident.RedactText(result.Commit.Subject)
+
 	files := make([]string, 0, len(result.Commit.Files))
 	for _, file := range result.Commit.Files {
 		if file = incident.RedactIdentifier(file); strings.TrimSpace(file) != "" {
@@ -1056,9 +1101,11 @@ func incidentHistoryFileMatchesQuery(files []string, query string) bool {
 		if file == "" {
 			continue
 		}
+
 		if file == query || strings.HasSuffix(query, "/"+file) || strings.HasSuffix(file, "/"+query) {
 			return true
 		}
+
 		if !strings.Contains(query, "/") && filepath.Base(file) == query {
 			return true
 		}
@@ -1086,11 +1133,13 @@ func normalizeIncidentHistoryPath(path string) string {
 	path = strings.TrimPrefix(path, "file://")
 	path = strings.ReplaceAll(path, "\\", "/")
 	path = strings.TrimPrefix(path, "./")
+
 	return strings.Trim(path, "/")
 }
 
 func incidentWorktreeChanges(ctx context.Context, cwd string) (changes []incident.WorktreeChange, warnings []string) {
 	var stdout, stderr bytes.Buffer
+
 	cmd, invocation, err := attshell.CommandContext(ctx, attshell.CommandOptions{
 		Program: "git",
 		Args:    []string{"status", "--short"},
@@ -1105,6 +1154,7 @@ func incidentWorktreeChanges(ctx context.Context, cwd string) (changes []inciden
 	}
 
 	runErr := cmd.Run()
+
 	finishErr := invocation.Finish(attshell.FinishOptions{
 		Stdout:        incident.RedactText(stdout.String()),
 		Stderr:        incident.RedactText(stderr.String()),
@@ -1115,6 +1165,7 @@ func incidentWorktreeChanges(ctx context.Context, cwd string) (changes []inciden
 	if finishErr != nil {
 		return nil, []string{"worktree change summary unavailable: " + incident.RedactText(finishErr.Error())}
 	}
+
 	if runErr != nil {
 		return nil, []string{"worktree change summary unavailable: " + incident.RedactText(runErr.Error())}
 	}
@@ -1124,6 +1175,7 @@ func incidentWorktreeChanges(ctx context.Context, cwd string) (changes []inciden
 
 func parseIncidentWorktreeStatus(raw string) []incident.WorktreeChange {
 	var changes []incident.WorktreeChange
+
 	for line := range strings.Lines(raw) {
 		line = strings.TrimRight(line, "\r\n")
 		if strings.TrimSpace(line) == "" {
@@ -1178,6 +1230,7 @@ func incidentWorktreeStatusLine(line string) (status, path string) {
 	}
 
 	status = strings.TrimSpace(line[:2])
+
 	path = strings.TrimSpace(line[2:])
 	if after, ok := strings.CutPrefix(path, "-> "); ok {
 		path = after
@@ -1190,7 +1243,9 @@ func incidentWorktreeStatusLine(line string) (status, path string) {
 
 func incidentHistoryQueries(inc incident.Context) []string {
 	seen := make(map[string]bool)
+
 	var queries []string
+
 	for i := range inc.StackTrace {
 		frame := inc.StackTrace[i]
 		for _, value := range []string{frame.File, frame.AbsPath, frame.Function, frame.Module} {
@@ -1201,6 +1256,7 @@ func incidentHistoryQueries(inc incident.Context) []string {
 			}
 		}
 	}
+
 	for _, value := range []string{inc.ErrorType, inc.Message, inc.Service, inc.Release, inc.Commit} {
 		value = strings.TrimSpace(value)
 		if value != "" && !seen[value] {
@@ -1208,6 +1264,7 @@ func incidentHistoryQueries(inc incident.Context) []string {
 			queries = append(queries, value)
 		}
 	}
+
 	for i := range inc.Deployments {
 		for _, value := range []string{inc.Deployments[i].Version, inc.Deployments[i].Commit, inc.Deployments[i].Environment} {
 			value = strings.TrimSpace(value)
@@ -1251,9 +1308,11 @@ func runIncidentFixLoop(ctx context.Context, state appState, analysis incident.A
 	if state.registry == nil {
 		return errors.New("incident apply fix: LLM registry is required")
 	}
+
 	if state.agentRegistry == nil {
 		return errors.New("incident apply fix: agent registry is required")
 	}
+
 	if state.sessionStore == nil {
 		return errors.New("incident apply fix: session store is required")
 	}
@@ -1294,10 +1353,12 @@ func runIncidentFixLoop(ctx context.Context, state appState, analysis incident.A
 
 func runIncidentLocalCommand(ctx context.Context, cwd, command string, timeout time.Duration, inc incident.Context) incident.CommandResult {
 	started := time.Now().UTC()
+
 	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	stdout, stderr, outputLimit := incidentCommandOutputBuffers(defaultIncidentOutputBytes)
+
 	cmd, invocation, err := attshell.CommandContext(runCtx, attshell.CommandOptions{
 		Program:      "bash",
 		Args:         []string{"--noprofile", "--norc", "-lc", command},
@@ -1337,6 +1398,7 @@ func runIncidentLocalCommand(ctx context.Context, cwd, command string, timeout t
 
 	status := incidentCommandStatusPassed
 	errText := ""
+
 	if err := incidentLocalCommandError(runCtx, timeout, runErr, finishErr); err != nil {
 		status = incidentCommandStatusFailed
 		errText = err.Error()
@@ -1421,6 +1483,7 @@ func (b *incidentCommandOutputBuffer) Write(p []byte) (int, error) {
 		_, _ = b.buffer.Write(p[:writeBytes])
 		b.limiter.remaining -= writeBytes
 	}
+
 	if writeBytes < int64(len(p)) {
 		b.limiter.truncated = true
 	}
@@ -1449,16 +1512,20 @@ func (l *incidentCommandOutputLimiter) truncatedOutput() bool {
 
 func writeIncidentArtifacts(cwd string, analysis incident.Analysis, input incidentDiagnoseCommandInput) ([]string, error) {
 	var warnings []string
+
 	if strings.TrimSpace(input.ReportPath) != "" {
 		if err := writeIncidentFile(cwd, input.ReportPath, incident.RenderMarkdown(analysis)); err != nil {
 			return nil, err
 		}
+
 		warnings = appendAttelerArtifactPrivacyWarning(warnings, input.ReportPath)
 	}
+
 	if strings.TrimSpace(input.PRBodyPath) != "" {
 		if err := writeIncidentFile(cwd, input.PRBodyPath, incident.RenderMarkdown(analysis)); err != nil {
 			return nil, err
 		}
+
 		warnings = appendAttelerArtifactPrivacyWarning(warnings, input.PRBodyPath)
 	}
 
@@ -1482,6 +1549,7 @@ func writeIncidentFile(cwd, path, content string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return fmt.Errorf("incident artifact: create dir %s: %s", incident.RedactIdentifier(filepath.Dir(path)), redactedIncidentError(err))
 	}
+
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		return fmt.Errorf("incident artifact: write %s: %s", incident.RedactIdentifier(path), redactedIncidentError(err))
 	}
@@ -1491,20 +1559,24 @@ func writeIncidentFile(cwd, path, content string) error {
 
 func resolveIncidentArtifactPath(cwd, path string) (string, error) {
 	resolved := resolveWorkspacePath(cwd, strings.TrimSpace(path))
+
 	absCWD, cwdErr := filepath.Abs(cwd)
 	if cwdErr != nil {
 		return "", fmt.Errorf("incident artifact: resolve workspace: %s", redactedIncidentError(cwdErr))
 	}
+
 	absPath, pathErr := filepath.Abs(resolved)
 	if pathErr != nil {
 		return "", fmt.Errorf("incident artifact: resolve path %s: %s", incident.RedactIdentifier(path), redactedIncidentError(pathErr))
 	}
 
 	absCWD = filepath.Clean(absCWD)
+
 	absPath = filepath.Clean(absPath)
 	if absPath != absCWD && !strings.HasPrefix(absPath, absCWD+string(os.PathSeparator)) {
 		return "", fmt.Errorf("incident artifact: path %s is outside workspace %s", incident.RedactIdentifier(absPath), incident.RedactIdentifier(absCWD))
 	}
+
 	if err := rejectIncidentArtifactSymlinks(absCWD, absPath); err != nil {
 		return "", err
 	}
@@ -1519,19 +1591,23 @@ func rejectIncidentArtifactSymlinks(absCWD, absPath string) error {
 	}
 
 	current := absCWD
+
 	for part := range strings.SplitSeq(rel, string(os.PathSeparator)) {
 		if part == "" || part == "." {
 			continue
 		}
 
 		current = filepath.Join(current, part)
+
 		info, statErr := os.Lstat(current)
 		if errors.Is(statErr, os.ErrNotExist) {
 			return nil
 		}
+
 		if statErr != nil {
 			return fmt.Errorf("incident artifact: inspect path %s: %s", incident.RedactIdentifier(current), redactedIncidentError(statErr))
 		}
+
 		if info.Mode()&os.ModeSymlink != 0 {
 			return fmt.Errorf("incident artifact: path %s must not traverse symlink %s", incident.RedactIdentifier(absPath), incident.RedactIdentifier(current))
 		}
@@ -1565,6 +1641,7 @@ func openIncidentPR(ctx context.Context, cwd string, analysis incident.Analysis,
 	if len(analysis.Validation) == 0 {
 		return "", errors.New("incident open pr: validation was not captured; provide --incident-validation-command before opening a PR or use --incident-pr-body to write a report template")
 	}
+
 	if failed := incidentFailedValidationCommands(analysis.Validation); len(failed) > 0 {
 		return "", fmt.Errorf("incident open pr: validation failed for %s; fix the failure before opening a PR or use --incident-pr-body to write a report template", strings.Join(failed, ", "))
 	}
@@ -1583,6 +1660,7 @@ func openIncidentPR(ctx context.Context, cwd string, analysis incident.Analysis,
 	}
 
 	var stdout, stderr bytes.Buffer
+
 	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
@@ -1629,12 +1707,15 @@ func openIncidentPR(ctx context.Context, cwd string, analysis incident.Analysis,
 		OutputCapture: attshell.OutputCaptured,
 		OutputNote:    "incident PR command output redacted before audit capture",
 	})
+
 	if runCtx.Err() != nil {
 		return "", fmt.Errorf("incident open pr: timed out after %s: %w", timeout, runCtx.Err())
 	}
+
 	if finishErr != nil {
 		return "", fmt.Errorf("incident open pr: audit: %w", finishErr)
 	}
+
 	if runErr != nil {
 		return "", fmt.Errorf("incident open pr: %w: %s", runErr, stderrText)
 	}
@@ -1657,6 +1738,7 @@ func incidentCreatedPRURL(outputs ...string) string {
 
 func incidentFailedValidationCommands(results []incident.CommandResult) []string {
 	failed := make([]string, 0)
+
 	for i := range results {
 		if strings.EqualFold(strings.TrimSpace(results[i].Status), incidentCommandStatusPassed) {
 			continue
@@ -1666,6 +1748,7 @@ func incidentFailedValidationCommands(results []incident.CommandResult) []string
 		if strings.TrimSpace(command) == "" {
 			command = "validation command"
 		}
+
 		failed = append(failed, command)
 	}
 
@@ -1714,6 +1797,7 @@ func safeIncidentFilename(reference string) string {
 	if filename == "" {
 		return incidentUnknownReference
 	}
+
 	if len(filename) > maxIncidentFilenameLength {
 		filename = strings.Trim(filename[:maxIncidentFilenameLength], ".-_")
 		if filename == "" {

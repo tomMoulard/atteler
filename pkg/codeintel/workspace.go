@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Adapter parsing keeps compact scanner branches.
 package codeintel
 
 import (
@@ -90,12 +89,15 @@ func (idxr *WorkspaceIndexer) indexDir(root string, req workspaceIndexRequest) (
 	if idxr == nil {
 		idxr = NewWorkspaceIndexer(WorkspaceIndexOptions{})
 	}
+
 	if idxr.goIndexer == nil {
 		idxr.goIndexer = NewIndexer()
 	}
+
 	if idxr.goLoader == nil {
 		idxr.goLoader = loadGoWorkspaceIndex
 	}
+
 	if len(idxr.adapters) == 0 {
 		idxr.adapters = defaultLanguageAdapters()
 	}
@@ -104,19 +106,23 @@ func (idxr *WorkspaceIndexer) indexDir(root string, req workspaceIndexRequest) (
 	if err != nil {
 		return Index{}, err
 	}
+
 	optsKey := workspaceOptionsKey(idxr.options)
 
 	persisted, persistedOK, err := idxr.readSnapshot()
 	if err != nil {
 		return Index{}, err
 	}
+
 	if ctxErr := contextError(req.ctx); ctxErr != nil {
 		return Index{}, ctxErr
 	}
+
 	if persistedOK && persisted.Root != root {
 		persisted = persistedWorkspaceIndex{}
 		persistedOK = false
 	}
+
 	if persistedOK && persistedIndexMatches(persisted, root, optsKey, fingerprint) {
 		index := restoreIndex(persisted.Index)
 		index.Stats = IndexStats{CacheHit: true, FilesScanned: index.Stats.FilesScanned, FilesReused: index.Stats.FilesScanned}
@@ -126,6 +132,7 @@ func (idxr *WorkspaceIndexer) indexDir(root string, req workspaceIndexRequest) (
 	}
 
 	reused, deleted := fileChangeCountsFromSnapshot(persisted, persistedOK, fingerprints)
+
 	index, fileModels, err := idxr.indexWorkspace(root, fingerprints, persisted, persistedOK, req)
 	if err != nil {
 		return Index{}, err
@@ -137,6 +144,7 @@ func (idxr *WorkspaceIndexer) indexDir(root string, req workspaceIndexRequest) (
 	if ctxErr := contextError(req.ctx); ctxErr != nil {
 		return Index{}, ctxErr
 	}
+
 	snapshot := newPersistedWorkspaceIndex(root, optsKey, fingerprint, fingerprints, fileModels, index)
 	if err := idxr.writeSnapshot(snapshot); err != nil {
 		return Index{}, err
@@ -155,10 +163,12 @@ func workspaceFingerprints(
 	}
 
 	cleanRoot = cleanPath(root)
+
 	paths, err = workspaceFilePaths(cleanRoot, extensions)
 	if err != nil {
 		return "", nil, nil, "", err
 	}
+
 	if ctxErr := contextError(ctx); ctxErr != nil {
 		return "", nil, nil, "", ctxErr
 	}
@@ -167,6 +177,7 @@ func workspaceFingerprints(
 	if err != nil {
 		return "", nil, nil, "", err
 	}
+
 	if ctxErr := contextError(ctx); ctxErr != nil {
 		return "", nil, nil, "", ctxErr
 	}
@@ -184,6 +195,7 @@ func (idxr *WorkspaceIndexer) readSnapshot() (persistedWorkspaceIndex, bool, err
 		if err != nil {
 			return persistedWorkspaceIndex{}, false, err
 		}
+
 		if ok {
 			idxr.storeMemorySnapshot(snapshot)
 
@@ -234,9 +246,11 @@ func (idxr *WorkspaceIndexer) indexWorkspace(
 	if err != nil {
 		return Index{}, nil, err
 	}
+
 	if goIndex.Graph == nil {
 		goIndex.Graph = codegraph.NewEvidence()
 	}
+
 	if len(goIndex.Model.Files) == 0 && len(goIndex.FileDetails) > 0 {
 		goIndex.Model = modelFromGoIndex(goIndex)
 	}
@@ -245,6 +259,7 @@ func (idxr *WorkspaceIndexer) indexWorkspace(
 	if err != nil {
 		return Index{}, nil, err
 	}
+
 	goIndex.Model = mergeModels(goIndex.Model, adapterModel)
 
 	return goIndex, fileModels, nil
@@ -268,6 +283,7 @@ func loadGoWorkspaceIndex(idxr *Indexer, root string, opts IndexOptions, req wor
 	if idxr == nil {
 		idxr = NewIndexer()
 	}
+
 	if req.ctx == nil {
 		return idxr.IndexDirWithOptions(root, opts)
 	}
@@ -281,10 +297,12 @@ func workspaceOptionsKey(options WorkspaceIndexOptions) string {
 
 func workspaceFilePaths(root string, extensions map[string]struct{}) ([]string, error) {
 	var files []string
+
 	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
+
 		if entry.IsDir() {
 			if path != root && skipDir(entry.Name()) {
 				return filepath.SkipDir
@@ -292,9 +310,11 @@ func workspaceFilePaths(root string, extensions map[string]struct{}) ([]string, 
 
 			return nil
 		}
+
 		if !entry.Type().IsRegular() {
 			return nil
 		}
+
 		if supportedWorkspaceFile(entry.Name(), extensions) {
 			files = append(files, cleanPath(path))
 		}
@@ -324,14 +344,17 @@ func goFingerprintsUnchanged(previous, current map[string]fileFingerprint) bool 
 		if !isGoFile(path) {
 			continue
 		}
+
 		if previousFingerprint, ok := previous[path]; !ok || !sameFileFingerprint(previousFingerprint, fingerprint) {
 			return false
 		}
 	}
+
 	for path := range previous {
 		if !isGoFile(path) {
 			continue
 		}
+
 		if _, ok := current[path]; !ok {
 			return false
 		}
@@ -361,10 +384,13 @@ func graphWithoutPersistedFileModels(snapshot persistedIndex, fileModels map[str
 		if _, stale := staleNodes[node.ID]; stale {
 			continue
 		}
+
 		graph.AddNode(node)
 	}
+
 	for i := range snapshot.GraphRelationships {
 		relationship := snapshot.GraphRelationships[i]
+
 		key := graphRelationshipKey{
 			from: string(relationship.From),
 			to:   string(relationship.To),
@@ -373,12 +399,15 @@ func graphWithoutPersistedFileModels(snapshot persistedIndex, fileModels map[str
 		if _, stale := staleRelationships[key]; stale {
 			continue
 		}
+
 		if _, stale := staleNodes[relationship.From]; stale {
 			continue
 		}
+
 		if _, stale := staleNodes[relationship.To]; stale {
 			continue
 		}
+
 		graph.AddRelationship(relationship)
 	}
 
@@ -394,29 +423,37 @@ type graphRelationshipKey struct {
 func persistedFileModelGraphItems(fileModels map[string]persistedFileModel) (nodes map[codegraph.NodeID]struct{}, relationships map[graphRelationshipKey]struct{}) {
 	nodes = make(map[codegraph.NodeID]struct{})
 	relationships = make(map[graphRelationshipKey]struct{})
+
 	for path := range fileModels {
 		fileModel := fileModels[path]
+
 		model := fileModel.Model
 		for i := range model.Files {
 			nodes[codegraph.NodeID(model.Files[i].ID)] = struct{}{}
 		}
+
 		for i := range model.Symbols {
 			nodes[codegraph.NodeID(model.Symbols[i].ID)] = struct{}{}
 		}
+
 		for i := range model.Definitions {
 			nodes[codegraph.NodeID(model.Definitions[i].ID)] = struct{}{}
 		}
+
 		for i := range model.References {
 			nodes[codegraph.NodeID(model.References[i].ID)] = struct{}{}
 		}
+
 		for i := range model.Relationships {
 			relationship := model.Relationships[i]
 			if adapterOwnedGraphID(relationship.FromID, fileModel.Language) {
 				nodes[codegraph.NodeID(relationship.FromID)] = struct{}{}
 			}
+
 			if adapterOwnedGraphID(relationship.ToID, fileModel.Language) {
 				nodes[codegraph.NodeID(relationship.ToID)] = struct{}{}
 			}
+
 			relationships[graphRelationshipKey{
 				from: relationship.FromID,
 				to:   relationship.ToID,
@@ -440,6 +477,7 @@ func adapterOwnedGraphID(id, language string) bool {
 
 func (idxr *WorkspaceIndexer) supportedExtensions() map[string]struct{} {
 	extensions := map[string]struct{}{".go": {}}
+
 	for _, adapter := range idxr.adapters {
 		for _, ext := range adapter.Extensions() {
 			extensions[strings.ToLower(ext)] = struct{}{}
@@ -456,16 +494,22 @@ func (idxr *WorkspaceIndexer) indexAdapterFiles(
 	graph *codegraph.EvidenceGraph,
 ) (Model, map[string]persistedFileModel, error) {
 	var model Model
+
 	fileModels := make(map[string]persistedFileModel)
+
 	for _, adapter := range idxr.adapters {
 		files := adapterFilesForExtensions(fingerprints, adapter.Extensions())
+
 		adapterModel, adapterFileModels, err := adapter.IndexFiles(ctx, files, previous, graph)
 		if err != nil {
 			return Model{}, nil, fmt.Errorf("index %s files: %w", adapter.Language(), err)
 		}
+
 		model = mergeModels(model, adapterModel)
+
 		maps.Copy(fileModels, adapterFileModels)
 	}
+
 	model.sort()
 
 	return model, fileModels, nil
@@ -483,6 +527,7 @@ func adapterFilesForExtensions(fingerprints map[string]fileFingerprint, extensio
 			paths = append(paths, path)
 		}
 	}
+
 	sort.Strings(paths)
 
 	files := make([]adapterFile, 0, len(paths))
@@ -508,6 +553,7 @@ func (adapter pythonAdapter) IndexFiles(
 	graph *codegraph.EvidenceGraph,
 ) (Model, map[string]persistedFileModel, error) {
 	var model Model
+
 	fileModels := make(map[string]persistedFileModel, len(files))
 	for _, file := range files {
 		if err := contextError(ctx); err != nil {
@@ -517,6 +563,7 @@ func (adapter pythonAdapter) IndexFiles(
 		fileModel, reused := adapter.reusedFileModel(file, previous, graph)
 		if !reused {
 			var err error
+
 			fileModel, err = indexPythonFile(file.Path, file.Fingerprint, graph)
 			if err != nil {
 				return Model{}, nil, err
@@ -530,6 +577,7 @@ func (adapter pythonAdapter) IndexFiles(
 			Model:       cloneModel(fileModel),
 		}
 	}
+
 	model.sort()
 
 	return model, fileModels, nil
@@ -556,6 +604,7 @@ func indexPythonFile(path string, fingerprint fileFingerprint, graph *codegraph.
 	if err != nil {
 		return Model{}, fmt.Errorf("open python source %s: %w", path, err)
 	}
+
 	defer func() { _ = file.Close() }()
 
 	fileID := string(fileNodeID(path))
@@ -564,6 +613,7 @@ func indexPythonFile(path string, fingerprint fileFingerprint, graph *codegraph.
 		Range:      SourceRange{File: path, StartLine: 1, StartColumn: 1},
 		Confidence: "medium",
 	}
+
 	model := Model{Files: []CodeFile{{
 		ID:          fileID,
 		Path:        path,
@@ -578,29 +628,36 @@ func indexPythonFile(path string, fingerprint fileFingerprint, graph *codegraph.
 	}
 
 	scanner := bufio.NewScanner(file)
+
 	lineNumber := 0
 	for scanner.Scan() {
 		lineNumber++
+
 		line := scanner.Text()
 		if diagnostic := pythonParseDiagnostic(path, line, lineNumber); diagnostic.ID != "" {
 			model.Diagnostics = append(model.Diagnostics, diagnostic)
 			continue
 		}
+
 		if match := pythonClassPattern.FindStringSubmatch(line); match != nil {
 			addPythonDefinition(&model, graph, path, fileID, match[1], "class", line, lineNumber)
 			continue
 		}
+
 		if match := pythonFuncPattern.FindStringSubmatch(line); match != nil {
 			addPythonDefinition(&model, graph, path, fileID, match[1], "function", line, lineNumber)
 			continue
 		}
+
 		for _, module := range pythonImportModules(line) {
 			addPythonImport(&model, graph, path, fileID, module, line, lineNumber)
 		}
 	}
+
 	if err := scanner.Err(); err != nil {
 		return Model{}, fmt.Errorf("scan python source %s: %w", path, err)
 	}
+
 	model.Files[0].Range = SourceRange{File: path, StartLine: 1, StartColumn: 1, EndLine: max(lineNumber, 1), EndColumn: 1}
 	model.sort()
 
@@ -619,6 +676,7 @@ func pythonImportModules(line string) []string {
 
 	spec := strings.Split(match[1], "#")[0]
 	parts := strings.Split(spec, ",")
+
 	modules := make([]string, 0, len(parts))
 	for _, part := range parts {
 		part = strings.TrimSpace(part)
@@ -627,6 +685,7 @@ func pythonImportModules(line string) []string {
 		}
 
 		module, _, _ := strings.Cut(part, " as ")
+
 		module = strings.TrimSpace(module)
 		if pythonModuleNamePattern.MatchString(module) {
 			modules = append(modules, module)
@@ -643,6 +702,7 @@ func pythonParseDiagnostic(path, line string, lineNumber int) CodeDiagnostic {
 	}
 
 	var message string
+
 	switch {
 	case strings.HasPrefix(trimmed, "def ") && !pythonFuncPattern.MatchString(line):
 		message = "unable to parse Python function definition"
@@ -653,6 +713,7 @@ func pythonParseDiagnostic(path, line string, lineNumber int) CodeDiagnostic {
 	}
 
 	rangeInfo := SourceRange{File: path, StartLine: lineNumber, StartColumn: 1, EndLine: lineNumber, EndColumn: len(line) + 1}
+
 	return CodeDiagnostic{
 		ID:       diagnosticID(LanguagePython, "parse", fmt.Sprintf("%s:%d", path, lineNumber), message),
 		Language: LanguagePython,
@@ -689,6 +750,7 @@ func addPythonDefinition(model *Model, graph *codegraph.EvidenceGraph, path, fil
 		Range:        rangeInfo,
 		Provenance:   provenance,
 	})
+
 	model.Relationships = append(model.Relationships, CodeRelationship{
 		FromID:     fileID,
 		ToID:       id,
@@ -728,6 +790,7 @@ func addPythonImport(model *Model, graph *codegraph.EvidenceGraph, path, fileID,
 		Range:      rangeInfo,
 		Provenance: provenance,
 	})
+
 	model.Relationships = append(model.Relationships, CodeRelationship{
 		FromID:     fileID,
 		ToID:       id,
@@ -774,6 +837,7 @@ func fileChangeCountsFromSnapshot(snapshot persistedWorkspaceIndex, ok bool, cur
 			reused++
 		}
 	}
+
 	for path := range snapshot.Fingerprints {
 		if _, ok := current[path]; !ok {
 			deleted++
@@ -789,26 +853,33 @@ func addModelToGraph(model Model, graph *codegraph.EvidenceGraph) {
 	}
 
 	added := make(map[codegraph.NodeID]struct{})
+
 	for i := range model.Files {
 		file := model.Files[i]
 		addModelGraphNode(graph, added, codegraph.Node{ID: codegraph.NodeID(file.ID), Kind: "file", Name: filepath.ToSlash(file.Path)})
 	}
+
 	for i := range model.Definitions {
 		definition := model.Definitions[i]
 		addModelGraphNode(graph, added, codegraph.Node{ID: codegraph.NodeID(definition.ID), Kind: "declaration", Name: definition.Name})
 	}
+
 	for i := range model.Symbols {
 		symbol := model.Symbols[i]
 		addModelGraphNode(graph, added, codegraph.Node{ID: codegraph.NodeID(symbol.ID), Kind: "symbol", Name: symbol.Name})
 	}
+
 	for i := range model.References {
 		reference := model.References[i]
+
 		kind := "reference"
 		if reference.Kind == "import" {
 			kind = "import"
 		}
+
 		addModelGraphNode(graph, added, codegraph.Node{ID: codegraph.NodeID(reference.ID), Kind: kind, Name: reference.Name})
 	}
+
 	for i := range model.Relationships {
 		relationship := model.Relationships[i]
 		graph.AddRelationship(codegraph.Relationship{
@@ -824,6 +895,7 @@ func addModelGraphNode(graph *codegraph.EvidenceGraph, added map[codegraph.NodeI
 	if node.ID == "" {
 		return
 	}
+
 	if _, ok := added[node.ID]; ok {
 		return
 	}

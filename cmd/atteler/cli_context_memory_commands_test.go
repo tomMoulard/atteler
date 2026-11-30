@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Tests keep setup, action, and assertions close together.
 package main
 
 import (
@@ -380,6 +379,7 @@ func TestBuildMemoryStore_DefaultRepoScopeDoesNotIndexAllSessions(t *testing.T) 
 	results, err := mem.Search("oauth", 10)
 	require.NoError(t, err)
 	require.Len(t, results, 2)
+
 	for _, result := range results {
 		assert.NotEqual(t, "session/other/message/0", result.Document.ID)
 	}
@@ -486,10 +486,12 @@ func TestBuildMemoryStore_RepoScopePersistsInferredRepoForLegacySession(t *testi
 	mem, err := buildMemoryStore(t.Context(), store, cliOptions{memoryRepoPath: dir, memorySearch: "oauth"})
 	require.NoError(t, err)
 	require.Len(t, mem.Documents, 2)
+
 	for _, doc := range mem.Documents {
 		require.NotNil(t, doc.Provenance)
 		assert.Equal(t, cleanMemoryPath(dir), cleanMemoryPath(doc.Provenance.RepoPath))
 	}
+
 	require.NoError(t, mem.Save(storePath))
 
 	reloaded, err := buildMemoryStore(t.Context(), session.NewStore(filepath.Join(t.TempDir(), "missing-sessions")), cliOptions{
@@ -556,6 +558,7 @@ func TestBuildMemoryStore_EmptyStorePathDoesNotImplicitlyIndexSessions(t *testin
 	dir := t.TempDir()
 	storePath := filepath.Join(dir, "memory.json")
 	require.NoError(t, os.WriteFile(storePath, []byte(" \n"), 0o600))
+
 	store := session.NewStore(filepath.Join(dir, "sessions"))
 	saved := session.New("gpt-test", []llm.Message{{Role: llm.RoleUser, Content: "OAuth saved session note"}})
 	saved.ID = "saved-session"
@@ -776,9 +779,11 @@ func TestBuildMemoryStore_ExplicitSessionTagAgentAndGlobalScopes(t *testing.T) {
 			mem, err := buildMemoryStore(t.Context(), store, tc.opts)
 			require.NoError(t, err)
 			assert.Equal(t, tc.wantScope, mem.Corpus.Scope)
+
 			if tc.wantScope == memory.ScopeGlobal {
 				assert.True(t, mem.Corpus.Global)
 			}
+
 			assert.ElementsMatch(t, tc.wantIDs, mem.Corpus.SessionIDs)
 		})
 	}
@@ -885,6 +890,7 @@ func TestBuildMemoryStore_DateRangeScopeFiltersSessions(t *testing.T) {
 
 	oldTime := time.Date(2026, 5, 1, 9, 0, 0, 0, time.UTC)
 	recentTime := time.Date(2026, 5, 10, 9, 0, 0, 0, time.UTC)
+
 	writeMemorySessionFixture(t, store, session.Session{
 		ID:        "old-session",
 		CreatedAt: oldTime,
@@ -1728,6 +1734,7 @@ func TestRunMemoryCommandListCorpusWithScopeDoesNotLoadSessions(t *testing.T) {
 
 	store := session.NewStore(filepath.Join(dir, "sessions"))
 	require.NoError(t, os.MkdirAll(store.Dir(), 0o750))
+
 	malformed, err := json.Marshal(map[string]any{
 		"id":            "malformed-local",
 		"created_at":    time.Now().UTC(),
@@ -1822,10 +1829,12 @@ func TestRunMemoryCommandIndexOnlyWithScopeDoesNotLoadSessions(t *testing.T) {
 	dir := t.TempDir()
 	notePath := filepath.Join(dir, "note.txt")
 	storePath := filepath.Join(dir, "memory.json")
+
 	require.NoError(t, os.WriteFile(notePath, []byte("OAuth callback notes\n"), 0o600))
 
 	store := session.NewStore(filepath.Join(dir, "sessions"))
 	require.NoError(t, os.MkdirAll(store.Dir(), 0o750))
+
 	malformed, err := json.Marshal(map[string]any{
 		"id":            "malformed-local",
 		"created_at":    time.Now().UTC(),
@@ -1860,6 +1869,7 @@ func TestRunMemoryCommandIndexOnlyReportsNewIndexCount(t *testing.T) {
 	existingPath := filepath.Join(dir, "existing.txt")
 	notePath := filepath.Join(dir, "note.txt")
 	storePath := filepath.Join(dir, "memory.json")
+
 	require.NoError(t, os.WriteFile(existingPath, []byte("Existing OAuth callback notes\n"), 0o600))
 	require.NoError(t, os.WriteFile(notePath, []byte("New OAuth callback notes\n"), 0o600))
 
@@ -1890,6 +1900,7 @@ func TestRunMemoryCommandSearchIncludesExplicitIndexFilesWithStore(t *testing.T)
 	externalDir := t.TempDir()
 	notePath := filepath.Join(externalDir, "note.txt")
 	storePath := filepath.Join(repoDir, "memory.json")
+
 	require.NoError(t, os.WriteFile(notePath, []byte("External OAuth callback notes\n"), 0o600))
 
 	otherRepo := filepath.Join(t.TempDir(), "other-repo")
@@ -1961,6 +1972,7 @@ func TestRedactMemoryCommandErrorPreservesCause(t *testing.T) {
 	t.Parallel()
 
 	const secret = "ACME-12345"
+
 	cause := errors.New("failed for " + secret)
 	redactor, err := memory.NewRedactor(`ACME-[0-9]+`)
 	require.NoError(t, err)
@@ -2469,10 +2481,13 @@ func captureMemoryStdout(t *testing.T, fn func() error) string {
 	oldStdout := os.Stdout
 	reader, writer, err := os.Pipe()
 	require.NoError(t, err)
+
 	os.Stdout = writer
 
 	runErr := fn()
+
 	require.NoError(t, writer.Close())
+
 	os.Stdout = oldStdout
 
 	out, readErr := io.ReadAll(reader)
@@ -2522,12 +2537,14 @@ func newAgentMemoryEmbeddingTestServer() *httptest.Server {
 		}
 
 		text := strings.ToLower(fmt.Sprint(req.Input))
+
 		embedding := []float64{0, 1}
 		if strings.Contains(text, "semantic") || strings.Contains(text, "retrieval") || strings.Contains(text, "rag") {
 			embedding = []float64{1, 0}
 		}
 
 		w.Header().Set("Content-Type", "application/json")
+
 		if err := json.NewEncoder(w).Encode(map[string]any{
 			"embeddings": [][]float64{embedding},
 		}); err != nil {

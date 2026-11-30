@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // LSP fake-server tests use compact protocol switch branches.
 package lsp
 
 import (
@@ -192,6 +191,7 @@ func TestPackageConvenienceFunctionsReuseDefaultPool(t *testing.T) {
 
 	file := writeTempSource(t, "package main\nfunc main() {}\n")
 	launchFile := t.TempDir() + "/launches.log"
+
 	var authorizations atomic.Int32
 
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -243,6 +243,7 @@ func TestServerPool_ReusesServerAfterRequestContextCanceled(t *testing.T) {
 
 	secondCtx, secondCancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer secondCancel()
+
 	_, err = pool.DocumentSymbols(secondCtx, opts)
 	require.NoError(t, err)
 
@@ -307,6 +308,7 @@ func TestServerPool_StartAndHealthLifecycle(t *testing.T) {
 
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.WithoutCancel(t.Context()), 5*time.Second)
 	defer shutdownCancel()
+
 	require.NoError(t, pool.Shutdown(shutdownCtx))
 
 	healthy, err = pool.Healthy(opts)
@@ -316,10 +318,13 @@ func TestServerPool_StartAndHealthLifecycle(t *testing.T) {
 
 func TestServerPool_TimesOutAndDropsHungServer(t *testing.T) {
 	t.Parallel()
+
 	pool := NewServerPool(PoolOptions{RequestTimeout: 50 * time.Millisecond, ShutdownTimeout: time.Second})
+
 	t.Cleanup(func() {
 		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), 5*time.Second)
 		defer cancel()
+
 		require.NoError(t, pool.Shutdown(shutdownCtx))
 	})
 	file := writeTempSource(t, "package main\nfunc main() {}\n")
@@ -341,6 +346,7 @@ func TestServerPool_TimesOutAndDropsHungServer(t *testing.T) {
 
 func TestServerPool_StartTimeoutKillsUninitializedServer(t *testing.T) {
 	t.Parallel()
+
 	pool := NewServerPool(PoolOptions{StartTimeout: time.Second, ShutdownTimeout: time.Second})
 	file := writeTempSource(t, "package main\nfunc main() {}\n")
 	launchFile := t.TempDir() + "/launches.log"
@@ -383,6 +389,7 @@ func TestServerPool_CapturesAndRedactsServerStderr(t *testing.T) {
 
 	require.Eventually(t, func() bool {
 		logs := pool.ServerLogs()
+
 		return len(logs) == 1 &&
 			strings.Contains(logs[0].Stderr, "server diagnostic") &&
 			strings.Contains(logs[0].Stderr, "token=[REDACTED]") &&
@@ -411,6 +418,7 @@ func TestServerPool_CapturesAndRedactsServerStdoutNoise(t *testing.T) {
 
 	require.Eventually(t, func() bool {
 		logs := pool.ServerLogs()
+
 		return len(logs) == 1 &&
 			strings.Contains(logs[0].Stdout, "token=[REDACTED]") &&
 			!strings.Contains(logs[0].Stdout, "topsecret")
@@ -458,6 +466,7 @@ func TestServerPool_UnsupportedDocumentSymbolsTypedError(t *testing.T) {
 	})
 
 	require.Error(t, err)
+
 	var unsupported *UnsupportedCapabilityError
 	require.ErrorAs(t, err, &unsupported)
 	assert.Equal(t, documentSymbolCapability, unsupported.Method)
@@ -478,6 +487,7 @@ func TestServerPool_UnsupportedWorkspaceSymbolsTypedError(t *testing.T) {
 	}, "answer")
 
 	require.Error(t, err)
+
 	var unsupported *UnsupportedCapabilityError
 	require.ErrorAs(t, err, &unsupported)
 	assert.Equal(t, workspaceSymbolCapability, unsupported.Method)
@@ -485,6 +495,7 @@ func TestServerPool_UnsupportedWorkspaceSymbolsTypedError(t *testing.T) {
 
 func TestServerPool_GracefulShutdownClosesDocumentsAndExits(t *testing.T) {
 	t.Parallel()
+
 	pool := NewServerPool(PoolOptions{ShutdownTimeout: 5 * time.Second})
 	file := writeTempSource(t, "package main\nfunc main() {}\n")
 	eventsFile := t.TempDir() + "/events.log"
@@ -502,6 +513,7 @@ func TestServerPool_GracefulShutdownClosesDocumentsAndExits(t *testing.T) {
 
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.WithoutCancel(t.Context()), 5*time.Second)
 	defer shutdownCancel()
+
 	require.NoError(t, pool.Shutdown(shutdownCtx))
 
 	events := readFakeEvents(t, eventsFile)
@@ -537,6 +549,7 @@ func TestServerPool_DidChangeInvalidatesDocumentSymbolCache(t *testing.T) {
 	assert.Equal(t, "main", symbols[0].Name)
 
 	require.NoError(t, os.WriteFile(file, []byte("package main\nfunc changed() {}\n"), 0o600))
+
 	symbols, err = pool.DocumentSymbols(ctx, opts)
 	require.NoError(t, err)
 	require.Len(t, symbols, 1)
@@ -569,6 +582,7 @@ func TestServerPool_IncrementalDidChangeUsesWholeDocumentRange(t *testing.T) {
 	require.NoError(t, err)
 
 	require.NoError(t, os.WriteFile(file, []byte("package main\nfunc changed() {}\n"), 0o600))
+
 	symbols, err := pool.DocumentSymbols(ctx, opts)
 	require.NoError(t, err)
 	require.Len(t, symbols, 1)
@@ -607,6 +621,7 @@ func TestServerPool_ReopensChangedDocumentWhenDidChangeUnsupported(t *testing.T)
 	assert.Equal(t, "main", symbols[0].Name)
 
 	require.NoError(t, os.WriteFile(file, []byte("package main\nfunc changed() {}\n"), 0o600))
+
 	symbols, err = pool.DocumentSymbols(ctx, opts)
 	require.NoError(t, err)
 	require.Len(t, symbols, 1)
@@ -812,6 +827,7 @@ func TestServerPool_CommandPolicyRunsBeforeHealthyReuse(t *testing.T) {
 	file := writeTempSource(t, "package main\nfunc main() {}\n")
 	launchFile := t.TempDir() + "/launches.log"
 	errDenied := errors.New("denied on reuse")
+
 	var calls atomic.Int32
 
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -824,6 +840,7 @@ func TestServerPool_CommandPolicyRunsBeforeHealthyReuse(t *testing.T) {
 		Pool:     pool,
 		CommandPolicy: func(_ context.Context, spec CommandSpec) error {
 			assert.Equal(t, os.Args[0], spec.Command)
+
 			if calls.Add(1) > 1 {
 				return errDenied
 			}
@@ -842,10 +859,13 @@ func TestServerPool_CommandPolicyRunsBeforeHealthyReuse(t *testing.T) {
 
 func newTestPool(t *testing.T) *ServerPool {
 	t.Helper()
+
 	pool := NewServerPool(PoolOptions{ShutdownTimeout: 5 * time.Second})
+
 	t.Cleanup(func() {
 		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), 5*time.Second)
 		defer cancel()
+
 		require.NoError(t, pool.Shutdown(shutdownCtx))
 	})
 
@@ -858,6 +878,7 @@ func shutdownDefaultPoolForTest(t *testing.T) {
 	shutdown := func() {
 		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), 5*time.Second)
 		defer cancel()
+
 		require.NoError(t, ShutdownDefaultPool(shutdownCtx))
 	}
 
@@ -875,10 +896,12 @@ func writeTempSource(t *testing.T, content string) string {
 
 func fakeLaunchCount(t *testing.T, path string) int {
 	t.Helper()
+
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return 0
 	}
+
 	require.NoError(t, err)
 
 	return strings.Count(string(data), "start\n")
@@ -886,10 +909,12 @@ func fakeLaunchCount(t *testing.T, path string) int {
 
 func readFakeEvents(t *testing.T, path string) string {
 	t.Helper()
+
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return ""
 	}
+
 	require.NoError(t, err)
 
 	return string(data)
@@ -898,6 +923,7 @@ func readFakeEvents(t *testing.T, path string) string {
 func requireUnsupportedCapability(t *testing.T, err error, method string) {
 	t.Helper()
 	require.Error(t, err)
+
 	var unsupported *UnsupportedCapabilityError
 	require.ErrorAs(t, err, &unsupported)
 	assert.Equal(t, method, unsupported.Method)
@@ -949,6 +975,7 @@ func runFakeServer(input io.Reader, output io.Writer, mode string) error {
 			}
 
 			waitingForConfiguration = false
+
 			continue
 		}
 
@@ -959,9 +986,11 @@ func runFakeServer(input io.Reader, output io.Writer, mode string) error {
 					time.Sleep(time.Hour)
 				}
 			}
+
 			if err := fakeValidateInitialize(req.Params); err != nil {
 				return err
 			}
+
 			if err := fakeRespond(output, req.ID, map[string]any{"capabilities": fakeCapabilities(mode)}, nil); err != nil {
 				return err
 			}
@@ -981,9 +1010,11 @@ func runFakeServer(input io.Reader, output io.Writer, mode string) error {
 
 			didOpen = true
 			lastText = text
+
 			if err := fakeRecord(eventsFile, "didOpen"); err != nil {
 				return err
 			}
+
 			if mode == "diagnostics" {
 				if err := fakeNotify(output, "textDocument/publishDiagnostics", publishDiagnosticsParams{
 					URI: paramsURIFromDidOpen(req.Params),
@@ -1003,9 +1034,11 @@ func runFakeServer(input io.Reader, output io.Writer, mode string) error {
 
 			didOpen = true
 			lastText = text
+
 			if err := fakeRecord(eventsFile, "didChange"); err != nil {
 				return err
 			}
+
 			if hasRange {
 				if err := fakeRecord(eventsFile, "didChangeRange"); err != nil {
 					return err
@@ -1013,6 +1046,7 @@ func runFakeServer(input io.Reader, output io.Writer, mode string) error {
 			}
 		case "textDocument/didClose":
 			didOpen = false
+
 			if err := fakeRecord(eventsFile, "didClose"); err != nil {
 				return err
 			}
@@ -1022,6 +1056,7 @@ func runFakeServer(input io.Reader, output io.Writer, mode string) error {
 					time.Sleep(time.Hour)
 				}
 			}
+
 			if !didOpen {
 				return fakeRespond(output, req.ID, nil, &rpcError{Code: -32000, Message: "document was not opened"})
 			}
@@ -1029,6 +1064,7 @@ func runFakeServer(input io.Reader, output io.Writer, mode string) error {
 			if err := fakeDocumentSymbolResponse(output, req.ID, mode, lastText); err != nil {
 				return err
 			}
+
 			if mode == "crash-after-document" {
 				return nil
 			}
@@ -1040,6 +1076,7 @@ func runFakeServer(input io.Reader, output io.Writer, mode string) error {
 			if !didOpen {
 				return fakeRespond(output, req.ID, nil, &rpcError{Code: -32000, Message: "document was not opened"})
 			}
+
 			if err := fakeRespond(output, req.ID, fakeLocations(), nil); err != nil {
 				return err
 			}
@@ -1047,6 +1084,7 @@ func runFakeServer(input io.Reader, output io.Writer, mode string) error {
 			if err := fakeRecord(eventsFile, "shutdown"); err != nil {
 				return err
 			}
+
 			if err := fakeRespond(output, req.ID, nil, nil); err != nil {
 				return err
 			}
@@ -1054,6 +1092,7 @@ func runFakeServer(input io.Reader, output io.Writer, mode string) error {
 			if err := fakeRecord(eventsFile, "exit"); err != nil {
 				return err
 			}
+
 			return nil
 		default:
 			if len(req.ID) > 0 {
@@ -1124,18 +1163,23 @@ func fakeCapabilities(mode string) map[string]any {
 	if mode == "no-document" {
 		delete(capabilities, "documentSymbolProvider")
 	}
+
 	if mode == "no-workspace" {
 		delete(capabilities, "workspaceSymbolProvider")
 	}
+
 	if mode == "no-definitions" {
 		delete(capabilities, "definitionProvider")
 	}
+
 	if mode == "no-references" {
 		delete(capabilities, "referencesProvider")
 	}
+
 	if mode == "document-from-text-no-change" {
 		capabilities["textDocumentSync"] = map[string]any{"change": 0}
 	}
+
 	if mode == "document-from-text-incremental" {
 		capabilities["textDocumentSync"] = map[string]any{"change": 2}
 	}
@@ -1184,6 +1228,7 @@ func fakeDocumentSymbolResponse(output io.Writer, id json.RawMessage, mode, text
 		}
 
 		_, err := fmt.Fprintln(output, "stdout token=topsecret")
+
 		return err
 	case "document-from-text", "document-from-text-no-change", "document-from-text-incremental":
 		name := "main"
@@ -1260,6 +1305,7 @@ func fakeRecord(path, event string) error {
 	if err != nil {
 		return fmt.Errorf("fake server open event log: %w", err)
 	}
+
 	defer func() { _ = file.Close() }()
 
 	if _, err := fmt.Fprintln(file, event); err != nil {

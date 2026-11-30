@@ -1,4 +1,4 @@
-//nolint:gosec,gocritic,wsl_v5 // The fake executable script is local to this protocol test.
+//nolint:gosec,gocritic // The fake executable script is local to this protocol test.
 package symphony
 
 import (
@@ -41,6 +41,7 @@ sleep 2
 `), 0o700))
 
 	var events []CodexEvent
+
 	cfg := Config{
 		Codex: CodexConfig{
 			Command:     script,
@@ -55,6 +56,7 @@ sleep 2
 		events = append(events, event)
 	})
 	require.NoError(t, err)
+
 	defer client.Close()
 
 	records := readAppServerAuditRecords(t, auditDir)
@@ -161,7 +163,9 @@ func TestAppServerClient_ApprovalRequestsUsePermissionPolicy(t *testing.T) {
 			ctx = permission.ContextWithAuditDir(ctx, auditDir)
 
 			stdin := &appServerTestStdin{}
+
 			var events []CodexEvent
+
 			client := &AppServerClient{
 				stdin:         stdin,
 				workspacePath: t.TempDir(),
@@ -218,6 +222,7 @@ sleep 2
 `), 0o700))
 
 	var events []CodexEvent
+
 	cfg := Config{
 		Autonomy: autonomy.Medium,
 		Codex: CodexConfig{
@@ -231,6 +236,7 @@ sleep 2
 		events = append(events, event)
 	})
 	require.NoError(t, err)
+
 	defer client.Close()
 
 	issue := Issue{ID: "1", Identifier: "GH-1", Title: "Fix", State: "OPEN"}
@@ -267,6 +273,7 @@ sleep 2
 `), 0o700))
 
 	var events []CodexEvent
+
 	cfg := Config{
 		Autonomy: autonomy.Low,
 		Codex: CodexConfig{
@@ -280,6 +287,7 @@ sleep 2
 		events = append(events, event)
 	})
 	require.NoError(t, err)
+
 	defer client.Close()
 
 	issue := Issue{ID: "1", Identifier: "GH-1", Title: "Fix", State: "OPEN"}
@@ -316,6 +324,7 @@ sleep 2
 `), 0o700))
 
 	var events []CodexEvent
+
 	cfg := Config{
 		Autonomy: autonomy.High,
 		Codex: CodexConfig{
@@ -329,6 +338,7 @@ sleep 2
 		events = append(events, event)
 	})
 	require.NoError(t, err)
+
 	defer client.Close()
 
 	issue := Issue{ID: "1", Identifier: "GH-1", Title: "Fix", State: "OPEN"}
@@ -366,6 +376,7 @@ sleep 2
 `), 0o700))
 
 	var events []CodexEvent
+
 	cfg := Config{
 		Autonomy: autonomy.High,
 		Codex: CodexConfig{
@@ -379,6 +390,7 @@ sleep 2
 		events = append(events, event)
 	})
 	require.NoError(t, err)
+
 	defer client.Close()
 
 	issue := Issue{ID: "1", Identifier: "GH-1", Title: "Fix", State: "OPEN"}
@@ -415,6 +427,7 @@ sleep 2
 `), 0o700))
 
 	var events []CodexEvent
+
 	cfg := Config{
 		Autonomy: autonomy.Medium,
 		Codex: CodexConfig{
@@ -428,6 +441,7 @@ sleep 2
 		events = append(events, event)
 	})
 	require.NoError(t, err)
+
 	defer client.Close()
 
 	issue := Issue{ID: "1", Identifier: "GH-1", Title: "Fix", State: "OPEN"}
@@ -465,6 +479,7 @@ sleep 2
 `), 0o700))
 
 	var events []CodexEvent
+
 	cfg := Config{
 		Autonomy: autonomy.Full,
 		Codex: CodexConfig{
@@ -478,6 +493,7 @@ sleep 2
 		events = append(events, event)
 	})
 	require.NoError(t, err)
+
 	defer client.Close()
 
 	issue := Issue{ID: "1", Identifier: "GH-1", Title: "Fix", State: "OPEN"}
@@ -526,28 +542,36 @@ sleep 2
 		events <- event
 	})
 	require.NoError(t, err)
+
 	defer client.Close()
 
 	threadID, err := client.StartThread(context.Background(), cfg, Issue{ID: "1", Identifier: "GH-1", Title: "Fix", State: "OPEN"}, dir)
 	require.NoError(t, err)
 
 	runErr := make(chan error, 1)
+
 	go func() {
 		runErr <- client.RunTurn(context.Background(), cfg, threadID, "do it", dir)
 	}()
 
-	var stdoutEvent, stderrEvent CodexEvent
-	var commandEvents []CodexEvent
+	var (
+		stdoutEvent, stderrEvent CodexEvent
+		commandEvents            []CodexEvent
+	)
+
 	deadline := time.After(time.Second)
+
 	for stdoutEvent.Event == "" || stderrEvent.Event == "" {
 		select {
 		case event := <-events:
 			if isCommandEventName(event.Event) {
 				commandEvents = append(commandEvents, event)
 			}
+
 			if event.Event == codexEventExecCommandOutputDelta && event.CommandID == "cmd-1" && event.OutputStream != testStderrStream {
 				stdoutEvent = event
 			}
+
 			if event.Event == codexEventExecCommandOutputDelta && event.OutputStream == testStderrStream {
 				stderrEvent = event
 			}
@@ -646,6 +670,7 @@ sleep 60
 	}, 2*time.Second, 10*time.Millisecond, "post-turn notifications never filled the lines buffer")
 
 	closeErr := make(chan error, 1)
+
 	go func() { closeErr <- client.Close() }()
 
 	select {
@@ -837,6 +862,7 @@ func readAppServerAuditRecords(t *testing.T, auditDir string) []shell.AuditRecor
 	require.NoError(t, err)
 
 	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
+
 	records := make([]shell.AuditRecord, 0, len(lines))
 	for _, line := range lines {
 		if strings.TrimSpace(line) == "" {

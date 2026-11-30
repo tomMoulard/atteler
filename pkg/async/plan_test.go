@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Tests intentionally group setup/assertions for scenario readability.
 package async
 
 import (
@@ -188,10 +187,14 @@ func TestPlan_RunUsesDefaultBoundedConcurrency(t *testing.T) {
 	plan, err := NewPlan(tasks)
 	require.NoError(t, err)
 
-	var current atomic.Int32
-	var maxSeen atomic.Int32
+	var (
+		current atomic.Int32
+		maxSeen atomic.Int32
+	)
+
 	results, err := plan.Run(t.Context(), func(context.Context, Task) (string, error) {
 		active := current.Add(1)
+
 		for {
 			seen := maxSeen.Load()
 			if active <= seen || maxSeen.CompareAndSwap(seen, active) {
@@ -292,6 +295,7 @@ func TestPlan_RunWithOptions_PersistsDownstreamAdmissionDenialsAfterFailure(t *t
 	assert.NotEmpty(t, results[2].AdmissionID)
 
 	var ledger Ledger
+
 	data, readErr := os.ReadFile(ledgerPath)
 	require.NoError(t, readErr)
 	require.NoError(t, json.Unmarshal(data, &ledger))
@@ -303,6 +307,7 @@ func TestPlan_RunWithOptions_PersistsDownstreamAdmissionDenialsAfterFailure(t *t
 	for _, admission := range ledger.Admissions {
 		admissions[admission.ChildID] = admission
 	}
+
 	require.Contains(t, admissions, "downstream")
 	assert.False(t, admissions["downstream"].Admitted)
 	assert.Contains(t, admissions["downstream"].DenyReason, `upstream wave halted after task "fail" failed`)
@@ -378,11 +383,13 @@ func TestPlan_RunWithOptions_CancelOnFailureCancelsSibling(t *testing.T) {
 		case failingID:
 			<-slowStarted
 			close(releaseFailure)
+
 			return partialOutput, errors.New("boom")
 		case slowID:
 			close(slowStarted)
 			<-releaseFailure
 			<-ctx.Done()
+
 			return "", ctx.Err()
 		default:
 			return "", nil
@@ -413,11 +420,13 @@ func TestPlan_RunWithOptions_CancelOnFailureMarksSiblingCanceledWhenRunnerIgnore
 		case failingID:
 			<-slowStarted
 			close(releaseFailure)
+
 			return partialOutput, errors.New("boom")
 		case slowID:
 			close(slowStarted)
 			<-releaseFailure
 			<-ctx.Done()
+
 			return lateSuccessOutput, nil
 		default:
 			return "", nil
@@ -449,11 +458,13 @@ func TestPlan_RunWithOptions_CancelOnFailureBeatsTimeoutWhenSiblingIgnoresContex
 		case failingID:
 			<-slowStarted
 			close(releaseFailure)
+
 			return partialOutput, errors.New("boom")
 		case slowID:
 			close(slowStarted)
 			<-releaseFailure
 			time.Sleep(20 * time.Millisecond)
+
 			return lateSuccessOutput, nil
 		default:
 			return "", nil
@@ -500,6 +511,7 @@ func TestPlan_RunWithOptions_ParentCancellationMarksDownstreamCanceled(t *testin
 	assert.NotEmpty(t, results[1].AdmissionID)
 
 	var ledger Ledger
+
 	data, readErr := os.ReadFile(ledgerPath)
 	require.NoError(t, readErr)
 	require.NoError(t, json.Unmarshal(data, &ledger))
@@ -524,6 +536,7 @@ func TestPlan_RunWithOptions_ParentCancellationPreservesCauseInDownstreamAdmissi
 	require.NoError(t, err)
 
 	cancelCause := errors.New("operator stopped async run")
+
 	ctx, cancel := context.WithCancelCause(t.Context())
 	defer cancel(nil)
 
@@ -549,6 +562,7 @@ func TestPlan_RunWithOptions_ParentCancellationPreservesCauseInDownstreamAdmissi
 	assert.Contains(t, results[1].Error, cancelCause.Error())
 
 	var ledger Ledger
+
 	data, readErr := os.ReadFile(ledgerPath)
 	require.NoError(t, readErr)
 	require.NoError(t, json.Unmarshal(data, &ledger))
@@ -570,7 +584,9 @@ func TestPlan_RunWithOptions_RetriesPersistsAndResumes(t *testing.T) {
 	require.NoError(t, err)
 
 	ledgerPath := filepath.Join(t.TempDir(), "async-ledger.json")
+
 	var mu sync.Mutex
+
 	calls := map[string]int{}
 	runner := func(_ context.Context, task Task) (string, error) {
 		mu.Lock()
@@ -597,6 +613,7 @@ func TestPlan_RunWithOptions_RetriesPersistsAndResumes(t *testing.T) {
 	assert.Equal(t, 2, results[1].Attempts)
 
 	var ledger Ledger
+
 	data, err := os.ReadFile(ledgerPath)
 	require.NoError(t, err)
 	require.NoError(t, json.Unmarshal(data, &ledger))
@@ -652,6 +669,7 @@ func TestPlan_RunWithOptions_RetriesPersistsAndResumes(t *testing.T) {
 
 	mu.Lock()
 	defer mu.Unlock()
+
 	assert.Equal(t, 1, calls["ok"])
 	assert.Zero(t, calls["flaky"])
 	assert.Equal(t, 1, calls["after"])
@@ -668,9 +686,12 @@ func TestPlan_RunWithOptions_ResumesAfterFailedWave(t *testing.T) {
 	require.NoError(t, err)
 
 	ledgerPath := filepath.Join(t.TempDir(), "async-ledger.json")
+
 	var failing atomic.Bool
 	failing.Store(true)
+
 	var mu sync.Mutex
+
 	calls := map[string]int{}
 	runner := func(_ context.Context, task Task) (string, error) {
 		mu.Lock()
@@ -709,6 +730,7 @@ func TestPlan_RunWithOptions_ResumesAfterFailedWave(t *testing.T) {
 
 	mu.Lock()
 	defer mu.Unlock()
+
 	assert.Zero(t, calls["ok"])
 	assert.Equal(t, 1, calls[failingID])
 	assert.Equal(t, 1, calls["after"])
@@ -721,14 +743,19 @@ func TestPlan_RunWithOptions_RecordsAdmissionDenialWhenRetryBackoffCanceled(t *t
 	require.NoError(t, err)
 
 	ledgerPath := filepath.Join(t.TempDir(), "async-ledger.json")
+
 	parentCtx, stopTimeout := context.WithTimeout(t.Context(), 2*time.Second)
 	defer stopTimeout()
+
 	ctx, cancel := context.WithCancelCause(parentCtx)
 	defer cancel(nil)
+
 	cancelCause := errors.New("operator stopped async retry")
+
 	go cancelAfterFailedAttempt(ctx, func() { cancel(cancelCause) }, ledgerPath)
 
 	var calls atomic.Int32
+
 	results, err := plan.RunWithOptions(ctx, func(context.Context, Task) (string, error) {
 		if calls.Add(1) == 1 {
 			return partialOutput, errors.New("try again")
@@ -751,6 +778,7 @@ func TestPlan_RunWithOptions_RecordsAdmissionDenialWhenRetryBackoffCanceled(t *t
 	assert.Equal(t, int32(1), calls.Load())
 
 	var ledger Ledger
+
 	data, readErr := os.ReadFile(ledgerPath)
 	require.NoError(t, readErr)
 	require.NoError(t, json.Unmarshal(data, &ledger))
@@ -821,6 +849,7 @@ func TestPlan_RunWithOptions_ResumeRerunsAfterLatestMatchingFailure(t *testing.T
 	assert.Equal(t, StatusFailed, results[0].Status)
 
 	var calls atomic.Int32
+
 	resumed, err := plan.RunWithOptions(t.Context(), func(context.Context, Task) (string, error) {
 		calls.Add(1)
 		return recoveredOutput, nil
@@ -861,6 +890,7 @@ func TestPlan_RunWithOptions_ResumeRerunsAfterCanceledResultWithoutAttempt(t *te
 	assert.Zero(t, results[1].Attempts)
 
 	var calls atomic.Int32
+
 	resumePlan, err := NewPlan([]Task{{ID: "child", Agent: "executor", Prompt: "child"}})
 	require.NoError(t, err)
 	resumed, err := resumePlan.RunWithOptions(t.Context(), func(context.Context, Task) (string, error) {
@@ -882,7 +912,9 @@ func TestPlan_RunWithOptions_ResumesFromSuccessfulAttemptWhenResultMissing(t *te
 	require.NoError(t, err)
 
 	ledgerPath := filepath.Join(t.TempDir(), "async-ledger.json")
+
 	var calls atomic.Int32
+
 	results, err := plan.RunWithOptions(t.Context(), func(context.Context, Task) (string, error) {
 		calls.Add(1)
 		return "ok-done", nil
@@ -891,6 +923,7 @@ func TestPlan_RunWithOptions_ResumesFromSuccessfulAttemptWhenResultMissing(t *te
 	require.Len(t, results, 1)
 
 	var ledger Ledger
+
 	data, err := os.ReadFile(ledgerPath)
 	require.NoError(t, err)
 	require.NoError(t, json.Unmarshal(data, &ledger))
@@ -901,6 +934,7 @@ func TestPlan_RunWithOptions_ResumesFromSuccessfulAttemptWhenResultMissing(t *te
 	require.NoError(t, os.WriteFile(ledgerPath, append(data, '\n'), 0o600))
 
 	calls.Store(0)
+
 	resumed, err := plan.RunWithOptions(t.Context(), func(context.Context, Task) (string, error) {
 		calls.Add(1)
 		return "rerun", nil
@@ -936,6 +970,7 @@ func TestPlan_RunWithOptions_ResumePreservesResultOnlySuccessForChangedTaskID(t 
 	assert.Equal(t, StatusSucceeded, results[0].Status)
 
 	var ledger Ledger
+
 	data, err := os.ReadFile(ledgerPath)
 	require.NoError(t, err)
 	require.NoError(t, json.Unmarshal(data, &ledger))
@@ -958,6 +993,7 @@ func TestPlan_RunWithOptions_ResumePreservesResultOnlySuccessForChangedTaskID(t 
 	assert.Zero(t, results[1].Attempts)
 
 	var calls atomic.Int32
+
 	resumed, err := original.RunWithOptions(t.Context(), func(context.Context, Task) (string, error) {
 		calls.Add(1)
 		return recoveredOutput, nil
@@ -1000,6 +1036,7 @@ func TestPlan_RunWithOptions_ResumeIgnoresDependencyOrder(t *testing.T) {
 	require.NoError(t, err)
 
 	var calls atomic.Int32
+
 	resumed, err := reordered.RunWithOptions(t.Context(), func(context.Context, Task) (string, error) {
 		calls.Add(1)
 		return "rerun", nil
@@ -1018,6 +1055,7 @@ func TestPlan_RunWithOptions_ResumeRequiresExistingLedger(t *testing.T) {
 	require.NoError(t, err)
 
 	var calls atomic.Int32
+
 	runner := func(context.Context, Task) (string, error) {
 		calls.Add(1)
 		return shouldNotRunOutput, nil
@@ -1074,6 +1112,7 @@ func TestPlan_RunWithOptions_ResumeRecoversRunningAttempt(t *testing.T) {
 	require.NoError(t, os.WriteFile(ledgerPath, append(data, '\n'), 0o600))
 
 	var calls atomic.Int32
+
 	results, err := plan.RunWithOptions(t.Context(), func(context.Context, Task) (string, error) {
 		calls.Add(1)
 		return recoveredOutput, nil
@@ -1087,6 +1126,7 @@ func TestPlan_RunWithOptions_ResumeRecoversRunningAttempt(t *testing.T) {
 	assert.Equal(t, int32(1), calls.Load())
 
 	var ledger Ledger
+
 	data, err = os.ReadFile(ledgerPath)
 	require.NoError(t, err)
 	require.NoError(t, json.Unmarshal(data, &ledger))
@@ -1126,6 +1166,7 @@ func TestPlan_RunWithOptions_TimeoutAndBudgetExhaustion(t *testing.T) {
 		assert.NotEmpty(t, results[0].StopID)
 
 		var ledger Ledger
+
 		data, readErr := os.ReadFile(ledgerPath)
 		require.NoError(t, readErr)
 		require.NoError(t, json.Unmarshal(data, &ledger))
@@ -1174,6 +1215,7 @@ func TestPlan_RunWithOptions_TimeoutAndBudgetExhaustion(t *testing.T) {
 		assert.Contains(t, results[0].Error, context.DeadlineExceeded.Error())
 
 		var ledger Ledger
+
 		data, readErr := os.ReadFile(ledgerPath)
 		require.NoError(t, readErr)
 		require.NoError(t, json.Unmarshal(data, &ledger))
@@ -1195,6 +1237,7 @@ func TestPlan_RunWithOptions_TimeoutAndBudgetExhaustion(t *testing.T) {
 		require.NoError(t, err)
 
 		var calls atomic.Int32
+
 		results, err := plan.RunWithOptions(t.Context(), func(_ context.Context, task Task) (string, error) {
 			calls.Add(1)
 			return task.ID + "-done", nil
@@ -1217,6 +1260,7 @@ func TestPlan_RunWithOptions_TimeoutAndBudgetExhaustion(t *testing.T) {
 		require.NoError(t, err)
 
 		var calls atomic.Int32
+
 		results, err := plan.RunWithOptions(t.Context(), func(context.Context, Task) (string, error) {
 			calls.Add(1)
 			return "too much output", nil
@@ -1239,10 +1283,14 @@ func TestPlan_RunWithOptions_TimeoutAndBudgetExhaustion(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		var current atomic.Int32
-		var maxSeen atomic.Int32
+		var (
+			current atomic.Int32
+			maxSeen atomic.Int32
+		)
+
 		results, err := plan.RunWithOptions(t.Context(), func(context.Context, Task) (string, error) {
 			active := current.Add(1)
+
 			for {
 				seen := maxSeen.Load()
 				if active <= seen || maxSeen.CompareAndSwap(seen, active) {
@@ -1271,10 +1319,13 @@ func TestPlan_RunWithOptions_TimeoutAndBudgetExhaustion(t *testing.T) {
 		require.NoError(t, err)
 
 		var limitsMu sync.Mutex
+
 		limits := make([]int64, 0, 2)
 		results, err := plan.RunDetailedWithOptions(t.Context(), func(ctx context.Context, task Task) (TaskRunOutput, error) {
 			limit := OutputByteLimit(ctx)
+
 			limitsMu.Lock()
+
 			limits = append(limits, limit)
 			limitsMu.Unlock()
 
@@ -1304,7 +1355,9 @@ func TestPlan_RunWithOptions_TimeoutAndBudgetExhaustion(t *testing.T) {
 		require.NoError(t, err)
 
 		ledgerPath := filepath.Join(t.TempDir(), "async-ledger.json")
+
 		var calls atomic.Int32
+
 		results, err := plan.RunDetailedWithOptions(t.Context(), func(context.Context, Task) (TaskRunOutput, error) {
 			calls.Add(1)
 
@@ -1320,14 +1373,17 @@ func TestPlan_RunWithOptions_TimeoutAndBudgetExhaustion(t *testing.T) {
 		assert.Equal(t, int32(1), calls.Load())
 
 		var ledger Ledger
+
 		data, readErr := os.ReadFile(ledgerPath)
 		require.NoError(t, readErr)
 		require.NoError(t, json.Unmarshal(data, &ledger))
 		require.Len(t, ledger.Admissions, 2)
+
 		admissions := map[string]Admission{}
 		for _, admission := range ledger.Admissions {
 			admissions[admission.ChildID] = admission
 		}
+
 		assert.True(t, admissions["chatty"].Admitted)
 		assert.False(t, admissions["queued"].Admitted)
 		assert.Contains(t, admissions["queued"].DenyReason, context.Canceled.Error())
@@ -1349,7 +1405,9 @@ func TestPlan_RunWithOptions_TimeoutAndBudgetExhaustion(t *testing.T) {
 		require.NoError(t, err)
 
 		ledgerPath := filepath.Join(t.TempDir(), "async-ledger.json")
+
 		var calls atomic.Int32
+
 		results, err := plan.RunWithOptions(t.Context(), func(context.Context, Task) (string, error) {
 			calls.Add(1)
 			return "too much output", nil
@@ -1361,6 +1419,7 @@ func TestPlan_RunWithOptions_TimeoutAndBudgetExhaustion(t *testing.T) {
 		assert.Equal(t, int32(1), calls.Load())
 
 		calls.Store(0)
+
 		resumed, err := plan.RunWithOptions(t.Context(), func(context.Context, Task) (string, error) {
 			calls.Add(1)
 			return shouldNotRunOutput, nil
@@ -1380,7 +1439,9 @@ func TestPlan_RunWithOptions_TimeoutAndBudgetExhaustion(t *testing.T) {
 		require.NoError(t, err)
 
 		ledgerPath := filepath.Join(t.TempDir(), "async-ledger.json")
+
 		var calls atomic.Int32
+
 		results, err := plan.RunDetailedWithOptions(t.Context(), func(context.Context, Task) (TaskRunOutput, error) {
 			calls.Add(1)
 
@@ -1393,6 +1454,7 @@ func TestPlan_RunWithOptions_TimeoutAndBudgetExhaustion(t *testing.T) {
 		assert.Equal(t, int32(1), calls.Load())
 
 		calls.Store(0)
+
 		resumed, err := plan.RunDetailedWithOptions(t.Context(), func(context.Context, Task) (TaskRunOutput, error) {
 			calls.Add(1)
 
@@ -1434,7 +1496,9 @@ func TestPlan_RunWithOptions_PersistsAdmissionDenialBeforeSpawn(t *testing.T) {
 	require.NoError(t, err)
 
 	ledgerPath := filepath.Join(t.TempDir(), "async-ledger.json")
+
 	var called atomic.Bool
+
 	results, err := plan.RunWithOptions(t.Context(), func(context.Context, Task) (string, error) {
 		called.Store(true)
 
@@ -1458,6 +1522,7 @@ func TestPlan_RunWithOptions_PersistsAdmissionDenialBeforeSpawn(t *testing.T) {
 	assert.False(t, called.Load())
 
 	var ledger Ledger
+
 	data, readErr := os.ReadFile(ledgerPath)
 	require.NoError(t, readErr)
 	require.NoError(t, json.Unmarshal(data, &ledger))
@@ -1547,7 +1612,9 @@ func TestPlan_RunWithOptions_DeniesScopeViolationBeforeSpawn(t *testing.T) {
 	require.NoError(t, err)
 
 	ledgerPath := filepath.Join(t.TempDir(), "async-ledger.json")
+
 	var called atomic.Bool
+
 	results, err := plan.RunWithOptions(t.Context(), func(context.Context, Task) (string, error) {
 		called.Store(true)
 
@@ -1561,6 +1628,7 @@ func TestPlan_RunWithOptions_DeniesScopeViolationBeforeSpawn(t *testing.T) {
 	assert.False(t, called.Load())
 
 	var ledger Ledger
+
 	data, readErr := os.ReadFile(ledgerPath)
 	require.NoError(t, readErr)
 	require.NoError(t, json.Unmarshal(data, &ledger))
@@ -1592,7 +1660,9 @@ func TestPlan_RunWithOptions_DeniesSymlinkScopeEscapeBeforeSpawn(t *testing.T) {
 	require.NoError(t, err)
 
 	ledgerPath := filepath.Join(t.TempDir(), "async-ledger.json")
+
 	var called atomic.Bool
+
 	results, err := plan.RunWithOptions(t.Context(), func(context.Context, Task) (string, error) {
 		called.Store(true)
 
@@ -1606,6 +1676,7 @@ func TestPlan_RunWithOptions_DeniesSymlinkScopeEscapeBeforeSpawn(t *testing.T) {
 	assert.False(t, called.Load())
 
 	var ledger Ledger
+
 	data, readErr := os.ReadFile(ledgerPath)
 	require.NoError(t, readErr)
 	require.NoError(t, json.Unmarshal(data, &ledger))
@@ -1655,14 +1726,17 @@ func TestPlan_RunWithOptions_PersistsAdmissionForHaltedSibling(t *testing.T) {
 	assert.Equal(t, StatusCanceled, results[1].Status)
 
 	var ledger Ledger
+
 	data, readErr := os.ReadFile(ledgerPath)
 	require.NoError(t, readErr)
 	require.NoError(t, json.Unmarshal(data, &ledger))
 	require.Len(t, ledger.Admissions, 2)
+
 	admissions := map[string]Admission{}
 	for _, admission := range ledger.Admissions {
 		admissions[admission.ChildID] = admission
 	}
+
 	require.Contains(t, admissions, failingID)
 	require.Contains(t, admissions, slowID)
 	assert.NotEmpty(t, admissions[failingID].AdmissionID)
@@ -1672,26 +1746,31 @@ func TestPlan_RunWithOptions_PersistsAdmissionForHaltedSibling(t *testing.T) {
 	assert.True(t, admissions[slowID].Admitted)
 	assert.Empty(t, admissions[slowID].DenyReason)
 	assert.Equal(t, ledger.RunID, admissions[slowID].ParentRunID)
+
 	resultStatuses := map[string]string{}
 	resultAdmissions := map[string]string{}
 	resultStops := map[string]string{}
 	resultErrors := map[string]string{}
+
 	for _, result := range ledger.Results {
 		resultStatuses[result.Task.ID] = result.Status
 		resultAdmissions[result.Task.ID] = result.AdmissionID
 		resultStops[result.Task.ID] = result.StopID
 		resultErrors[result.Task.ID] = result.Error
 	}
+
 	attemptStatuses := map[string]string{}
 	attemptAdmissions := map[string]string{}
 	attemptStops := map[string]string{}
 	attemptErrors := map[string]string{}
+
 	for _, attempt := range ledger.Attempts {
 		attemptStatuses[attempt.Task.ID] = attempt.Status
 		attemptAdmissions[attempt.Task.ID] = attempt.AdmissionID
 		attemptStops[attempt.Task.ID] = attempt.StopID
 		attemptErrors[attempt.Task.ID] = attempt.Error
 	}
+
 	require.Len(t, ledger.StopReceipts, 1)
 	stopReceipt := ledger.StopReceipts[0]
 	assert.NotEmpty(t, stopReceipt.StopID)
@@ -1722,7 +1801,9 @@ func TestPlan_RunWithOptions_PreCanceledContextPersistsAdmissionDenials(t *testi
 	cancel()
 
 	ledgerPath := filepath.Join(t.TempDir(), "async-ledger.json")
+
 	var ran atomic.Bool
+
 	results, err := plan.RunWithOptions(ctx, func(context.Context, Task) (string, error) {
 		ran.Store(true)
 
@@ -1739,12 +1820,14 @@ func TestPlan_RunWithOptions_PreCanceledContextPersistsAdmissionDenials(t *testi
 	assert.NotEmpty(t, results[1].AdmissionID)
 
 	var ledger Ledger
+
 	data, readErr := os.ReadFile(ledgerPath)
 	require.NoError(t, readErr)
 	require.NoError(t, json.Unmarshal(data, &ledger))
 	require.Len(t, ledger.Admissions, 2)
 	require.Len(t, ledger.Results, 2)
 	assert.Empty(t, ledger.Attempts)
+
 	for _, admission := range ledger.Admissions {
 		assert.False(t, admission.Admitted)
 		assert.Contains(t, admission.DenyReason, context.Canceled.Error())
@@ -1793,6 +1876,7 @@ func TestPlan_RunDetailedWithOptions_PersistsTranscriptAndExitStatus(t *testing.
 	assert.Contains(t, string(transcript), "child stderr")
 
 	var ledger Ledger
+
 	data, err := os.ReadFile(ledgerPath)
 	require.NoError(t, err)
 	require.NoError(t, json.Unmarshal(data, &ledger))

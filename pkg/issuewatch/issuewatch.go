@@ -1,6 +1,4 @@
 // Package issuewatch prepares local-first implementation attempts for tracker issues.
-//
-//nolint:wsl_v5 // Artifact assembly uses explicit sequential write/read steps for auditability.
 package issuewatch
 
 import (
@@ -253,6 +251,7 @@ func RunOnce(ctx context.Context, options Options) (Result, error) {
 	if options.IgnoreState {
 		selectionState = emptyState()
 	}
+
 	candidates := SelectCandidates(issues, options.Labels, selectionState)
 	result.Candidates = candidates
 
@@ -313,9 +312,12 @@ func SelectCandidates(issues []symphony.Issue, requiredLabels []string, state St
 	}
 
 	var candidates []Candidate
+
 	seen := map[string]struct{}{}
+
 	for i := range issues {
 		issue := issues[i]
+
 		key := issueStateKey(issue)
 		if key == "" {
 			continue
@@ -340,6 +342,7 @@ func SelectCandidates(issues []symphony.Issue, requiredLabels []string, state St
 		if _, ok := seen[key]; ok {
 			continue
 		}
+
 		seen[key] = struct{}{}
 
 		candidates = append(candidates, candidateFromIssue(issue, key))
@@ -391,6 +394,7 @@ func discoverRunGuidance(root, worktreePath string) ([]GuidanceFile, error) {
 	for _, guidance := range rootGuidance {
 		byPath[guidance.Path] = guidance
 	}
+
 	for _, guidance := range worktreeGuidance {
 		byPath[guidance.Path] = guidance
 	}
@@ -399,6 +403,7 @@ func discoverRunGuidance(root, worktreePath string) ([]GuidanceFile, error) {
 	for _, guidance := range byPath {
 		merged = append(merged, guidance)
 	}
+
 	sort.Slice(merged, func(i, j int) bool {
 		return merged[i].Path < merged[j].Path
 	})
@@ -443,6 +448,7 @@ func SaveState(path string, state State) error {
 	if state.Runs == nil {
 		state.Runs = map[string]StateRun{}
 	}
+
 	if strings.TrimSpace(state.SchemaVersion) == "" {
 		state.SchemaVersion = StateSchemaVersion
 	}
@@ -451,6 +457,7 @@ func SaveState(path string, state State) error {
 	if err != nil {
 		return fmt.Errorf("issue watch state: encode: %w", err)
 	}
+
 	data = append(data, '\n')
 
 	if err := atomicfile.WriteFile(path, data, 0o600, ""); err != nil {
@@ -516,6 +523,7 @@ func issueWatchLocalExcludeTarget(ctx context.Context, root string) (repoRoot, e
 	if err != nil {
 		return "", "", fmt.Errorf("issue watch: locate git excludes file: %w", err)
 	}
+
 	if !filepath.IsAbs(excludePath) {
 		excludePath = filepath.Join(root, excludePath)
 	}
@@ -552,14 +560,18 @@ func writeIssueWatchLocalExcludes(excludePath string, data []byte, missing []str
 	}
 
 	content := string(data)
+
 	var builder strings.Builder
 	builder.Write(data)
+
 	if len(data) > 0 && !strings.HasSuffix(content, "\n") {
 		builder.WriteByte('\n')
 	}
+
 	if !strings.Contains(content, "# Atteler issue-watch local artifacts") {
 		builder.WriteString("# Atteler issue-watch local artifacts\n")
 	}
+
 	for _, pattern := range missing {
 		builder.WriteString(pattern)
 		builder.WriteByte('\n')
@@ -575,24 +587,30 @@ func writeIssueWatchLocalExcludes(excludePath string, data []byte, missing []str
 func issueWatchExcludePatterns(repoRoot, root string, dirs []string) []string {
 	originalRoot := cleanPath(root)
 	repoRoot = realCleanPath(repoRoot)
+
 	root = realCleanPath(root)
 	if repoRoot == "" || repoRoot == "." || root == "" || root == "." {
 		return nil
 	}
 
 	seen := map[string]struct{}{}
+
 	var patterns []string
+
 	for _, dir := range dirs {
 		pattern, ok := issueWatchExcludePattern(repoRoot, originalRoot, root, dir)
 		if !ok {
 			continue
 		}
+
 		if _, ok := seen[pattern]; ok {
 			continue
 		}
+
 		seen[pattern] = struct{}{}
 		patterns = append(patterns, pattern)
 	}
+
 	sort.Strings(patterns)
 
 	return patterns
@@ -603,11 +621,13 @@ func issueWatchExcludePattern(repoRoot, originalRoot, realRoot, dir string) (str
 	if dir == "" || dir == "." {
 		return "", false
 	}
+
 	if !filepath.IsAbs(dir) {
 		dir = filepath.Join(originalRoot, dir)
 	} else {
 		dir = cleanPath(dir)
 	}
+
 	if relToRoot, err := filepath.Rel(originalRoot, dir); err == nil && pathIsRelativeInside(relToRoot) {
 		dir = filepath.Join(realRoot, relToRoot)
 	}
@@ -662,6 +682,7 @@ func gitOutput(ctx context.Context, root string, args ...string) (string, error)
 //nolint:gosec // Static git invocations are limited to repository metadata/diff lookups.
 func gitOutputBytes(ctx context.Context, root string, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", root}, args...)...)
+
 	out, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("git %s: %w", strings.Join(args, " "), err)
@@ -672,6 +693,7 @@ func gitOutputBytes(ctx context.Context, root string, args ...string) ([]byte, e
 
 func missingExactLines(content string, lines []string) []string {
 	var missing []string
+
 	for _, line := range lines {
 		if !hasExactLine(content, line) {
 			missing = append(missing, line)
@@ -714,10 +736,12 @@ func normalizeOptions(options Options) (Options, error) {
 	}
 
 	options.Command = strings.TrimSpace(options.Command)
+
 	options.ValidationCommands = trimNonEmpty(options.ValidationCommands)
 	if options.CommandTimeout <= 0 {
 		options.CommandTimeout = defaultCommandTimeout
 	}
+
 	if options.CommandOutputMaxBytes <= 0 {
 		options.CommandOutputMaxBytes = commandOutputMaxBytes
 	}
@@ -744,6 +768,7 @@ func pathUnderRoot(root, path string) string {
 	if path == "" {
 		return ""
 	}
+
 	if filepath.IsAbs(path) {
 		return filepath.Clean(path)
 	}
@@ -814,6 +839,7 @@ func prepareIssueRun(ctx context.Context, options Options, candidate Candidate) 
 	if err := writeRunArtifacts(candidate, metadata); err != nil {
 		return RunMetadata{}, err
 	}
+
 	if err := writePatchFile(metadata.Artifacts.Patch, nil); err != nil {
 		return RunMetadata{}, err
 	}
@@ -822,10 +848,12 @@ func prepareIssueRun(ctx context.Context, options Options, candidate Candidate) 
 		if err := runIssueWorkflow(ctx, options, candidate, &metadata); err != nil {
 			return RunMetadata{}, err
 		}
+
 		metadata.CompletedAt = options.Now().UTC()
 		if err := writeRunArtifacts(candidate, metadata); err != nil {
 			return RunMetadata{}, err
 		}
+
 		if err := refreshPatchArtifact(ctx, metadata.WorktreePath, metadata.Artifacts.Patch); err != nil {
 			return RunMetadata{}, err
 		}
@@ -869,6 +897,7 @@ func runIssueWorkflow(ctx context.Context, options Options, candidate Candidate,
 
 	if command := strings.TrimSpace(options.Command); command != "" {
 		result := runIssueWatchLocalCommand(ctx, options, candidate, *metadata, "implementation", command)
+
 		metadata.Workflow = WorkflowReport{
 			Result:  &result,
 			Command: command,
@@ -945,6 +974,7 @@ func runIssueWatchValidation(ctx context.Context, options Options, candidate Can
 	}
 	for _, command := range commands {
 		result := runIssueWatchLocalCommand(ctx, options, candidate, metadata, "validation", command)
+
 		report.Results = append(report.Results, result)
 		if !result.Passed {
 			report.Passed = false
@@ -1050,9 +1080,11 @@ func issueWatchCommandSummary(prefix string, result CommandResult) string {
 	if result.Passed {
 		return prefix + " passed"
 	}
+
 	if result.Error != "" {
 		return prefix + " failed: " + result.Error
 	}
+
 	if result.ExitError != "" {
 		return prefix + " failed: " + result.ExitError
 	}
@@ -1065,11 +1097,13 @@ func changedFiles(ctx context.Context, worktreePath string) ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("issue watch: collect changed files: %w", err)
 	}
+
 	if strings.TrimSpace(out) == "" {
 		return nil, nil
 	}
 
 	var changed []string
+
 	for line := range strings.SplitSeq(out, "\n") {
 		line = strings.TrimSpace(line)
 		if line != "" {
@@ -1092,17 +1126,21 @@ func refreshPatchArtifact(ctx context.Context, worktreePath, patchPath string) e
 	}
 
 	patch := append([]byte(nil), data...)
+
 	for _, path := range untracked {
 		diff, diffErr := untrackedFilePatch(ctx, worktreePath, path)
 		if diffErr != nil {
 			return diffErr
 		}
+
 		if len(diff) == 0 {
 			continue
 		}
+
 		if len(patch) > 0 && patch[len(patch)-1] != '\n' {
 			patch = append(patch, '\n')
 		}
+
 		patch = append(patch, diff...)
 	}
 
@@ -1114,21 +1152,26 @@ func untrackedFiles(ctx context.Context, worktreePath string) ([]string, error) 
 	if err != nil {
 		return nil, fmt.Errorf("issue watch: collect untracked files: %w", err)
 	}
+
 	if len(data) == 0 {
 		return nil, nil
 	}
 
 	var files []string
+
 	for path := range strings.SplitSeq(string(data), "\x00") {
 		path = strings.TrimSpace(path)
 		if path == "" {
 			continue
 		}
+
 		if !pathIsRelativeInside(filepath.Clean(filepath.FromSlash(path))) {
 			return nil, fmt.Errorf("issue watch: unsafe untracked path %q", path)
 		}
+
 		files = append(files, filepath.ToSlash(filepath.Clean(filepath.FromSlash(path))))
 	}
+
 	sort.Strings(files)
 
 	return files, nil
@@ -1141,6 +1184,7 @@ func untrackedFilePatch(ctx context.Context, worktreePath, path string) ([]byte,
 	}
 
 	cmd := exec.CommandContext(ctx, "git", "-C", worktreePath, "diff", "--binary", "--no-index", "--", os.DevNull, path)
+
 	data, err := cmd.Output()
 	if err == nil {
 		return data, nil
@@ -1167,34 +1211,43 @@ func renderPlan(candidate Candidate, metadata RunMetadata) string {
 	fmt.Fprintf(&b, "# Issue watch plan for %s\n\n", firstNonEmpty(candidate.Identifier, candidate.ID))
 	fmt.Fprintf(&b, "- Title: %s\n", candidate.Title)
 	fmt.Fprintf(&b, "- State: %s\n", candidate.State)
+
 	if candidate.URL != nil && strings.TrimSpace(*candidate.URL) != "" {
 		fmt.Fprintf(&b, "- URL: %s\n", strings.TrimSpace(*candidate.URL))
 	}
+
 	fmt.Fprintf(&b, "- Local worktree: %s\n", metadata.WorktreePath)
 	fmt.Fprintf(&b, "- Branch: %s\n", metadata.WorktreeBranch)
 	fmt.Fprintf(&b, "- Safety: %s\n\n", metadata.Safety)
+
 	if candidate.Description != nil && strings.TrimSpace(*candidate.Description) != "" {
 		b.WriteString("## Issue description\n\n")
 		b.WriteString(strings.TrimSpace(*candidate.Description))
 		b.WriteString("\n\n")
 	}
+
 	b.WriteString(renderIssueDiscussion(candidate.Comments))
 
 	b.WriteString("## Harness constraints discovered\n\n")
+
 	if len(metadata.Guidance) == 0 {
 		b.WriteString("No AGENTS.md, CLAUDE.md, Cursor rules, or similar harness instruction files were found in the prepared worktree.\n\n")
 	} else {
 		for _, guidance := range metadata.Guidance {
 			fmt.Fprintf(&b, "### %s (%s)\n\n", guidance.Path, guidance.Kind)
+
 			if strings.TrimSpace(guidance.Snippet) == "" {
 				b.WriteString("Discovered; content was empty after trimming.\n\n")
 				continue
 			}
+
 			b.WriteString("```text\n")
 			b.WriteString(guidance.Snippet)
+
 			if !strings.HasSuffix(guidance.Snippet, "\n") {
 				b.WriteByte('\n')
 			}
+
 			b.WriteString("```\n\n")
 		}
 	}
@@ -1217,10 +1270,12 @@ func renderIssueDiscussion(comments []symphony.IssueComment) string {
 
 	var b strings.Builder
 	b.WriteString("## Issue discussion\n\n")
+
 	limit := min(len(comments), maxIssuePlanComments)
 	for i := range limit {
 		b.WriteString(renderIssueComment(i+1, comments[i]))
 	}
+
 	if len(comments) > limit {
 		fmt.Fprintf(&b, "_%d additional issue comment(s) are available in issue.json._\n\n", len(comments)-limit)
 	}
@@ -1230,11 +1285,14 @@ func renderIssueDiscussion(comments []symphony.IssueComment) string {
 
 func renderIssueComment(number int, comment symphony.IssueComment) string {
 	var b strings.Builder
+
 	author := firstNonEmpty(comment.Author, "unknown")
 	fmt.Fprintf(&b, "### Comment %d by %s\n\n", number, author)
+
 	if comment.CreatedAt != nil {
 		fmt.Fprintf(&b, "- Created: %s\n", comment.CreatedAt.UTC().Format(time.RFC3339))
 	}
+
 	if comment.URL != nil && strings.TrimSpace(*comment.URL) != "" {
 		fmt.Fprintf(&b, "- URL: %s\n", strings.TrimSpace(*comment.URL))
 	}
@@ -1247,9 +1305,11 @@ func renderIssueComment(number int, comment symphony.IssueComment) string {
 
 	b.WriteString("\n```text\n")
 	b.WriteString(body)
+
 	if !strings.HasSuffix(body, "\n") {
 		b.WriteByte('\n')
 	}
+
 	b.WriteString("```\n\n")
 
 	return b.String()
@@ -1262,47 +1322,62 @@ func renderImplementationReport(metadata RunMetadata) string {
 	fmt.Fprintf(&b, "Reason: %s\n\n", metadata.StatusReason)
 	fmt.Fprintf(&b, "Worktree: %s\n\n", metadata.WorktreePath)
 	b.WriteString("## Implementation workflow\n\n")
+
 	if metadata.Workflow.Run {
 		fmt.Fprintf(&b, "%s\n\n", metadata.Workflow.Summary)
+
 		if metadata.Workflow.Command != "" {
 			fmt.Fprintf(&b, "- Command: `%s`\n", metadata.Workflow.Command)
 		}
+
 		if metadata.Workflow.Result != nil {
 			fmt.Fprintf(&b, "- Passed: %t\n", metadata.Workflow.Result.Passed)
 		}
+
 		b.WriteByte('\n')
 	} else {
 		fmt.Fprintf(&b, "%s\n\n", firstNonEmpty(metadata.Workflow.Summary, "implementation command not configured"))
 	}
+
 	b.WriteString("## Validation\n\n")
 	fmt.Fprintf(&b, "%s\n\n", metadata.Validation.Summary)
+
 	if len(metadata.Validation.Commands) > 0 {
 		b.WriteString("Validation commands:\n")
+
 		for _, command := range metadata.Validation.Commands {
 			fmt.Fprintf(&b, "- `%s`\n", command)
 		}
+
 		b.WriteByte('\n')
 	}
+
 	b.WriteString("## Files changed\n\n")
+
 	if len(metadata.ChangedFiles) == 0 {
 		b.WriteString("No changed files recorded yet.\n\n")
 	} else {
 		for _, file := range metadata.ChangedFiles {
 			fmt.Fprintf(&b, "- `%s`\n", file)
 		}
+
 		b.WriteByte('\n')
 	}
+
 	b.WriteString("## Evidence checklist\n\n")
+
 	if len(metadata.ChangedFiles) == 0 {
 		b.WriteString("- Files changed: none recorded\n")
 	} else {
 		b.WriteString("- Files changed: see Files changed section\n")
 	}
+
 	if metadata.Validation.Run {
 		b.WriteString("- Tests run: see Validation section and validation.log\n")
 	} else {
 		b.WriteString("- Tests run: not recorded yet\n")
 	}
+
 	b.WriteString("- Command outputs: see validation.log\n")
 	b.WriteString("- Patch: see patch.diff\n")
 
@@ -1315,9 +1390,11 @@ func renderValidationLog(metadata RunMetadata) string {
 	fmt.Fprintf(&b, "  run: %t\n", metadata.Workflow.Run)
 	fmt.Fprintf(&b, "  passed: %t\n", metadata.Workflow.Passed)
 	fmt.Fprintf(&b, "  summary: %s\n", metadata.Workflow.Summary)
+
 	if metadata.Workflow.Command != "" {
 		fmt.Fprintf(&b, "  command: %s\n", metadata.Workflow.Command)
 	}
+
 	if metadata.Workflow.Result != nil {
 		renderCommandResult(&b, "  result", *metadata.Workflow.Result)
 	}
@@ -1326,12 +1403,15 @@ func renderValidationLog(metadata RunMetadata) string {
 	fmt.Fprintf(&b, "validation_run: %t\n", report.Run)
 	fmt.Fprintf(&b, "validation_passed: %t\n", report.Passed)
 	fmt.Fprintf(&b, "summary: %s\n", report.Summary)
+
 	if len(report.Commands) > 0 {
 		b.WriteString("commands:\n")
+
 		for _, command := range report.Commands {
 			fmt.Fprintf(&b, "- %s\n", command)
 		}
 	}
+
 	for i := range report.Results {
 		renderCommandResult(&b, fmt.Sprintf("validation_result_%d", i+1), report.Results[i])
 	}
@@ -1343,28 +1423,36 @@ func renderCommandResult(b *strings.Builder, heading string, result CommandResul
 	fmt.Fprintf(b, "%s:\n", heading)
 	fmt.Fprintf(b, "  command: %s\n", result.Command)
 	fmt.Fprintf(b, "  passed: %t\n", result.Passed)
+
 	if !result.StartedAt.IsZero() {
 		fmt.Fprintf(b, "  started_at: %s\n", result.StartedAt.UTC().Format(time.RFC3339))
 	}
+
 	if !result.CompletedAt.IsZero() {
 		fmt.Fprintf(b, "  completed_at: %s\n", result.CompletedAt.UTC().Format(time.RFC3339))
 	}
+
 	if result.Duration > 0 {
 		fmt.Fprintf(b, "  duration: %s\n", result.Duration)
 	}
+
 	if result.ExitError != "" {
 		fmt.Fprintf(b, "  exit_error: %s\n", result.ExitError)
 	}
+
 	if result.Error != "" {
 		fmt.Fprintf(b, "  error: %s\n", result.Error)
 	}
+
 	if result.OutputTruncated {
 		b.WriteString("  output_truncated: true\n")
 	}
+
 	if strings.TrimSpace(result.Stdout) != "" {
 		b.WriteString("  stdout: |\n")
 		writeIndentedBlock(b, result.Stdout, "    ")
 	}
+
 	if strings.TrimSpace(result.Stderr) != "" {
 		b.WriteString("  stderr: |\n")
 		writeIndentedBlock(b, result.Stderr, "    ")
@@ -1397,6 +1485,7 @@ func writeJSONFile(path string, value any) error {
 	if err != nil {
 		return fmt.Errorf("issue watch: encode %s: %w", path, err)
 	}
+
 	data = append(data, '\n')
 
 	if err := os.WriteFile(path, data, 0o600); err != nil {
@@ -1448,6 +1537,7 @@ func hasRequiredLabels(issueLabels, requiredLabels []string) bool {
 
 func normalizedSet(values []string) map[string]bool {
 	set := map[string]bool{}
+
 	for _, value := range values {
 		value = strings.ToLower(strings.TrimSpace(value))
 		if value != "" {
@@ -1516,17 +1606,22 @@ func safeID(value string, maxLen int) string {
 	}
 
 	var b strings.Builder
+
 	lastDash := false
+
 	for _, r := range value {
 		ok := (r >= 'A' && r <= 'Z') || (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '.' || r == '_' || r == '-'
 		if ok {
 			b.WriteRune(r)
+
 			lastDash = false
+
 			continue
 		}
 
 		if !lastDash {
 			b.WriteByte('-')
+
 			lastDash = true
 		}
 	}
@@ -1543,6 +1638,7 @@ func safeID(value string, maxLen int) string {
 	hash := fnv.New32a()
 	_, _ = hash.Write([]byte(out))
 	suffix := fmt.Sprintf("-%08x", hash.Sum32())
+
 	keep := maxLen - len(suffix)
 	if keep < 1 {
 		keep = maxLen

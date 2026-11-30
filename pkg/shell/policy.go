@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Command policy code keeps closely related audit/setup branches together.
 package shell
 
 import (
@@ -271,6 +270,7 @@ func CommandContext(ctx context.Context, opts CommandOptions) (*exec.Cmd, *Invoc
 	permissionOps = append(permissionOps, permissionOperationsWithAction(commandOps, command)...)
 	permissionOps = append(permissionOps, credentialEnvironmentPermissionOperations(env, command, opts.Audit.Caller)...)
 	permissionOps = permissionOperationsWithAuditContext(permissionOps, opts.Audit)
+
 	mode := opts.Mode
 	if mode == "" {
 		mode = ModeCaptured
@@ -309,6 +309,7 @@ func CommandContext(ctx context.Context, opts CommandOptions) (*exec.Cmd, *Invoc
 	applyPermissionDecisionAuditMetadata(&inv.record, permissionDecision.Operations)
 	inv.record.PermissionPolicy = permissionDecision.Policy
 	inv.record.PermissionRule = permissionDecision.Rule
+
 	inv.record.PermissionReason = permissionDecision.Reason
 	if !permissionDecision.Allowed {
 		inv.record.Phase = auditDecisionDenied
@@ -317,6 +318,7 @@ func CommandContext(ctx context.Context, opts CommandOptions) (*exec.Cmd, *Invoc
 		inv.record.DecisionRule = permissionDecision.Rule
 		inv.record.StartedAt = inv.startTime
 		inv.record.EndedAt = time.Now().UTC()
+
 		inv.record.DurationMillis = inv.record.EndedAt.Sub(inv.startTime).Milliseconds()
 		if err := inv.appendRecord(inv.record); err != nil {
 			return nil, nil, err
@@ -331,6 +333,7 @@ func CommandContext(ctx context.Context, opts CommandOptions) (*exec.Cmd, *Invoc
 	}
 
 	decision := authorizeCommand(opts, policy, rawCommand)
+
 	decisionReason := redactText(decision.reason, secrets)
 	if !decision.allowed {
 		inv.record.Phase = auditDecisionDenied
@@ -339,6 +342,7 @@ func CommandContext(ctx context.Context, opts CommandOptions) (*exec.Cmd, *Invoc
 		inv.record.DecisionRule = decision.rule
 		inv.record.StartedAt = inv.startTime
 		inv.record.EndedAt = time.Now().UTC()
+
 		inv.record.DurationMillis = inv.record.EndedAt.Sub(inv.startTime).Milliseconds()
 		if err := inv.appendRecord(inv.record); err != nil {
 			return nil, nil, err
@@ -351,6 +355,7 @@ func CommandContext(ctx context.Context, opts CommandOptions) (*exec.Cmd, *Invoc
 	inv.record.Decision = auditDecisionAllowed
 	inv.record.DecisionReason = decision.reason
 	inv.record.DecisionRule = decision.rule
+
 	inv.record.StartedAt = inv.startTime
 	if err := inv.appendRecord(inv.record); err != nil {
 		return nil, nil, err
@@ -382,8 +387,10 @@ func credentialEnvironmentPermissionOperations(env []string, action, source stri
 	}
 
 	names := make([]string, 0)
+
 	for _, pair := range env {
 		key, value, ok := strings.Cut(pair, "=")
+
 		key = strings.TrimSpace(key)
 		if !ok || key == "" || value == "" || !credentialEnv(key) {
 			continue
@@ -436,6 +443,7 @@ func permissionOperationKindStrings(ops []permission.Operation) []string {
 
 	seen := make(map[permission.OperationKind]bool)
 	out := make([]string, 0, len(permission.KnownOperationKinds()))
+
 	for _, op := range ops {
 		if op.Kind != "" && !seen[op.Kind] {
 			seen[op.Kind] = true
@@ -555,6 +563,7 @@ func RunCommand(ctx context.Context, opts CommandOptions) (Result, error) {
 	}
 
 	runErr := cmd.Run()
+
 	result := Result{
 		StartedAt:       inv.startTime,
 		Duration:        time.Since(inv.startTime),
@@ -605,6 +614,7 @@ func (i *Invocation) Finish(opts FinishOptions) error {
 		}
 
 		record.OutputCapture = string(capture)
+
 		record.OutputNote = strings.TrimSpace(opts.OutputNote)
 		if capture == OutputCaptured {
 			path, err := i.writeOutput(opts.Stdout, opts.Stderr)
@@ -612,6 +622,7 @@ func (i *Invocation) Finish(opts FinishOptions) error {
 				record.OutputCapture = string(OutputNotCaptured)
 				record.OutputNote = appendOutputNote(record.OutputNote, "redacted output capture failed: "+err.Error())
 				i.finishErr = errors.Join(err, i.appendRecord(record))
+
 				return
 			}
 
@@ -626,6 +637,7 @@ func (i *Invocation) Finish(opts FinishOptions) error {
 
 func appendOutputNote(existing, note string) string {
 	existing = strings.TrimSpace(existing)
+
 	note = strings.TrimSpace(note)
 	if existing == "" {
 		return note
@@ -761,16 +773,20 @@ func buildCommandEnvironment(opts CommandOptions, policy Policy) ([]string, []En
 	}
 
 	applyExplicitEnv(child, ambient, opts.EnvList, policy, &diff, &secrets)
+
 	if len(opts.Env) > 0 {
 		keys := make([]string, 0, len(opts.Env))
 		for key := range opts.Env {
 			keys = append(keys, key)
 		}
+
 		slices.Sort(keys)
+
 		pairs := make([]string, 0, len(keys))
 		for _, key := range keys {
 			pairs = append(pairs, key+"="+opts.Env[key])
 		}
+
 		applyExplicitEnv(child, ambient, pairs, policy, &diff, &secrets)
 	}
 
@@ -780,6 +796,7 @@ func buildCommandEnvironment(opts CommandOptions, policy Policy) ([]string, []En
 func applyExplicitEnv(child, ambient map[string]string, pairs []string, policy Policy, diff *[]EnvChange, secrets *[]secretValue) {
 	for _, pair := range pairs {
 		key, value, ok := strings.Cut(pair, "=")
+
 		key = strings.TrimSpace(key)
 		if !ok || key == "" {
 			continue
@@ -792,6 +809,7 @@ func applyExplicitEnv(child, ambient map[string]string, pairs []string, policy P
 			}
 
 			delete(child, key)
+
 			continue
 		}
 
@@ -912,6 +930,7 @@ func envAllowed(key string, policy Policy) bool {
 
 func envNameMatches(pattern, key string) bool {
 	pattern = strings.TrimSpace(pattern)
+
 	key = strings.TrimSpace(key)
 	if pattern == "" || key == "" {
 		return false
@@ -988,6 +1007,7 @@ func credentialAssignmentDenied(key string, policy Policy) bool {
 func matchesAnyCommand(program string, patterns []string) bool {
 	program = strings.TrimSpace(program)
 	base := filepath.Base(program)
+
 	for _, pattern := range patterns {
 		pattern = strings.TrimSpace(pattern)
 		if pattern == "" {
@@ -1082,6 +1102,7 @@ func shellTokensDeniedCredentialAssignment(tokens []shellToken, policy Policy, d
 			expectCommand = true
 			activeWrapper = ""
 			skipWrapperValue = false
+
 			continue
 		}
 
@@ -1098,6 +1119,7 @@ func shellTokensDeniedCredentialAssignment(tokens []shellToken, policy Policy, d
 
 			if shellAssignment(token.value) {
 				name, _, _ := strings.Cut(token.value, "=")
+
 				name = strings.TrimSpace(name)
 				if credentialAssignmentDenied(name, policy) {
 					return name, true
@@ -1117,8 +1139,10 @@ func shellTokensDeniedCredentialAssignment(tokens []shellToken, policy Policy, d
 			expectCommand = true
 			activeWrapper = ""
 			skipWrapperValue = false
+
 			continue
 		}
+
 		if !ok {
 			continue
 		}
@@ -1174,6 +1198,7 @@ func shellSubstitutionsDeniedCredentialAssignment(command string, policy Policy,
 
 func matchesAnyGlob(path string, globs []string) bool {
 	path = filepath.Clean(path)
+
 	for _, glob := range globs {
 		glob = strings.TrimSpace(glob)
 		if glob == "" {
@@ -1258,6 +1283,7 @@ func programPathArgument(program string) (string, bool) {
 func pathArguments(dir string, args []string, command string) []string {
 	paths := make([]string, 0)
 	seen := make(map[string]struct{})
+
 	for _, arg := range args {
 		if strings.TrimSpace(command) != "" && strings.TrimSpace(arg) == strings.TrimSpace(command) {
 			continue
@@ -1293,6 +1319,7 @@ func appendShellPathArguments(dir string, tokens []shellToken, paths *[]string, 
 			expectCommand = true
 			continue
 		}
+
 		if !ok {
 			continue
 		}
@@ -1311,6 +1338,7 @@ func appendShellPathArguments(dir string, tokens []shellToken, paths *[]string, 
 		if shellProgram(name) && depth < maxNestedShellInspectionDepth {
 			if scriptIndex, script, ok := shellScriptArgumentIndexFromTokens(tokens[i+1:]); ok {
 				skipPathArgument[i+1+scriptIndex] = struct{}{}
+
 				appendShellPathArguments(dir, shellTokens(script), paths, seen, depth+1)
 			}
 		}
@@ -1337,6 +1365,7 @@ func addPathArgument(dir, arg string, paths *[]string, seen map[string]struct{})
 	}
 
 	addUniquePath(paths, seen, arg)
+
 	if !filepath.IsAbs(arg) && strings.TrimSpace(dir) != "" && !strings.HasPrefix(arg, "~") {
 		addUniquePath(paths, seen, filepath.Join(dir, arg))
 	}
@@ -1417,6 +1446,7 @@ func embeddedRedirectionFragments(arg string) []string {
 	}
 
 	fragments := make([]string, 0)
+
 	for i := 1; i < len(arg); i++ {
 		if arg[i] != '>' && arg[i] != '<' {
 			continue
@@ -1493,6 +1523,7 @@ func appendShellCommandNames(names *[]string, seen map[string]struct{}, tokens [
 			expectCommand = true
 			activeWrapper = ""
 			skipWrapperValue = false
+
 			continue
 		}
 
@@ -1510,6 +1541,7 @@ func appendShellCommandNames(names *[]string, seen map[string]struct{}, tokens [
 			if wrapper, ok := shellWrapperCommand(token.value); ok {
 				addShellCommandName(names, seen, wrapper)
 				activeWrapper = wrapper
+
 				continue
 			}
 		}
@@ -1519,13 +1551,16 @@ func appendShellCommandNames(names *[]string, seen map[string]struct{}, tokens [
 			expectCommand = true
 			activeWrapper = ""
 			skipWrapperValue = false
+
 			continue
 		}
+
 		if !ok {
 			continue
 		}
 
 		addShellCommandName(names, seen, name)
+
 		if shellEval(name) && depth < maxNestedShellInspectionDepth {
 			if script := evalScriptArgumentFromTokens(tokens[i+1:]); script != "" {
 				appendShellCommandNames(names, seen, shellTokens(script), depth+1)
@@ -1626,6 +1661,7 @@ func evalScriptArgumentIndexesFromTokens(tokens []shellToken) (indexes []int, sc
 
 func shellScriptArgumentIndexFromTokens(tokens []shellToken) (index int, script string, ok bool) {
 	args := make([]string, 0, len(tokens))
+
 	indexes := make([]int, 0, len(tokens))
 	for i, token := range tokens {
 		if token.operator {
@@ -1646,8 +1682,12 @@ func shellScriptArgumentIndexFromTokens(tokens []shellToken) (index int, script 
 
 func shellTokens(command string) []shellToken {
 	tokens := make([]shellToken, 0)
-	var current strings.Builder
-	var quote rune
+
+	var (
+		current strings.Builder
+		quote   rune
+	)
+
 	escaped := false
 
 	flush := func() {
@@ -1662,7 +1702,9 @@ func shellTokens(command string) []shellToken {
 	for _, r := range command {
 		if escaped {
 			current.WriteRune(r)
+
 			escaped = false
+
 			continue
 		}
 
@@ -1678,6 +1720,7 @@ func shellTokens(command string) []shellToken {
 			}
 
 			current.WriteRune(r)
+
 			continue
 		}
 
@@ -1688,6 +1731,7 @@ func shellTokens(command string) []shellToken {
 			flush()
 		case '\n', ';', '|', '&', '(', ')', '`':
 			flush()
+
 			tokens = append(tokens, shellToken{value: string(r), operator: true})
 		default:
 			current.WriteRune(r)
@@ -1702,11 +1746,14 @@ func shellTokens(command string) []shellToken {
 //nolint:cyclop,gocognit // Quote-aware command-substitution scanning is branchy but intentionally local and auditable.
 func shellCommandSubstitutions(command string) []string {
 	scripts := make([]string, 0)
+
 	var quote byte
+
 	escaped := false
 
 	for i := 0; i < len(command); i++ {
 		c := command[i]
+
 		if escaped {
 			escaped = false
 			continue
@@ -1759,8 +1806,10 @@ func shellCommandSubstitutions(command string) []string {
 
 func closingBacktick(command string, start int) (int, bool) {
 	escaped := false
+
 	for i := start; i < len(command); i++ {
 		c := command[i]
+
 		if escaped {
 			escaped = false
 			continue
@@ -1781,11 +1830,14 @@ func closingBacktick(command string, start int) (int, bool) {
 
 func closingDollarParen(command string, start int) (int, bool) {
 	depth := 1
+
 	var quote byte
+
 	escaped := false
 
 	for i := start; i < len(command); i++ {
 		c := command[i]
+
 		if escaped {
 			escaped = false
 			continue
@@ -2103,6 +2155,7 @@ func shellTokensHaveNetworkCommand(tokens []shellToken, depth int) bool {
 			expectCommand = true
 			activeWrapper = ""
 			skipWrapperValue = false
+
 			continue
 		}
 
@@ -2128,8 +2181,10 @@ func shellTokensHaveNetworkCommand(tokens []shellToken, depth int) bool {
 			expectCommand = true
 			activeWrapper = ""
 			skipWrapperValue = false
+
 			continue
 		}
+
 		if !ok {
 			continue
 		}
@@ -2276,6 +2331,7 @@ func isDestructiveCommand(program string, args []string, command string) bool {
 	}
 
 	lower := strings.ToLower(command)
+
 	destructivePatterns := []*regexp.Regexp{
 		regexp.MustCompile(`\brm\s+-[^\n;&|]*r[^\n;&|]*f[^\n;&|]*(/|\*|~|\$home|\.\.?)(\s|$|/)`),
 		regexp.MustCompile(`\bmkfs(\.[a-z0-9]+)?\b`),
@@ -2307,6 +2363,7 @@ func shellTokensHaveDestructiveCommand(tokens []shellToken, depth int) bool {
 			expectCommand = true
 			activeWrapper = ""
 			skipWrapperValue = false
+
 			continue
 		}
 
@@ -2332,8 +2389,10 @@ func shellTokensHaveDestructiveCommand(tokens []shellToken, depth int) bool {
 			expectCommand = true
 			activeWrapper = ""
 			skipWrapperValue = false
+
 			continue
 		}
+
 		if !ok {
 			continue
 		}
@@ -2394,10 +2453,12 @@ func shellSubstitutionsHaveDestructiveCommand(command string, depth int) bool {
 func rmArgsDangerous(args []string) bool {
 	recursive := false
 	force := false
+
 	for _, arg := range args {
 		if strings.HasPrefix(arg, "-") {
 			recursive = recursive || strings.Contains(arg, "r") || strings.Contains(arg, "R")
 			force = force || strings.Contains(arg, "f")
+
 			continue
 		}
 
@@ -2537,8 +2598,10 @@ func (i *Invocation) writeOutput(stdout, stderr string) (string, error) {
 	}
 
 	var buf bytes.Buffer
+
 	enc := json.NewEncoder(&buf)
 	enc.SetIndent("", "  ")
+
 	if err := enc.Encode(payload); err != nil {
 		return "", fmt.Errorf("shell: encode audit output: %w", err)
 	}
@@ -2557,6 +2620,7 @@ type secretValue struct {
 
 func redactText(text string, secrets []secretValue) string {
 	redacted := text
+
 	for _, secret := range secrets {
 		if secret.value == "" {
 			continue
@@ -2607,6 +2671,7 @@ var commonSensitiveTextPatterns = []struct {
 
 func redactCommonSensitiveText(text string) string {
 	redacted := text
+
 	for _, secretPattern := range commonSensitiveTextPatterns {
 		replacement := secretPattern.replacement
 		if replacement == "" {

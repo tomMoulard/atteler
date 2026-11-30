@@ -1,4 +1,4 @@
-//nolint:cyclop,gocognit,gocritic,govet,modernize,staticcheck,wrapcheck,wsl_v5 // Git history parsing keeps related git-format branches close for auditability.
+//nolint:cyclop,gocognit,gocritic,govet,modernize,staticcheck // Git history parsing keeps related git-format branches close for auditability.
 package githistory
 
 import (
@@ -74,6 +74,7 @@ func Collect(ctx context.Context, opts CollectorOptions) ([]Commit, error) {
 	}
 
 	args := logArgs(opts)
+
 	stdout, stderr, err := runner.RunGit(ctx, opts.RepoDir, args, opts.Policy, auditWithDefaultCaller(opts.Audit))
 	if err != nil {
 		return nil, fmt.Errorf("githistory: git log: %w%s", err, stderrSuffix(stderr))
@@ -99,6 +100,7 @@ func Collect(ctx context.Context, opts CollectorOptions) ([]Commit, error) {
 		}
 
 		diffArgs := []string{"show", "--format=", "--find-renames", "--patch", "--unified=3", commits[i].Hash}
+
 		diff, diffStderr, diffErr := runner.RunGit(ctx, opts.RepoDir, diffArgs, opts.Policy, auditWithDefaultCaller(opts.Audit))
 		if diffErr != nil {
 			return nil, fmt.Errorf("githistory: git show %s: %w%s", commits[i].Hash, diffErr, stderrSuffix(diffStderr))
@@ -124,12 +126,13 @@ func (r shellGitRunner) RunGit(ctx context.Context, dir string, args []string, p
 		Audit:   audit,
 	})
 	if err != nil {
-		return "", "", err
+		return "", "", fmt.Errorf("prepare git command: %w", err)
 	}
 
 	runErr := cmd.Run()
 	auditStdout := stdout.String()
 	auditStderr := stderr.String()
+
 	if r.RedactOutput != nil {
 		auditStdout = r.RedactOutput(auditStdout)
 		auditStderr = r.RedactOutput(auditStderr)
@@ -170,21 +173,27 @@ func logArgs(opts CollectorOptions) []string {
 	if query.All {
 		args = append(args, "--all")
 	}
+
 	if query.FirstParent {
 		args = append(args, "--first-parent")
 	}
+
 	if query.NoMerges {
 		args = append(args, "--no-merges")
 	}
+
 	if query.MergesOnly {
 		args = append(args, "--merges")
 	}
+
 	if !query.Since.IsZero() {
 		args = append(args, "--since="+query.Since.Format(time.RFC3339))
 	}
+
 	if !query.Until.IsZero() {
 		args = append(args, "--until="+query.Until.Format(time.RFC3339))
 	}
+
 	for _, author := range query.Authors {
 		if author = strings.TrimSpace(author); author != "" {
 			args = append(args, "--author="+author)
@@ -194,6 +203,7 @@ func logArgs(opts CollectorOptions) []string {
 	if strings.TrimSpace(query.Range) != "" {
 		args = append(args, strings.TrimSpace(query.Range))
 	}
+
 	for _, ref := range query.Refs {
 		if ref = strings.TrimSpace(ref); ref != "" {
 			args = append(args, ref)
@@ -201,6 +211,7 @@ func logArgs(opts CollectorOptions) []string {
 	}
 
 	args = append(args, "--")
+
 	for _, path := range query.Paths {
 		if path = strings.TrimSpace(path); path != "" {
 			args = append(args, path)
@@ -264,6 +275,7 @@ func parseCollectedLog(text string) ([]Commit, error) {
 			}
 
 			current = &commit
+
 			continue
 		}
 
@@ -273,10 +285,12 @@ func parseCollectedLog(text string) ([]Commit, error) {
 
 		if change, ok := parseNumstat(line); ok {
 			current.Changes = append(current.Changes, change)
+
 			current.Files = appendUnique(current.Files, change.Path)
 			if change.OldPath != "" {
 				current.Files = appendUnique(current.Files, change.OldPath)
 			}
+
 			continue
 		}
 
@@ -299,6 +313,7 @@ func parseCollectedLog(text string) ([]Commit, error) {
 		finalizeCollectedCommit(current)
 		commits = append(commits, cloneCommit(*current))
 	}
+
 	if collectingHeader {
 		commit, err := parseCollectedHeaderBlock(headerLines)
 		if err != nil {
@@ -340,9 +355,11 @@ func parseCollectedHeader(line string) (Commit, error) {
 	if len(fields) >= 6 {
 		commit.Body = strings.TrimSpace(fields[5])
 	}
+
 	if len(fields) == 7 {
 		commit.Refs = splitRefs(fields[6])
 	}
+
 	if commit.Hash == "" {
 		return Commit{}, errors.New("commit hash is required")
 	}
@@ -372,6 +389,7 @@ func parseNumstat(line string) (ChangedFile, bool) {
 	if err != nil {
 		return ChangedFile{}, false
 	}
+
 	deleted, err := strconv.Atoi(fields[1])
 	if err != nil {
 		return ChangedFile{}, false
@@ -395,11 +413,13 @@ func parseRenameSummary(line string) (oldPath, newPath string, ok bool) {
 	}
 
 	oldPath, newPath = splitRenamePath(line)
+
 	return oldPath, newPath, oldPath != "" && newPath != ""
 }
 
 func parseModeSummary(line string) (path, status string, ok bool) {
 	line = strings.TrimSpace(line)
+
 	fields := strings.Fields(line)
 	if len(fields) < 4 || fields[1] != "mode" {
 		return "", "", false
@@ -415,6 +435,7 @@ func parseModeSummary(line string) (path, status string, ok bool) {
 	}
 
 	path = normalizeRenamePath(strings.Join(fields[3:], " "))
+
 	return path, status, path != ""
 }
 
@@ -442,6 +463,7 @@ func inferRelations(hash, text string) CommitRelations {
 		return !(r == '#' || r == '-' || r == '_' || r == '/' || (r >= '0' && r <= '9') || (r >= 'A' && r <= 'Z') || (r >= 'a' && r <= 'z'))
 	}) {
 		token = strings.TrimSpace(token)
+
 		lower := strings.ToLower(token)
 		if strings.HasPrefix(token, "#") && len(token) > 1 {
 			if hashRefLooksPullRequest(text, token) {
@@ -449,11 +471,14 @@ func inferRelations(hash, text string) CommitRelations {
 			} else {
 				relations.IssueRefs = appendUnique(relations.IssueRefs, token)
 			}
+
 			continue
 		}
+
 		if strings.HasPrefix(lower, "gh-") && len(token) > 3 {
 			relations.IssueRefs = appendUnique(relations.IssueRefs, token)
 		}
+
 		if strings.HasPrefix(lower, "pr-") && len(token) > 3 {
 			relations.PRRefs = appendUnique(relations.PRRefs, token)
 		}
@@ -477,10 +502,12 @@ func hashRefLooksPullRequest(text, token string) bool {
 		}
 
 		idx += offset
+
 		prefix := lowerText[:idx]
 		if len(prefix) > 32 {
 			prefix = prefix[len(prefix)-32:]
 		}
+
 		if strings.HasSuffix(prefix, "pull request ") || strings.HasSuffix(prefix, "pr ") {
 			return true
 		}
@@ -491,6 +518,7 @@ func hashRefLooksPullRequest(text, token string) bool {
 
 func revertedHash(text string) string {
 	const prefix = "This reverts commit "
+
 	idx := strings.Index(text, prefix)
 	if idx < 0 {
 		return ""
@@ -498,12 +526,14 @@ func revertedHash(text string) string {
 
 	remainder := text[idx+len(prefix):]
 	remainder = strings.TrimLeft(remainder, " \t")
+
 	end := strings.IndexFunc(remainder, func(r rune) bool {
 		return !((r >= '0' && r <= '9') || (r >= 'a' && r <= 'f') || (r >= 'A' && r <= 'F'))
 	})
 	if end >= 0 {
 		remainder = remainder[:end]
 	}
+
 	if len(remainder) < 7 {
 		return ""
 	}
@@ -518,6 +548,7 @@ func mergeRename(commit *Commit, oldPath, newPath string) {
 			commit.Changes[i].Renamed = true
 			commit.Changes[i].Status = "renamed"
 			commit.Files = appendUnique(commit.Files, oldPath)
+
 			return
 		}
 	}
@@ -541,6 +572,7 @@ func mergeChangeStatus(commit *Commit, path, status string) {
 		if commit.Changes[i].Path == path {
 			commit.Changes[i].Status = status
 			commit.Files = appendUnique(commit.Files, path)
+
 			return
 		}
 	}
@@ -554,6 +586,7 @@ func mergeChangeStatus(commit *Commit, path, status string) {
 
 func boundedSanitizedDiff(hash, diff string, maxBytes int) (string, bool) {
 	truncated := false
+
 	if len(diff) > maxBytes {
 		diff = diff[:maxBytes]
 		truncated = true
@@ -574,6 +607,7 @@ func splitRenamePath(path string) (string, string) {
 	}
 
 	left = normalizeRenamePath(left)
+
 	right = normalizeRenamePath(right)
 	if strings.Contains(left, "{") && strings.Contains(right, "}") {
 		return expandBraceRename(left + " => " + right)
@@ -587,10 +621,12 @@ func expandBraceRename(path string) (string, string) {
 	if !ok {
 		return "", normalizeRenamePath(path)
 	}
+
 	mid, suffix, ok := strings.Cut(rest, "}")
 	if !ok {
 		return "", normalizeRenamePath(path)
 	}
+
 	left, right, ok := strings.Cut(mid, " => ")
 	if !ok {
 		return "", normalizeRenamePath(path)
@@ -605,9 +641,11 @@ func normalizeRenamePath(path string) string {
 
 func splitRefs(text string) []string {
 	parts := strings.Split(text, ",")
+
 	refs := make([]string, 0, len(parts))
 	for _, part := range parts {
 		part = strings.TrimSpace(part)
+
 		part = strings.TrimPrefix(part, "HEAD -> ")
 		if part != "" {
 			refs = append(refs, part)
@@ -622,6 +660,7 @@ func appendUnique(values []string, value string) []string {
 	if value == "" {
 		return values
 	}
+
 	for _, existing := range values {
 		if existing == value {
 			return values

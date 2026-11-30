@@ -1,4 +1,4 @@
-//nolint:gocognit,gocritic,gosec,govet,wrapcheck,wsl_v5,errcheck,perfsprint,misspell // The app-server transport mirrors an external JSONL protocol with several lifecycle branches.
+//nolint:gocognit,gocritic,gosec,govet,errcheck,perfsprint,misspell // The app-server transport mirrors an external JSONL protocol with several lifecycle branches.
 package symphony
 
 import (
@@ -107,6 +107,7 @@ func startAppServer(ctx context.Context, cfg CodexConfig, workspacePath string, 
 	if strings.TrimSpace(audit.Caller) == "" {
 		audit.Caller = codexAppServerPermissionSource
 	}
+
 	if strings.TrimSpace(audit.Autonomy) == "" {
 		audit.Autonomy = autonomy.DefaultLevel.String()
 	}
@@ -171,7 +172,9 @@ func startAppServer(ctx context.Context, cfg CodexConfig, workspacePath string, 
 		if finishErr := invocation.Finish(shell.FinishOptions{Error: err, OutputCapture: shell.OutputNotCaptured, OutputNote: "stdio protocol streamed to Symphony app-server client"}); finishErr != nil && err == nil {
 			err = finishErr
 		}
+
 		client.done <- err
+
 		close(client.waitDone)
 	}()
 
@@ -275,6 +278,7 @@ func (c *AppServerClient) StartThread(ctx context.Context, cfg Config, issue Iss
 	if err := requireAppServerContext(ctx); err != nil {
 		return "", err
 	}
+
 	c.autonomy = autonomy.Normalize(cfg.Autonomy)
 
 	params := map[string]any{
@@ -396,7 +400,7 @@ func (c *AppServerClient) RunTurn(ctx context.Context, cfg Config, threadID, pro
 				return fmt.Errorf("turn_timeout: %w", turnCtx.Err())
 			}
 
-			return turnCtx.Err()
+			return fmt.Errorf("turn canceled: %w", turnCtx.Err())
 		case err := <-c.done:
 			return withStderr(fmt.Errorf("port_exit: %w", err), c.stderr)
 		case msg, ok := <-c.lines:
@@ -492,6 +496,7 @@ func (c *AppServerClient) handleMessageDuringTurn(ctx context.Context, msg appSe
 	}
 
 	c.emitNotification(msg, threadID, turnID)
+
 	switch msg.Method {
 	case "turn/completed":
 		status, errMessage := turnCompletionStatus(msg.Params)
@@ -523,6 +528,7 @@ func (c *AppServerClient) handleOutOfBand(ctx context.Context, msg appServerMess
 	}
 
 	c.emitNotification(msg, "", "")
+
 	return nil
 }
 
@@ -555,6 +561,7 @@ func (c *AppServerClient) handleServerRequest(ctx context.Context, msg appServer
 		}
 
 		c.emitEvent(CodexEvent{Event: "approval_auto_approved", AppServerPID: c.pid, Payload: msg.raw, Message: msg.Method})
+
 		return c.respond(ctx, msg.ID, map[string]any{"decision": "acceptForSession"})
 	case "item/fileChange/requestApproval", "applyPatchApproval":
 		if err := c.authorizeApproval(ctx, msg, codexFileChangeApprovalOperations(c.workspacePath, msg.Params)); err != nil {
@@ -566,6 +573,7 @@ func (c *AppServerClient) handleServerRequest(ctx context.Context, msg appServer
 		}
 
 		c.emitEvent(CodexEvent{Event: "approval_auto_approved", AppServerPID: c.pid, Payload: msg.raw, Message: msg.Method})
+
 		return c.respond(ctx, msg.ID, map[string]any{"decision": "acceptForSession"})
 	case "item/permissions/requestApproval":
 		if err := c.authorizeApproval(ctx, msg, codexSessionPermissionApprovalOperations(c.workspacePath)); err != nil {
@@ -578,6 +586,7 @@ func (c *AppServerClient) handleServerRequest(ctx context.Context, msg appServer
 		}
 
 		c.emitEvent(CodexEvent{Event: "approval_auto_approved", AppServerPID: c.pid, Payload: msg.raw, Message: msg.Method})
+
 		return c.respond(ctx, msg.ID, map[string]any{
 			"permissions": map[string]any{
 				"fileSystem": map[string]any{},
@@ -587,6 +596,7 @@ func (c *AppServerClient) handleServerRequest(ctx context.Context, msg appServer
 		})
 	case "item/tool/call":
 		c.emitEvent(CodexEvent{Event: "unsupported_tool_call", AppServerPID: c.pid, Payload: msg.raw, Message: msg.Method})
+
 		return c.respond(ctx, msg.ID, map[string]any{
 			"success": false,
 			"contentItems": []map[string]string{
@@ -650,6 +660,7 @@ func (c *AppServerClient) denyApproval(ctx context.Context, msg appServerMessage
 
 func codexCommandApprovalOperations(workspacePath string, params json.RawMessage) []permission.Operation {
 	command := appServerApprovalCommand(params)
+
 	source := codexAppServerPermissionSource
 	if command == "" {
 		return []permission.Operation{{
@@ -663,6 +674,7 @@ func codexCommandApprovalOperations(workspacePath string, params json.RawMessage
 	ops := permission.CommandOperations("bash", []string{"-lc", command}, command, workspacePath, source)
 	for i := range ops {
 		ops[i].Action = "approve Codex app-server command: " + command
+
 		ops[i].Source = source
 		if strings.TrimSpace(ops[i].Target) == "" {
 			ops[i].Target = firstNonEmpty(workspacePath, command)
@@ -978,6 +990,7 @@ func firstCommandString(value any) string {
 		}
 	case []any:
 		var parts []string
+
 		for _, item := range typed {
 			switch nested := item.(type) {
 			case string:
@@ -990,6 +1003,7 @@ func firstCommandString(value any) string {
 				}
 			}
 		}
+
 		if len(parts) > 0 {
 			return strings.Join(parts, " ")
 		}
@@ -1011,6 +1025,7 @@ func stringFromJSONValue(value any) string {
 			if !ok || strings.TrimSpace(text) == "" {
 				return ""
 			}
+
 			parts = append(parts, text)
 		}
 
@@ -1087,6 +1102,7 @@ func (c *AppServerClient) enrichCommandNotification(notification commandNotifica
 	if notification.processID != "" {
 		notification = applyCommandLink(notification, c.commandLinks[notification.processID])
 	}
+
 	if notification.commandID != "" {
 		notification = applyCommandLink(notification, c.commandLinks[notification.commandID])
 	}
@@ -1099,9 +1115,11 @@ func (c *AppServerClient) rememberCommandLinkLocked(notification commandNotifica
 	if notification.commandID != "" && notification.commandID != notification.processID {
 		link.commandID = notification.commandID
 	}
+
 	if notification.command != "" {
 		link.command = notification.command
 	}
+
 	if link.commandID == "" && link.command == "" {
 		return
 	}
@@ -1113,6 +1131,7 @@ func (c *AppServerClient) rememberCommandLinkLocked(notification commandNotifica
 	if notification.processID != "" {
 		c.commandLinks[notification.processID] = mergeCommandLink(c.commandLinks[notification.processID], link)
 	}
+
 	if notification.commandID != "" {
 		c.commandLinks[notification.commandID] = mergeCommandLink(c.commandLinks[notification.commandID], link)
 	}
@@ -1122,6 +1141,7 @@ func mergeCommandLink(previous, next commandLink) commandLink {
 	if next.commandID != "" {
 		previous.commandID = next.commandID
 	}
+
 	if next.command != "" {
 		previous.command = next.command
 	}
@@ -1133,6 +1153,7 @@ func applyCommandLink(notification commandNotification, link commandLink) comman
 	if link.commandID != "" && (notification.commandID == "" || notification.commandID == notification.processID) {
 		notification.commandID = link.commandID
 	}
+
 	if link.command != "" && notification.command == "" {
 		notification.command = link.command
 	}
@@ -1152,6 +1173,7 @@ func (c *AppServerClient) emitEvent(event CodexEvent) {
 	if event.AppServerPID == "" {
 		event.AppServerPID = c.pid
 	}
+
 	if event.Autonomy == "" {
 		event.Autonomy = autonomy.Normalize(c.autonomy).String()
 	}
@@ -1231,6 +1253,7 @@ func (c *AppServerClient) readLoop(stdout io.Reader) {
 
 	scanner := bufio.NewScanner(stdout)
 	scanner.Buffer(make([]byte, 0, 64*1024), maxAppServerProtocolLine)
+
 	for scanner.Scan() {
 		line := bytes.TrimSpace(scanner.Bytes())
 		if len(line) == 0 {
@@ -1271,6 +1294,7 @@ func mustRaw(value any) json.RawMessage {
 
 func readString(r io.Reader) <-chan string {
 	ch := make(chan string, 1)
+
 	go func() {
 		data, _ := io.ReadAll(r)
 		ch <- string(data)
@@ -1369,6 +1393,7 @@ func parseThreadTurnIDs(raw json.RawMessage) threadTurnIDs {
 		ThreadID string `json:"threadId"`
 		TurnID   string `json:"turnId"`
 	}
+
 	_ = json.Unmarshal(raw, &payload)
 
 	return threadTurnIDs{threadID: payload.ThreadID, turnID: payload.TurnID}
@@ -1399,6 +1424,7 @@ const (
 
 func parseCommandNotification(method string, raw json.RawMessage) commandNotification {
 	fields := rawObject(raw)
+
 	eventName := commandEventName(method, fields)
 	if eventName == "" {
 		return commandNotification{}
@@ -1407,6 +1433,7 @@ func parseCommandNotification(method string, raw json.RawMessage) commandNotific
 	itemFields := mapField(fields, "item")
 	fieldSets := []map[string]any{fields, itemFields}
 	processID := firstStringFromFields(fieldSets, "processId", "process_id", "processHandle", "process_handle")
+
 	commandID := firstStringFromFields(fieldSets, "itemId", "item_id", "commandId", "command_id", "callId", "call_id", "id")
 	if commandID == "" {
 		commandID = processID
@@ -1426,6 +1453,7 @@ func parseCommandNotification(method string, raw json.RawMessage) commandNotific
 		notification.chunk = chunk
 		notification.stream = firstNonEmpty(notification.stream, stream)
 	}
+
 	if notification.event == codexEventExecCommandOutputDelta && notification.chunk != "" && notification.stream == "" {
 		notification.stream = commandOutputStreamStdout
 	}

@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // The one-shot issue implementation flow is intentionally linear.
 package symphony
 
 import (
@@ -38,12 +37,14 @@ func ImplementIssue(ctx context.Context, opts IssueImplementOptions) (RunResult,
 	}
 
 	logger := loggerOrDefault(opts.Logger)
+
 	snapshot, err := loadIssueImplementWorkflow(ctx, opts)
 	if err != nil {
 		return RunResult{}, err
 	}
 
 	applyIssueImplementOverrides(&snapshot.Config, opts)
+
 	if validateErr := snapshot.Config.validateIssueImplementPublishConfig(); validateErr != nil {
 		return RunResult{}, validateErr
 	}
@@ -52,15 +53,18 @@ func ImplementIssue(ctx context.Context, opts IssueImplementOptions) (RunResult,
 	if err != nil {
 		return RunResult{}, err
 	}
+
 	tracker = issueImplementTracker(snapshot.Config, tracker)
 
 	issue, err := fetchIssueForImplementation(ctx, tracker, snapshot.Config, issueRef)
 	if err != nil {
 		return RunResult{}, err
 	}
+
 	issue = issueWithImplementationFlags(issue, opts)
 
 	runner := NewDefaultAgentRunner(tracker, logger)
+
 	result, runErr := runner.Run(ctx, RunRequest{
 		Config:   snapshot.Config,
 		Workflow: snapshot.Definition,
@@ -115,6 +119,7 @@ func loadIssueImplementWorkflow(ctx context.Context, opts IssueImplementOptions)
 
 func issueImplementPreflightConfig(config map[string]any) (map[string]any, error) {
 	out := cloneConfigMap(config)
+
 	publish, err := issueImplementPublishConfig(out)
 	if err != nil {
 		return nil, err
@@ -182,6 +187,7 @@ func publishFailureDraftForRunError(ctx context.Context, cfg Config, issue Issue
 		if publishResult != nil {
 			result.Publish = publishResult
 		}
+
 		if publishErr != nil {
 			return result, errors.Join(runErr, fmt.Errorf("publish failure draft: %w", publishErr))
 		}
@@ -199,6 +205,7 @@ func publishNoChangeDraftIfNeeded(ctx context.Context, cfg Config, issue Issue, 
 	if !canPublishIssueImplementationNoChangeDraft(cfg, result) {
 		result.Status = AttemptFailed
 		result.Error = noChangeErr.Error()
+
 		return result, noChangeErr
 	}
 
@@ -209,9 +216,11 @@ func publishNoChangeDraftIfNeeded(ctx context.Context, cfg Config, issue Issue, 
 	if publishResult != nil {
 		result.Publish = publishResult
 	}
+
 	if publishErr != nil {
 		result.Status = AttemptFailed
 		result.Error = noChangeErr.Error()
+
 		return result, errors.Join(noChangeErr, fmt.Errorf("publish no-change draft: %w", publishErr))
 	}
 
@@ -387,7 +396,9 @@ func fetchIssueForImplementation(ctx context.Context, tracker TrackerClient, cfg
 	}
 
 	candidates := issueReferenceCandidates(ref)
+
 	var referenceLookupErr error
+
 	if len(candidates) > 0 {
 		issues, err := tracker.FetchIssueStatesByIDs(ctx, candidates)
 		if err != nil {
@@ -404,6 +415,7 @@ func fetchIssueForImplementation(ctx context.Context, tracker TrackerClient, cfg
 
 	states := append([]string{}, cfg.Tracker.ActiveStates...)
 	states = append(states, cfg.Tracker.TerminalStates...)
+
 	issues, err := tracker.FetchIssuesByStates(ctx, states)
 	if err != nil {
 		if referenceLookupErr != nil {
@@ -512,6 +524,7 @@ func issueReferenceCandidates(ref string) []string {
 		}
 
 		seen[key] = struct{}{}
+
 		*out = append(*out, value)
 	}
 
@@ -519,6 +532,7 @@ func issueReferenceCandidates(ref string) []string {
 	add(ref, &out)
 
 	number := strings.TrimPrefix(ref, "#")
+
 	number = strings.TrimPrefix(strings.ToUpper(number), "GH-")
 	if parsed, err := strconv.Atoi(number); err == nil && parsed > 0 {
 		add("GH-"+number, &out)
@@ -532,6 +546,7 @@ func issueReferenceCandidates(ref string) []string {
 
 func firstMatchingIssueReference(issues []Issue, refs []string) (Issue, bool) {
 	wanted := issueReferenceWantedSet(refs)
+
 	for i := range issues {
 		issue := issues[i]
 		if issueMatchesReference(issue, wanted) {
@@ -554,6 +569,7 @@ func issueReferenceWantedSet(refs []string) map[string]struct{} {
 		if withoutTrailingSlash := strings.TrimRight(ref, "/"); withoutTrailingSlash != "" && withoutTrailingSlash != ref {
 			wanted[strings.ToUpper(withoutTrailingSlash)] = struct{}{}
 		}
+
 		if number, ok := strings.CutPrefix(ref, "#"); ok {
 			wanted["GH-"+number] = struct{}{}
 		}
@@ -613,6 +629,7 @@ func issueWithImplementationFlags(issue Issue, opts IssueImplementOptions) Issue
 	} else {
 		description += "\n\n" + extra
 	}
+
 	issue.Description = &description
 
 	return issue

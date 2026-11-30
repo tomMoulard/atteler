@@ -1,4 +1,4 @@
-//nolint:gocritic,govet,wsl_v5,misspell // Tracker adapters mirror third-party payloads and state names.
+//nolint:gocritic,govet,misspell // Tracker adapters mirror third-party payloads and state names.
 package symphony
 
 import (
@@ -78,11 +78,14 @@ func (c *LinearClient) fetchIssues(ctx context.Context, states []string, query s
 		return nil, nil
 	}
 
-	var issues []Issue
-	var after *string
+	var (
+		issues []Issue
+		after  *string
+	)
 
 	for {
 		var response linearIssuesResponse
+
 		variables := map[string]any{
 			"projectSlug": c.cfg.ProjectSlug,
 			"stateNames":  states,
@@ -361,6 +364,7 @@ func (c *GitHubClient) FetchIssueStatesByIDs(ctx context.Context, ids []string) 
 
 	want := make(map[string]struct{}, len(ids))
 	numbers := make([]int, 0, len(ids))
+
 	seenNumbers := make(map[int]struct{}, len(ids))
 	for _, id := range ids {
 		id = strings.TrimSpace(id)
@@ -381,6 +385,7 @@ func (c *GitHubClient) FetchIssueStatesByIDs(ctx context.Context, ids []string) 
 	}
 
 	var issues []Issue
+
 	for _, number := range numbers {
 		issue, err := c.fetchOne(ctx, number)
 		if err != nil {
@@ -450,6 +455,7 @@ func (c *GitHubClient) fetchByStates(ctx context.Context, states []string) ([]Is
 	}
 
 	var issues []Issue
+
 	for _, state := range githubRESTStates(states) {
 		next, err := c.fetchList(ctx, state)
 		if err != nil {
@@ -464,6 +470,7 @@ func (c *GitHubClient) fetchByStates(ctx context.Context, states []string) ([]Is
 
 func (c *GitHubClient) fetchList(ctx context.Context, state string) ([]Issue, error) {
 	var all []Issue
+
 	for page := 1; ; page++ {
 		values := url.Values{}
 		values.Set("state", state)
@@ -471,6 +478,7 @@ func (c *GitHubClient) fetchList(ctx context.Context, state string) ([]Issue, er
 		values.Set("page", strconv.Itoa(page))
 		values.Set("sort", "created")
 		values.Set("direction", "asc")
+
 		if len(c.cfg.Labels) > 0 {
 			values.Set("labels", strings.Join(c.cfg.Labels, ","))
 		}
@@ -510,6 +518,7 @@ func (c *GitHubClient) fetchOne(ctx context.Context, number int) (Issue, error) 
 	if err := c.get(ctx, fmt.Sprintf("/repos/%s/%s/issues/%d", url.PathEscape(c.cfg.Owner), url.PathEscape(c.cfg.Repo), number), &payload); err != nil {
 		return Issue{}, err
 	}
+
 	if payload.PullRequest != nil {
 		return Issue{}, fmt.Errorf("github issue %d is a pull request, not an issue", number)
 	}
@@ -527,6 +536,7 @@ func (c *GitHubClient) normalizeGitHubIssueWithComments(ctx context.Context, pay
 	if err != nil {
 		return Issue{}, err
 	}
+
 	issue.Comments = comments
 
 	return issue, nil
@@ -534,12 +544,14 @@ func (c *GitHubClient) normalizeGitHubIssueWithComments(ctx context.Context, pay
 
 func (c *GitHubClient) fetchIssueComments(ctx context.Context, number int) ([]IssueComment, error) {
 	var comments []IssueComment
+
 	for page := 1; ; page++ {
 		values := url.Values{}
 		values.Set("per_page", "100")
 		values.Set("page", strconv.Itoa(page))
 
 		var payload []githubIssueComment
+
 		path := fmt.Sprintf(
 			"/repos/%s/%s/issues/%d/comments?%s",
 			url.PathEscape(c.cfg.Owner),
@@ -594,9 +606,11 @@ func (c *GitHubClient) graphql(ctx context.Context, query string, variables map[
 	}
 
 	req.Header.Set("Accept", "application/vnd.github+json")
+
 	if token := strings.TrimSpace(c.cfg.APIKey); token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
+
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-GitHub-Api-Version", githubAPIVersion)
 
@@ -694,6 +708,7 @@ func (c *GitHubClient) do(ctx context.Context, method, path string, in any, out 
 	}
 
 	var body io.Reader
+
 	if in != nil {
 		data, err := json.Marshal(in)
 		if err != nil {
@@ -709,10 +724,13 @@ func (c *GitHubClient) do(ctx context.Context, method, path string, in any, out 
 	}
 
 	req.Header.Set("Accept", "application/vnd.github+json")
+
 	if token := strings.TrimSpace(c.cfg.APIKey); token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
+
 	req.Header.Set("X-GitHub-Api-Version", githubAPIVersion)
+
 	if in != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -839,6 +857,7 @@ func (c *GitHubClient) FetchOpenPullRequestsByHeadPrefix(ctx context.Context, br
 	}
 
 	var out []MonitoredPullRequest
+
 	for page := 1; ; page++ {
 		values := url.Values{}
 		values.Set("state", "open")
@@ -856,6 +875,7 @@ func (c *GitHubClient) FetchOpenPullRequestsByHeadPrefix(ctx context.Context, br
 
 		for _, pr := range payload {
 			branch := strings.TrimSpace(pr.Head.Ref)
+
 			identifier, ok := strings.CutPrefix(branch, prefix+"/")
 			if !ok || strings.TrimSpace(identifier) == "" {
 				continue
@@ -889,6 +909,7 @@ func (c *GitHubClient) FetchOpenPullRequestsByHeadPrefix(ctx context.Context, br
 // CreatePullRequest opens a PR from branch into base.
 func (c *GitHubClient) CreatePullRequest(ctx context.Context, branch, base, title, body string, draft bool) (GitHubPullRequest, error) {
 	var payload GitHubPullRequest
+
 	err := c.post(ctx, "/repos/"+url.PathEscape(c.cfg.Owner)+"/"+url.PathEscape(c.cfg.Repo)+"/pulls", map[string]any{
 		"title": title,
 		"head":  branch,
@@ -910,6 +931,7 @@ func (c *GitHubClient) UpdatePullRequest(ctx context.Context, number int, title,
 	}
 
 	var payload GitHubPullRequest
+
 	err := c.patch(ctx, fmt.Sprintf(
 		"/repos/%s/%s/pulls/%d",
 		url.PathEscape(c.cfg.Owner),
@@ -949,6 +971,7 @@ func (c *GitHubClient) ConvertPullRequestToDraft(ctx context.Context, nodeID str
 	if err := c.graphql(ctx, githubConvertPullRequestToDraftMutation, map[string]any{"pullRequestId": nodeID}, &response); err != nil {
 		return err
 	}
+
 	if !response.Data.ConvertPullRequestToDraft.PullRequest.IsDraft {
 		return errors.New("github pull request was not converted to draft")
 	}
@@ -979,6 +1002,7 @@ func (c *GitHubClient) MarkPullRequestReadyForReview(ctx context.Context, nodeID
 	if err := c.graphql(ctx, githubMarkPullRequestReadyForReviewMutation, map[string]any{"pullRequestId": nodeID}, &response); err != nil {
 		return err
 	}
+
 	if response.Data.MarkPullRequestReadyForReview.PullRequest.IsDraft {
 		return errors.New("github pull request was not marked ready for review")
 	}
@@ -1038,6 +1062,7 @@ func (c *GitHubClient) FindIssueByFingerprint(ctx context.Context, fingerprint s
 	}
 
 	marker := watch.IssueFingerprintMarker(fingerprint)
+
 	for page := 1; ; page++ {
 		values := url.Values{}
 		values.Set("state", "all")
@@ -1055,6 +1080,7 @@ func (c *GitHubClient) FindIssueByFingerprint(ctx context.Context, fingerprint s
 			}
 
 			ref := watchIssueRef(issue, fingerprint)
+
 			return &ref, nil
 		}
 
@@ -1067,6 +1093,7 @@ func (c *GitHubClient) FindIssueByFingerprint(ctx context.Context, fingerprint s
 // CreateIssue opens a GitHub issue for an actionable Atteler watch finding.
 func (c *GitHubClient) CreateIssue(ctx context.Context, draft watch.IssueDraft) (watch.IssueRef, error) {
 	var payload githubIssue
+
 	err := c.post(ctx, c.repositoryPath("issues"), watchIssueMutationPayload(draft), &payload)
 	if err != nil {
 		return watch.IssueRef{}, err
@@ -1082,6 +1109,7 @@ func (c *GitHubClient) UpdateIssue(ctx context.Context, ref watch.IssueRef, draf
 	}
 
 	var payload githubIssue
+
 	mutation := watchIssueMutationPayload(draft)
 	if strings.EqualFold(ref.State, "closed") {
 		mutation["state"] = "open"
@@ -1102,6 +1130,7 @@ func (c *GitHubClient) FetchPullRequest(ctx context.Context, number int) (GitHub
 	}
 
 	var payload GitHubPullRequest
+
 	err := c.get(ctx, fmt.Sprintf(
 		"/repos/%s/%s/pulls/%d",
 		url.PathEscape(c.cfg.Owner),
@@ -1131,6 +1160,7 @@ func (c *GitHubClient) FetchPullRequestChecksWithPolicy(ctx context.Context, num
 	}
 
 	policy = normalizePullRequestCheckPolicy(policy)
+
 	snapshot := PullRequestCheckSnapshot{
 		CheckedAt:         time.Now().UTC(),
 		PullRequestNumber: pr.Number,
@@ -1146,6 +1176,7 @@ func (c *GitHubClient) FetchPullRequestChecksWithPolicy(ctx context.Context, num
 	if snapshot.PullRequestClosed {
 		snapshot.State = PullRequestChecksPassed
 		snapshot.Summary = "pull request is closed; no rework will be scheduled"
+
 		return snapshot, nil
 	}
 
@@ -1154,12 +1185,14 @@ func (c *GitHubClient) FetchPullRequestChecksWithPolicy(ctx context.Context, num
 		snapshot.BranchUpdateReason = reason
 		snapshot.State = PullRequestChecksPending
 		snapshot.Summary = reason
+
 		return snapshot, nil
 	}
 
 	if strings.TrimSpace(pr.Head.SHA) == "" {
 		snapshot.State = PullRequestChecksPending
 		snapshot.Summary = "pull request head SHA is not available yet"
+
 		return snapshot, nil
 	}
 
@@ -1195,16 +1228,19 @@ func (c *GitHubClient) FetchPullRequestChecksWithPolicy(ctx context.Context, num
 	if policy.DiscoverRequiredChecks {
 		discovery := c.fetchGitHubRequiredChecks(ctx, pr.Base.Ref)
 		policy.BranchProtectionCheckNames = append(policy.BranchProtectionCheckNames, discovery.branchProtectionChecks...)
+
 		policy.RulesetCheckNames = append(policy.RulesetCheckNames, discovery.rulesetChecks...)
 		if discovery.branchProtectionErr != nil {
 			snapshot.BranchProtectionError = discovery.branchProtectionErr.Error()
 		}
+
 		if discovery.rulesetErr != nil {
 			snapshot.RulesetError = discovery.rulesetErr.Error()
 		}
 	}
 
 	classifyPullRequestChecks(&snapshot, policy)
+
 	return snapshot, nil
 }
 
@@ -1213,12 +1249,14 @@ func (c *GitHubClient) FetchPullRequestChecksWithPolicy(ctx context.Context, num
 // check runs beyond the first page from the pass/fail classification.
 func (c *GitHubClient) fetchCheckRuns(ctx context.Context, sha string) ([]githubCheckRun, error) {
 	var runs []githubCheckRun
+
 	for page := 1; ; page++ {
 		values := url.Values{}
 		values.Set("per_page", "100")
 		values.Set("page", strconv.Itoa(page))
 
 		var payload githubCheckRunsResponse
+
 		path := fmt.Sprintf(
 			"/repos/%s/%s/commits/%s/check-runs?%s",
 			url.PathEscape(c.cfg.Owner),
@@ -1245,12 +1283,14 @@ func (c *GitHubClient) fetchCheckRuns(ctx context.Context, sha string) ([]github
 // like the check-runs endpoint.
 func (c *GitHubClient) fetchCommitStatuses(ctx context.Context, sha string) ([]githubStatusContext, error) {
 	var statuses []githubStatusContext
+
 	for page := 1; ; page++ {
 		values := url.Values{}
 		values.Set("per_page", "100")
 		values.Set("page", strconv.Itoa(page))
 
 		var payload githubStatusesResponse
+
 		path := fmt.Sprintf(
 			"/repos/%s/%s/commits/%s/status?%s",
 			url.PathEscape(c.cfg.Owner),
@@ -1278,6 +1318,7 @@ func classifyPullRequestChecks(snapshot *PullRequestCheckSnapshot, policy PullRe
 	}
 
 	resetPullRequestCheckClassification(snapshot)
+
 	policy = normalizePullRequestCheckPolicy(policy)
 	matcher := newRequiredCheckMatcher(policy)
 	snapshot.RequiredCheckNames = sortedStrings(matcher.exactNames())
@@ -1364,6 +1405,7 @@ func (e *pullRequestCheckEvidence) addCheckRun(snapshot *PullRequestCheckSnapsho
 	required, source := matcher.match(name)
 	run.Required = required
 	run.RequirementSource = source
+
 	if required {
 		e.observedRequired[name] = struct{}{}
 	}
@@ -1386,6 +1428,7 @@ func (e *pullRequestCheckEvidence) addStatusContext(snapshot *PullRequestCheckSn
 	required, source := matcher.match(name)
 	status.Required = required
 	status.RequirementSource = source
+
 	if required {
 		e.observedRequired[name] = struct{}{}
 	}
@@ -1414,6 +1457,7 @@ func classifyNoReportedPullRequestChecks(snapshot *PullRequestCheckSnapshot, mat
 		snapshot.MissingRequiredCheckNames = matcher.missingRequired(nil)
 		snapshot.State = PullRequestChecksPending
 		snapshot.Summary = "pending required checks: " + strings.Join(snapshot.MissingRequiredCheckNames, ", ")
+
 		return
 	}
 
@@ -1492,10 +1536,12 @@ func normalizePullRequestCheckPolicy(policy PullRequestCheckPolicy) PullRequestC
 	policy.RequiredCheckNames = trimNonEmptyStrings(policy.RequiredCheckNames)
 	policy.RequiredCheckPatterns = trimNonEmptyStrings(policy.RequiredCheckPatterns)
 	policy.BranchProtectionCheckNames = trimNonEmptyStrings(policy.BranchProtectionCheckNames)
+
 	policy.RulesetCheckNames = trimNonEmptyStrings(policy.RulesetCheckNames)
 	if policy.NoChecksPolicy == "" {
 		policy.NoChecksPolicy = defaultNoChecksPolicy
 	}
+
 	return policy
 }
 
@@ -1539,6 +1585,7 @@ func (m requiredCheckMatcher) addExact(name, source string) {
 	if strings.TrimSpace(name) == "" {
 		return
 	}
+
 	m.exact[name] = append(m.exact[name], source)
 }
 
@@ -1579,6 +1626,7 @@ func (m requiredCheckMatcher) missingRequired(observed map[string]struct{}) []st
 	}
 
 	var missing []string
+
 	for name := range m.exact {
 		if _, ok := observed[name]; !ok {
 			missing = append(missing, name)
@@ -1587,12 +1635,14 @@ func (m requiredCheckMatcher) missingRequired(observed map[string]struct{}) []st
 
 	for _, pattern := range m.requiredPatterns {
 		patternObserved := false
+
 		for name := range observed {
 			if wildcardMatch(pattern.pattern, name) {
 				patternObserved = true
 				break
 			}
 		}
+
 		if !patternObserved {
 			missing = append(missing, "pattern:"+pattern.pattern)
 		}
@@ -1606,6 +1656,7 @@ func (m requiredCheckMatcher) exactNames() []string {
 	for name := range m.exact {
 		names = append(names, name)
 	}
+
 	return names
 }
 
@@ -1614,6 +1665,7 @@ func (m requiredCheckMatcher) patterns() []string {
 	for _, pattern := range m.requiredPatterns {
 		patterns = append(patterns, pattern.pattern)
 	}
+
 	return patterns
 }
 
@@ -1622,9 +1674,11 @@ func (m requiredCheckMatcher) sources() []string {
 	for _, exactSources := range m.exact {
 		sources = append(sources, exactSources...)
 	}
+
 	for _, pattern := range m.requiredPatterns {
 		sources = append(sources, pattern.source)
 	}
+
 	return sources
 }
 
@@ -1684,6 +1738,7 @@ func wildcardMatchRunes(pattern, value []rune) bool {
 func sortedStrings(values []string) []string {
 	values = trimNonEmptyStrings(values)
 	sort.Strings(values)
+
 	return slices.Compact(values)
 }
 
@@ -1697,6 +1752,7 @@ type githubRequiredCheckDiscovery struct {
 func (c *GitHubClient) fetchGitHubRequiredChecks(ctx context.Context, branch string) githubRequiredCheckDiscovery {
 	branchProtectionChecks, branchProtectionErr := c.fetchBranchProtectionRequiredChecks(ctx, branch)
 	rulesetChecks, rulesetErr := c.fetchRulesetRequiredChecks(ctx, branch)
+
 	return githubRequiredCheckDiscovery{
 		branchProtectionErr:    branchProtectionErr,
 		rulesetErr:             rulesetErr,
@@ -1736,6 +1792,7 @@ func (c *GitHubClient) fetchRulesetRequiredChecks(ctx context.Context, branch st
 	}
 
 	var contexts []string
+
 	for page := 1; ; page++ {
 		values := url.Values{}
 		values.Set("per_page", "100")
@@ -1863,6 +1920,7 @@ func (pr *GitHubPullRequest) UnmarshalJSON(data []byte) error {
 	}
 
 	*pr = GitHubPullRequest(decoded)
+
 	pr.DraftKnown = false
 	if rawDraft, ok := fields["draft"]; ok {
 		pr.DraftKnown = true
@@ -1924,6 +1982,7 @@ func (c githubRequiredStatusChecks) contexts() []string {
 	for _, check := range c.Checks {
 		out = append(out, check.Context)
 	}
+
 	return sortedStrings(out)
 }
 
@@ -1982,6 +2041,7 @@ func normalizeGitHubIssueComment(comment githubIssueComment) IssueComment {
 	if comment.User != nil {
 		author = comment.User.Login
 	}
+
 	var body string
 	if comment.Body != nil {
 		body = *comment.Body
@@ -2033,6 +2093,7 @@ func stringValue(value *string) string {
 
 func githubRESTStates(states []string) []string {
 	seen := map[string]struct{}{}
+
 	for _, state := range states {
 		switch normalizeState(state) {
 		case "open", "todo", "in progress", "active":
@@ -2076,6 +2137,7 @@ func githubPriority(labels []githubLabel) *int {
 
 func uniqueIssues(issues []Issue) []Issue {
 	seen := make(map[string]struct{}, len(issues))
+
 	out := make([]Issue, 0, len(issues))
 	for _, issue := range issues {
 		key := firstNonEmpty(issue.ID, issue.Identifier)
@@ -2088,6 +2150,7 @@ func uniqueIssues(issues []Issue) []Issue {
 		}
 
 		seen[key] = struct{}{}
+
 		out = append(out, issue)
 	}
 
@@ -2106,6 +2169,7 @@ func parsePriority(value any) *int {
 		}
 
 		parsed := int(typed)
+
 		return &parsed
 	case json.Number:
 		parsed, err := typed.Int64()
@@ -2114,6 +2178,7 @@ func parsePriority(value any) *int {
 		}
 
 		value := int(parsed)
+
 		return &value
 	default:
 		return nil

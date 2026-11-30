@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Tests keep artifact setup and assertions close for readability.
 package scout
 
 import (
@@ -44,6 +43,7 @@ func TestRun_CreatesArtifactsReadsGuidanceAndGeneratesTasks(t *testing.T) {
 
 	assert.Equal(t, "out", result.RunID)
 	assert.Equal(t, filepath.Join(root, "scout", "out"), result.Dir)
+
 	for _, name := range []string{scoutReportFile, ideasFile, competitorsFile, tasksFile, runFile} {
 		assert.FileExists(t, filepath.Join(result.Dir, name))
 	}
@@ -534,15 +534,18 @@ func readIdeas(t *testing.T, path string) []Idea {
 
 	file, err := os.Open(path)
 	require.NoError(t, err)
+
 	defer file.Close()
 
 	var out []Idea
+
 	scanner := bufio.NewScanner(file)
 	for scanner.Scan() {
 		var idea Idea
 		require.NoError(t, json.Unmarshal(scanner.Bytes(), &idea))
 		out = append(out, idea)
 	}
+
 	require.NoError(t, scanner.Err())
 
 	return out
@@ -553,15 +556,18 @@ func readCompetitors(t *testing.T, path string) []Competitor {
 
 	file, err := os.Open(path)
 	require.NoError(t, err)
+
 	defer file.Close()
 
 	var out []Competitor
+
 	scanner := bufio.NewScanner(file)
 	for scanner.Scan() {
 		var competitor Competitor
 		require.NoError(t, json.Unmarshal(scanner.Bytes(), &competitor))
 		out = append(out, competitor)
 	}
+
 	require.NoError(t, scanner.Err())
 
 	return out
@@ -572,15 +578,18 @@ func readRoadmaps(t *testing.T, path string) []roadmapRecord {
 
 	file, err := os.Open(path)
 	require.NoError(t, err)
+
 	defer file.Close()
 
 	var out []roadmapRecord
+
 	scanner := bufio.NewScanner(file)
 	for scanner.Scan() {
 		var roadmap roadmapRecord
 		require.NoError(t, json.Unmarshal(scanner.Bytes(), &roadmap))
 		out = append(out, roadmap)
 	}
+
 	require.NoError(t, scanner.Err())
 
 	return out

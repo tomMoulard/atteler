@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Notification-ordering tests use compact handler bookkeeping blocks.
 package lsp
 
 import (
@@ -81,6 +80,7 @@ func TestRPCClient_DispatchesNotificationsInReceiptOrder(t *testing.T) {
 		runtime.Gosched()
 
 		mu.Lock()
+
 		received = append(received, payload.Seq)
 		if len(received) == notificationCount {
 			close(processed)
@@ -123,6 +123,7 @@ func TestServerSession_StoresLastPublishedDiagnosticsAfterBurst(t *testing.T) {
 		session.handleNotification(method, params)
 
 		mu.Lock()
+
 		handled++
 		if handled == notificationCount {
 			close(processed)

@@ -1,4 +1,3 @@
-//nolint:wsl_v5 // Compact command-management branching keeps this CLI helper readable.
 package main
 
 import (
@@ -44,9 +43,11 @@ func runSkillLearningCommandWithAutonomy(ctx context.Context, input skillLearnin
 	if operationCount == 0 {
 		return errors.New("skill learning: choose one management operation")
 	}
+
 	if operationCount > 1 {
 		return errors.New("skill learning: choose only one skill suggestion or learning management operation")
 	}
+
 	if skillLearningManagementWritesFiles(input) && !autonomy.Normalize(level).Allows(autonomy.ActionFileWrite) {
 		return fmt.Errorf("%s", autonomy.DenialMessage(level, autonomy.ActionFileWrite, skillLearningAutonomyContext(input)))
 	}
@@ -125,6 +126,7 @@ func skillLearningAutonomyContext(input skillLearningCommandInput) string {
 
 func skillLearningManagementOperationCount(input skillLearningCommandInput) int {
 	count := 0
+
 	for _, requested := range []bool{
 		input.List,
 		input.Show != "",
@@ -154,16 +156,19 @@ func listSkillLearning(ctx context.Context, store *attskill.LearningStore, confi
 	}
 
 	stateEnabled := !state.Disabled
+
 	effectiveEnabled := stateEnabled
 	if configurationEnabled != nil {
 		effectiveEnabled = stateEnabled && *configurationEnabled
 	}
 
 	fmt.Printf("enabled: %t\n", effectiveEnabled)
+
 	if configurationEnabled != nil {
 		fmt.Printf("state_enabled: %t\n", stateEnabled)
 		fmt.Printf("configuration_enabled: %t\n", *configurationEnabled)
 	}
+
 	fmt.Println("state: " + store.StatePath())
 	fmt.Printf("observations: %d\n", len(state.Observations))
 	fmt.Printf("skills: %d\n", len(state.Skills))
@@ -181,6 +186,7 @@ func showSkillLearning(ctx context.Context, store *attskill.LearningStore, slug,
 	if err != nil {
 		return err
 	}
+
 	if pathErr := attskill.ValidateGeneratedSkillPath(skill, skillDir); pathErr != nil {
 		return fmt.Errorf("skill learning: show %s: %w", slug, pathErr)
 	}
@@ -195,9 +201,11 @@ func showSkillLearning(ctx context.Context, store *attskill.LearningStore, slug,
 	}
 
 	fmt.Print(string(data))
+
 	if len(data) == 0 || data[len(data)-1] != '\n' {
 		fmt.Println()
 	}
+
 	fmt.Fprintln(os.Stderr, "skill path: "+skill.SkillPath)
 
 	return nil
@@ -208,17 +216,21 @@ func editSkillLearning(ctx context.Context, store *attskill.LearningStore, slug,
 	if err != nil {
 		return err
 	}
+
 	if pathErr := attskill.ValidateGeneratedSkillPath(skill, skillDir); pathErr != nil {
 		return fmt.Errorf("skill learning: edit %s: %w", slug, pathErr)
 	}
+
 	if authErr := authorizeSkillLearningPermission(ctx, "inspect generated skill before edit", skill.SkillPath, permission.OperationRead); authErr != nil {
 		return fmt.Errorf("skill learning: edit %s: %w", slug, authErr)
 	}
+
 	if pathErr := requireGeneratedSkillFile(skill.SkillPath); pathErr != nil {
 		return fmt.Errorf("skill learning: edit %s: %w", slug, pathErr)
 	}
 
 	editor = firstNonEmpty(editor, os.Getenv("VISUAL"), os.Getenv("EDITOR"))
+
 	name, args, err := editorInvocation(editor, skill.SkillPath)
 	if err != nil {
 		return err
@@ -272,12 +284,15 @@ func setGeneratedSkillStatus(ctx context.Context, store *attskill.LearningStore,
 		if err != nil {
 			return err
 		}
+
 		if pathErr := attskill.ValidateGeneratedSkillPath(skill, skillDir); pathErr != nil {
 			return fmt.Errorf("skill learning: enable %s: %w", slug, pathErr)
 		}
+
 		if authErr := authorizeSkillLearningPermission(ctx, "inspect generated skill before enable", skill.SkillPath, permission.OperationRead); authErr != nil {
 			return fmt.Errorf("skill learning: enable %s: %w", slug, authErr)
 		}
+
 		if pathErr := requireGeneratedSkillFile(skill.SkillPath); pathErr != nil {
 			return fmt.Errorf("skill learning: enable %s: %w", slug, pathErr)
 		}
@@ -337,6 +352,7 @@ func deleteGeneratedSkill(ctx context.Context, store *attskill.LearningStore, sl
 	}
 
 	fmt.Println("deleted: " + skill.Slug)
+
 	if strings.TrimSpace(skill.SkillPath) != "" {
 		fmt.Println("removed: " + filepath.Dir(skill.SkillPath))
 	}
@@ -402,6 +418,7 @@ func requireGeneratedSkillFile(path string) error {
 	if err != nil {
 		return fmt.Errorf("generated skill file %q is not readable: %w", path, err)
 	}
+
 	if info.IsDir() {
 		return fmt.Errorf("generated skill path %q is a directory", path)
 	}
@@ -419,6 +436,7 @@ func editorInvocation(editor, path string) (name string, args []string, err erro
 	if err != nil {
 		return "", nil, fmt.Errorf("skill learning: parse editor: %w", err)
 	}
+
 	if len(fields) == 0 {
 		return "", nil, errors.New("skill learning: no editor configured; set VISUAL or EDITOR")
 	}
@@ -432,14 +450,18 @@ func editorInvocation(editor, path string) (name string, args []string, err erro
 //nolint:cyclop // Small quote-aware parser keeps editor launching shell-free.
 func splitEditorFields(value string) ([]string, error) {
 	fields := make([]string, 0, 2)
+
 	var current strings.Builder
+
 	inField := false
+
 	var quote rune
 
 	flush := func() {
 		if inField {
 			fields = append(fields, current.String())
 			current.Reset()
+
 			inField = false
 		}
 	}
@@ -449,8 +471,10 @@ func splitEditorFields(value string) ([]string, error) {
 		r := runes[i]
 		if quote != '\'' && r == '\\' && i+1 < len(runes) && editorBackslashEscapes(runes[i+1], quote) {
 			current.WriteRune(runes[i+1])
+
 			inField = true
 			i++
+
 			continue
 		}
 
@@ -463,16 +487,20 @@ func splitEditorFields(value string) ([]string, error) {
 			if quote == 0 {
 				quote = r
 				inField = true
+
 				continue
 			}
+
 			if quote == r {
 				quote = 0
 				inField = true
+
 				continue
 			}
 		}
 
 		current.WriteRune(r)
+
 		inField = true
 	}
 

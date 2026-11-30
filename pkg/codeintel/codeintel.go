@@ -2,7 +2,7 @@
 // loading, language adapters, incremental persistence, and provenance-aware
 // graph metadata.
 //
-//nolint:govet,wsl_v5 // Public metadata structs prioritize stable/readable field order; wsl is noisy for evidence-building code.
+//nolint:govet // Public metadata structs prioritize stable/readable field order; wsl is noisy for evidence-building code.
 package codeintel
 
 import (
@@ -92,12 +92,15 @@ func (ctx BuildContext) String() string {
 	if len(ctx.Tags) > 0 {
 		parts = append(parts, "tags="+strings.Join(ctx.Tags, ","))
 	}
+
 	if ctx.PackagePath != "" {
 		parts = append(parts, "package="+ctx.PackagePath)
 	}
+
 	if ctx.PackageID != "" && ctx.PackageID != ctx.PackagePath {
 		parts = append(parts, "package_id="+ctx.PackageID)
 	}
+
 	if ctx.ModulePath != "" {
 		parts = append(parts, "module="+ctx.ModulePath)
 	}
@@ -312,12 +315,15 @@ func (idxr *Indexer) indexDirWithOptions(root string, opts IndexOptions, req loa
 	}
 
 	fingerprint := fingerprintKey(fingerprints)
+
 	cacheKey := "dir\x00" + cleanPath(root) + "\x00" + optionsKey(opts)
 	if cached, ok := idxr.cached(cacheKey, fingerprint); ok {
 		cached.Stats = IndexStats{CacheHit: true, FilesScanned: cached.Stats.FilesScanned, FilesReused: cached.Stats.FilesScanned}
 		cached.Model.Stats = cached.Stats
+
 		return cached, nil
 	}
+
 	reused, deleted := idxr.fileChangeCounts(cacheKey, fingerprints)
 
 	loadDir, patterns := packageLoadTarget(root, paths)
@@ -372,15 +378,19 @@ func (idxr *Indexer) indexFiles(paths []string, req loadRequest) (Index, error) 
 	}
 
 	fingerprint := fingerprintKey(fingerprints)
+
 	cacheKey := "files\x00" + strings.Join(paths, "\x00")
 	if cached, ok := idxr.cached(cacheKey, fingerprint); ok {
 		cached.Stats = IndexStats{CacheHit: true, FilesScanned: cached.Stats.FilesScanned, FilesReused: cached.Stats.FilesScanned}
 		cached.Model.Stats = cached.Stats
+
 		return cached, nil
 	}
+
 	reused, deleted := idxr.fileChangeCounts(cacheKey, fingerprints)
 
 	root := commonDir(paths)
+
 	patterns := make([]string, 0, len(paths))
 	for _, path := range paths {
 		patterns = append(patterns, "file="+path)
@@ -449,6 +459,7 @@ func (idxr *Indexer) fileChangeCounts(key string, fingerprints map[string]fileFi
 			reused++
 		}
 	}
+
 	for path := range cached.fingerprints {
 		if _, ok := fingerprints[path]; !ok {
 			deleted++
@@ -496,6 +507,7 @@ func cloneIndex(index Index) Index {
 	index.Diagnostics = append([]Diagnostic(nil), index.Diagnostics...)
 	index.Model = cloneModel(index.Model)
 	index.Graph = index.Graph.Clone()
+
 	return index
 }
 
@@ -602,6 +614,7 @@ func goFilePaths(root string) ([]string, error) {
 
 func normalizedGoFiles(paths []string) []string {
 	files := make([]string, 0, len(paths))
+
 	seen := make(map[string]struct{}, len(paths))
 	for _, path := range paths {
 		path = strings.TrimSpace(path)
@@ -653,6 +666,7 @@ func fingerprintKey(fingerprints map[string]fileFingerprint) string {
 	for path := range fingerprints {
 		paths = append(paths, path)
 	}
+
 	sort.Strings(paths)
 
 	parts := make([]string, 0, len(paths))
@@ -716,6 +730,7 @@ func hasGoModule(root string) bool {
 func optionsKey(opts IndexOptions) string {
 	tags := append([]string(nil), opts.Tags...)
 	sort.Strings(tags)
+
 	env := append([]string(nil), opts.Env...)
 	sort.Strings(env)
 
@@ -747,7 +762,9 @@ func sameOrChild(path, root string) bool {
 	if path == root {
 		return true
 	}
+
 	rel, err := filepath.Rel(root, path)
+
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, "../")
 }
 
